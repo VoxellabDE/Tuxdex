@@ -2,6 +2,14 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.9.0
+
+- Neu: Modul **Lüfter** (Dashboard-Kachel und Tab). Zeigt Drehzahlen (U/min) und Temperaturen live, lässt jeden regelbaren Lüfter auf **Automatik**, eine **feste Geschwindigkeit** oder eine eigene **Lüfterkurve** stellen. Die Kurve zeichnest du mit der Maus: Punkte ziehen, Doppelklick fügt einen hinzu, Rechtsklick entfernt ihn; eine gelbe Linie zeigt die aktuelle Temperatur, Vorlagen „Leise“, „Ausgewogen“ und „Kräftig“ sind dabei. Ein Punkt kann nie unter den vorherigen rutschen – ein heißerer Prozessor bekommt nie weniger Luft.
+- Umgesetzt wird das von einem kleinen Dienst (`tuxdex-fans.service`, kommt mit dem Paket): Bei der **Notfalltemperatur (90 °C)** oder einem ausgefallenen Temperaturfühler läuft der Lüfter mit 100 %; beim Abkühlen wird er höchstens um 4 Punkte pro Durchlauf langsamer (ruhiger Lauf); beim Beenden bekommt jeder Lüfter seinen ursprünglichen Modus von der Firmware zurück. „Alle Lüfter zurück auf Automatik“ stoppt den Dienst und löscht die Einstellung. Die Konfiguration nennt Lüfter nur als „Chip:Nummer:Datei“ – nie als Pfad.
+- Gilt nur für Lüfter, die Linux regeln darf (z. B. viele Desktop-Mainboards, einige Notebooks). Wo das nicht geht, sagt das Modul warum und nennt Auswege. NVIDIA-Karten mit dem proprietären Treiber tauchen nicht auf. **Noch nicht offiziell getestet – bitte zuerst mit moderaten Werten ausprobieren.**
+- Das Dashboard ist jetzt **mittig zentriert** (Überschrift, Kacheln, auch die letzte Reihe).
+- Der „Zurück“-Knopf im Dashboard-Modus sitzt jetzt **unten links** statt oben.
+
 ## 1.8.0
 
 - Neu: **Dashboard statt Tab-Leiste** (Einstellungen → Navigation). Jedes Modul bekommt eine quadratische Kachel mit eigenem Symbol; ein Klick öffnet es. Oben erscheint dann „⌂ Dashboard“, um zurückzukommen, die Tab-Leiste ist ausgeblendet, und Tuxdex startet im Dashboard. Die Kachel „Updates“ zeigt die Zahl offener Updates. Die gewählte Reihenfolge der Module und abgewählte Module gelten auch hier; Kacheln lassen sich mit Tab und Enter bedienen. Standard bleibt die Tab-Leiste, die Umschaltung wirkt sofort.

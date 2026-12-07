@@ -8,6 +8,7 @@ Tuxdex ist eine PySide6-Anwendung (Qt 6) für Arch Linux. Sie wird als pacman-Pa
 | Datei | Inhalt |
 |---|---|
 | `tuxdex.py` | Die Anwendung: Kern, alle Module, Einstellungen, Aktualisierung |
+| `tuxdex_fans.py` | Lüftersteuerung ohne Qt: hwmon-Erkennung, Kurven, Konfigurationsprüfung und der Dienst (`tuxdex-fans.service`) |
 | `tuxdex_i18n.py` | Englischer Sprachkatalog (nur Daten). Wird beim Start aus demselben Ordner geladen |
 | `install.sh` | Installer für Nutzer: trägt das pacman-Repository ein und installiert das Release-Paket |
 | `PKGBUILD` | Paketbau. `source=()` listet jede Datei, die installiert wird, mit Prüfsumme |

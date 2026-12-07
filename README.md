@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.8.0--beta-2fb3a3">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.9.0--beta-2fb3a3">
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-2fb3a3">
   <img alt="For Arch Linux" src="https://img.shields.io/badge/for-Arch%20Linux-1793d1">
   <img alt="Python" src="https://img.shields.io/badge/python-3.11%2B-3776ab">
@@ -72,6 +72,7 @@ Tuxdex is a **toolkit**: under **Settings → Modules** you choose which tools a
 | **Restore** | System snapshots with snapper (btrfs) or Timeshift · **snapshot before every update** · list, create, delete · **roll back to a state** with one click |
 | **Swap** *(hidden at first)* | Create and remove a swap file, set swappiness |
 | **Task manager** | Processes with program icons, CPU, RAM, disk I/O, energy estimate · performance tiles with details on click: CPU (clock, caches, virtualization), RAM (speed, slots, type), drives, GPU (clock, power, VRAM, PCIe), network, battery, fans · system: CPU/GPU name, mainboard, IP addresses, DNS · **autostart & boot time** · **version status** of graphics driver, microcode, BIOS, kernel, firmware |
+| **Fans** | Fan speeds (rpm) and temperatures live · set a fan to a **fixed speed** or draw your own **fan curve** (drag points, presets Quiet/Balanced/Strong) · a small background service applies it, raises to 100 % at the emergency temperature (90 °C) or if a sensor fails, and hands the fans back to the firmware on exit · only for fans Linux can control (many laptops cannot – the module then says why) · *not officially tested yet* |
 | **Antivirus** *(hidden at first)* | ClamAV is mainly meant for servers and of little use on Linux desktops – an own tool for desktop users is on the [roadmap](#roadmap). Front end for an already installed ClamAV (optional): update signatures, scan folders or the whole system – with **live progress** (files, data, speed, time left) and whether the scan is running or stuck · quarantine with restore |
 | **Security** | Security check (VPN, DNS, proxy, firewall, LUKS, Secure Boot, CPU microcode, swap encryption, kernel protection, updates, antivirus, open ports, SSH, known vulnerabilities) · **checklist for maintenance, privacy & performance** (package signatures, mirrors, sudo, log size, core dumps, shell history, TRIM, I/O scheduler, NTP, old kernel modules, package list …) · **DNS leak test & VPN/proxy detection** · **block/allow open ports with a button** · front end for an already installed **Mullvad VPN** (optional: account, location, kill switch, DNS filters) · ufw firewall with rules |
 | **Users** *(hidden at first)* | **Add users**, **change passwords** (incl. date of the last change), **storage** and **memory** per user, **active time** (sum of logins), last login and a **description** of what the user is for, **assign groups** |
@@ -283,6 +284,8 @@ Programs from "Setup" (Steam, Lutris, fonts, codecs …) are only installed when
 ```
 tuxdex.py              The application
 tuxdex_i18n.py         English language catalog (data only)
+tuxdex_fans.py         Fan control: detection, curves and the background service
+tuxdex-fans.service    systemd unit for the fan service
 tuxdex                 Start script for /usr/bin
 tuxdex.desktop         Application menu entry
 install.sh             One-command installer (adds the repository and installs)

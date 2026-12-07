@@ -19,6 +19,16 @@ os.environ["XDG_CACHE_HOME"] = os.path.join(_HOME, ".cache")
 os.environ["XDG_DATA_HOME"] = os.path.join(_HOME, ".local", "share")
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 os.makedirs(os.path.join(_HOME, ".config", "tuxdex"), exist_ok=True)
+# Lüftersteuerung: nachgebauter hwmon-Ordner statt der echten Hardware (und kein Zugriff auf /etc/tuxdex)
+_HW = os.path.join(_HOME, "hwmon")
+for _name, _files in {"hwmon3/name": "nct6798", "hwmon3/fan1_input": "1200", "hwmon3/pwm1": "100",
+                      "hwmon3/pwm1_enable": "5", "hwmon1/name": "k10temp", "hwmon1/temp1_input": "55000",
+                      "hwmon1/temp1_label": "Tctl"}.items():
+    os.makedirs(os.path.dirname(os.path.join(_HW, _name)), exist_ok=True)
+    with open(os.path.join(_HW, _name), "w") as _fh:
+        _fh.write(_files)
+os.environ["TUXDEX_HWMON_ROOT"] = _HW
+os.environ["TUXDEX_FAN_CONFIG"] = os.path.join(_HOME, "fans.json")
 with open(os.path.join(_HOME, ".config", "tuxdex", "settings.json"), "w") as fh:
     # keine Netzwerk-Prüfungen beim Start, alle Module sichtbar
     json.dump({"auto_check": False, "poll_check": False, "sys_check_on_start": False, "ask_on_start": False}, fh)

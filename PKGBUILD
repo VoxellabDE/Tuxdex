@@ -1,6 +1,6 @@
 # Maintainer: PyloGER (Voxellab) <contact@voxellab.de>
 pkgname=tuxdex
-pkgver=1.8.0
+pkgver=1.9.0
 epoch=1
 pkgrel=1
 pkgdesc="Graphical system management for Arch Linux: updates, software, backup, Flatpak permissions, disks, storage, task manager, antivirus, security & Mullvad VPN"
@@ -33,6 +33,8 @@ replaces=('arch-manager')
 source=(
         tuxdex.py
         tuxdex_i18n.py
+        tuxdex_fans.py
+        tuxdex-fans.service
         tuxdex
         tuxdex.desktop
         tuxdex.svg
@@ -44,8 +46,10 @@ source=(
         tuxdex-256.png
         tuxdex-512.png
         LICENSE)
-sha256sums=('941f9bca63a0d285cc36b55be29a173747ae5109bfa0c978a3298a47889716f4'
-            'a392ecd9767c58b52d5b6d323114b20a0dc4d2b9c0b53d4d6bd055684f51c1c9'
+sha256sums=('1eb43f6c653c9a215e933fd0623fa2e4098d8403dc69bb0194940e70ccc8779f'
+            'e91f7188c07f433998f960cf743bbacf7e0bd10d4f1881aacbd80c299df54405'
+            '81d19ffe5091b90b8631d9053c6a7b3e62ad1a037eaf29175fbd5ff6d286c94f'
+            'd3600ce960ed7e68e49cdfbdcb15bfd9b9b1511286fe65d41d86ca219d815c4d'
             '27c40e4efe990d8cc8e5e3484caab4dfb6c4577e04c9dc1ae903344440f19519'
             'e973c94cf05241e022d98334dce6b69ee2bb01b181b62dffb3fb149d55851eeb'
             '8f26609520915020bbd6da6d90bf3cbf59b8d8eb223072ad53cee0e0d2bdb010'
@@ -61,6 +65,8 @@ sha256sums=('941f9bca63a0d285cc36b55be29a173747ae5109bfa0c978a3298a47889716f4'
 package() {
     install -Dm755 tuxdex.py "$pkgdir/usr/lib/$pkgname/tuxdex.py"
     install -Dm644 tuxdex_i18n.py "$pkgdir/usr/lib/$pkgname/tuxdex_i18n.py"
+    install -Dm644 tuxdex_fans.py "$pkgdir/usr/lib/$pkgname/tuxdex_fans.py"
+    install -Dm644 tuxdex-fans.service "$pkgdir/usr/lib/systemd/system/tuxdex-fans.service"
     install -Dm755 tuxdex "$pkgdir/usr/bin/tuxdex"
     install -Dm644 tuxdex.desktop "$pkgdir/usr/share/applications/tuxdex.desktop"
     install -Dm644 tuxdex.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/tuxdex.svg"

@@ -212,7 +212,7 @@ def _show_fatal_error(title, message):
 
 
 try:
-    from PySide6.QtCore import QObject, Qt, Signal, Slot, QTimer, QSize, QRectF, QEvent, QPropertyAnimation, QPoint
+    from PySide6.QtCore import QObject, Qt, Signal, Slot, QTimer, QSize, QRectF, QEvent, QPropertyAnimation, QPoint, QPointF
     from PySide6.QtGui import (QColor, QFont, QFontDatabase, QPainter, QPainterPath, QPen, QTextCharFormat,
                                QTextCursor, QIcon, QPixmap, QPalette)
     from PySide6.QtWidgets import (
@@ -618,6 +618,7 @@ MODULES = [
     ("restore", "Wiederherstellung", "#7fd1b9"),
     ("swap", "Swap", "#6cc56f"),
     ("tasks", "Taskmanager", "#b5d86b"),
+    ("fans", "Lüfter", "#6ec6e8"),
     ("antivirus", "Antivirus", "#a98bf0"),
     ("security", "Sicherheit", "#f08a4b"),
     ("users", "Benutzer", "#e87fa8"),
@@ -641,6 +642,7 @@ MODULE_INFO = {
     "restore": "System-Snapshots vor Updates und Zurücksetzen per Klick (snapper oder Timeshift).",
     "swap": "Auslagerungsspeicher (Swapfile, zram) einrichten. Für Fortgeschrittene.",
     "tasks": "Laufende Programme, Leistung, Autostart und Bootzeit.",
+    "fans": "Lüfterdrehzahlen und Temperaturen ansehen, Lüfter fest einstellen oder eine eigene Lüfterkurve festlegen.",
     "antivirus": "ClamAV-Virenscanner. Auf Linux-Desktops wenig nützlich – vor allem für Server und "
                  "Dateien, die an Windows-Rechner weitergehen.",
     "security": "Sicherheits-Check, Checkliste, Firewall, offene Ports und VPN.",
@@ -667,6 +669,7 @@ MODULE_ICONS = {key: _ICON_WRAP % body for key, body in {
     "restore": '<path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v4.5h4.5"/><path d="M12 8v4l3 2"/>',
     "swap": '<path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/>',
     "tasks": '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
+    "fans": '<circle cx="12" cy="12" r="1.8"/><path d="M12 10.2C11 6 12 3 14.5 3.5s2 4.3-.8 6.4M13.8 12c4-1.4 7-.4 7 2.2s-4 3-6.6 1M12 13.8c1 4.2 0 7.2-2.5 6.7s-2-4.3.8-6.4M10.2 12c-4 1.4-7 .4-7-2.2s4-3 6.6-1"/>',
     "antivirus": '<path d="M9 8a3 3 0 0 1 6 0v1H9z"/><rect x="8" y="9" width="8" height="10" rx="4"/>'
                  '<path d="M4 11l4 1M20 11l-4 1M4 17l4-1M20 17l-4-1M12 9v10M9 5L7.5 3.5M15 5l1.5-1.5"/>',
     "security": '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
@@ -724,7 +727,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.8.0"
+APP_VERSION = "1.9.0"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -13330,6 +13333,579 @@ class TaskTab(Page):
                           needs_sudo=needs_root)
 
 # --------------------------------------------------------------------------
+# Modul: Lüfter (Drehzahlen, feste Geschwindigkeit, Lüfterkurven – Logik und Dienst in tuxdex_fans.py)
+# --------------------------------------------------------------------------
+
+_FANS_LIB = None
+
+
+def fans_lib():
+    """tuxdex_fans.py laden (liegt neben tuxdex.py). None, wenn sie fehlt – das Modul zeigt dann nur einen Hinweis."""
+    global _FANS_LIB
+    if _FANS_LIB is None:
+        import importlib.util
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tuxdex_fans.py")
+        try:
+            spec = importlib.util.spec_from_file_location("tuxdex_fans", path)
+            _FANS_LIB = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(_FANS_LIB)
+        except Exception:
+            log_caught("fans_lib")
+            _FANS_LIB = False
+    return _FANS_LIB or None
+
+
+FAN_SERVICE = "tuxdex-fans.service"
+FAN_UNIT_FILE = "/usr/lib/systemd/system/" + FAN_SERVICE
+FAN_PRESETS = (
+    ("Leise", [[30, 20], [50, 25], [65, 45], [75, 70], [85, 100]]),
+    ("Ausgewogen", [[30, 25], [45, 35], [60, 55], [72, 80], [82, 100]]),
+    ("Kräftig", [[30, 40], [45, 55], [58, 75], [68, 90], [75, 100]]),
+)
+
+
+class CurveEditor(QWidget):
+    """Lüfterkurve zum Anfassen: Temperatur (x) gegen Lüftergeschwindigkeit in % (y). Punkte ziehen verschiebt sie,
+    Doppelklick fügt einen hinzu, Rechtsklick auf einen Punkt entfernt ihn. Die Kurve fällt nie ab: ein Punkt kann
+    nicht unter den davor und nicht über den danach – ein heißerer Prozessor bekommt nie weniger Luft."""
+    changed = Signal()
+    T_MIN, T_MAX = 20, 100
+    MAX_POINTS = 12
+    PAD = (46, 14, 14, 26)           # links, oben, rechts, unten
+
+    def __init__(self):
+        super().__init__()
+        self.points = [list(p) for p in FAN_PRESETS[1][1]]
+        self.cur_temp = None
+        self._drag = None
+        self._hover = None
+        self.setMinimumHeight(230)
+        self.setMouseTracking(True)
+        self.setCursor(Qt.CrossCursor)
+
+    # -- Umrechnung --
+    def _plot(self):
+        l, t, r, b = self.PAD
+        return QRectF(l, t, self.width() - l - r, self.height() - t - b)
+
+    def _to_px(self, temp, pct):
+        r = self._plot()
+        return (r.left() + (temp - self.T_MIN) / (self.T_MAX - self.T_MIN) * r.width(),
+                r.bottom() - pct / 100 * r.height())
+
+    def _from_px(self, x, y):
+        r = self._plot()
+        temp = self.T_MIN + (x - r.left()) / r.width() * (self.T_MAX - self.T_MIN)
+        pct = (r.bottom() - y) / r.height() * 100
+        return max(self.T_MIN, min(self.T_MAX, temp)), max(0, min(100, pct))
+
+    def _hit(self, pos):
+        best, dist = None, 14
+        for i, (t, p) in enumerate(self.points):
+            x, y = self._to_px(t, p)
+            d = ((x - pos.x()) ** 2 + (y - pos.y()) ** 2) ** 0.5
+            if d < dist:
+                best, dist = i, d
+        return best
+
+    def set_points(self, points):
+        self.points = sorted([[float(t), float(p)] for t, p in points])
+        self.update()
+
+    def get_points(self):
+        return [[int(round(t)), int(round(p))] for t, p in self.points]
+
+    def set_current(self, temp):
+        self.cur_temp = temp
+        self.update()
+
+    # -- Maus --
+    def mousePressEvent(self, e):
+        i = self._hit(e.position())
+        if e.button() == Qt.LeftButton and i is not None:
+            self._drag = i
+        elif e.button() == Qt.RightButton and i is not None and len(self.points) > 2:
+            del self.points[i]
+            self.update()
+            self.changed.emit()
+
+    def mouseMoveEvent(self, e):
+        if self._drag is not None:
+            temp, pct = self._from_px(e.position().x(), e.position().y())
+            i = self._drag
+            lo_t = self.points[i - 1][0] + 1 if i > 0 else self.T_MIN
+            hi_t = self.points[i + 1][0] - 1 if i < len(self.points) - 1 else self.T_MAX
+            lo_p = self.points[i - 1][1] if i > 0 else 0
+            hi_p = self.points[i + 1][1] if i < len(self.points) - 1 else 100
+            self.points[i] = [round(max(lo_t, min(hi_t, temp))), round(max(lo_p, min(hi_p, pct)))]
+            self._hover = i
+            self.update()
+            self.changed.emit()
+        else:
+            h = self._hit(e.position())
+            if h != self._hover:
+                self._hover = h
+                self.update()
+
+    def mouseReleaseEvent(self, e):
+        self._drag = None
+
+    def mouseDoubleClickEvent(self, e):
+        if e.button() != Qt.LeftButton or len(self.points) >= self.MAX_POINTS or self._hit(e.position()) is not None:
+            return
+        temp, _pct = self._from_px(e.position().x(), e.position().y())
+        temp = round(temp)
+        if any(abs(p[0] - temp) < 2 for p in self.points):
+            return
+        fl = fans_lib()
+        pct = round(fl.curve_pct(self.points, temp)) if fl else 50
+        self.points = sorted(self.points + [[temp, pct]])
+        self.update()
+        self.changed.emit()
+
+    def leaveEvent(self, e):
+        self._hover = None
+        self.update()
+
+    # -- Zeichnen --
+    def paintEvent(self, e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        r = self._plot()
+        small = QFont(FONTS["sans"], 8)
+        p.setFont(small)
+        grid = QColor(COLORS["line"])
+        for pct in range(0, 101, 20):
+            _x, y = self._to_px(self.T_MIN, pct)
+            p.setPen(grid)
+            p.drawLine(QPointF(r.left(), y), QPointF(r.right(), y))
+            p.setPen(QColor(COLORS["muted"]))
+            p.drawText(QRectF(0, y - 8, self.PAD[0] - 8, 16), Qt.AlignRight | Qt.AlignVCenter, f"{pct} %")
+        for temp in range(self.T_MIN, self.T_MAX + 1, 10):
+            x, _y = self._to_px(temp, 0)
+            p.setPen(grid)
+            p.drawLine(QPointF(x, r.top()), QPointF(x, r.bottom()))
+            p.setPen(QColor(COLORS["muted"]))
+            p.drawText(QRectF(x - 20, r.bottom() + 4, 40, 16), Qt.AlignCenter, f"{temp}°")
+        pts = [self._to_px(t, pc) for t, pc in self.points]
+        if len(pts) >= 2:
+            area = QPainterPath()
+            area.moveTo(pts[0][0], r.bottom())
+            area.lineTo(pts[0][0], pts[0][1])
+            for x, y in pts:
+                area.lineTo(x, y)
+            area.lineTo(pts[-1][0], pts[-1][1])
+            area.lineTo(pts[-1][0], r.bottom())
+            fill = QColor(COLORS["accent"])
+            fill.setAlpha(40)
+            p.fillPath(area, fill)
+            path = QPainterPath()
+            path.moveTo(r.left(), pts[0][1])               # vor dem ersten Punkt bleibt der erste Wert
+            for x, y in pts:
+                path.lineTo(x, y)
+            path.lineTo(r.right(), pts[-1][1])             # nach dem letzten Punkt der letzte Wert
+            pen = QPen(QColor(COLORS["accent"]), 2)
+            pen.setJoinStyle(Qt.RoundJoin)
+            p.setPen(pen)
+            p.drawPath(path)
+        if self.cur_temp is not None and self.T_MIN <= self.cur_temp <= self.T_MAX:
+            fl = fans_lib()
+            x, _y = self._to_px(self.cur_temp, 0)
+            dash = QPen(QColor(COLORS["warn"]), 1, Qt.DashLine)
+            p.setPen(dash)
+            p.drawLine(QPointF(x, r.top()), QPointF(x, r.bottom()))
+            if fl and len(self.points) >= 2:
+                cx, cy = self._to_px(self.cur_temp, fl.curve_pct(self.points, self.cur_temp))
+                p.setPen(Qt.NoPen)
+                p.setBrush(QColor(COLORS["warn"]))
+                p.drawEllipse(QPointF(cx, cy), 4, 4)
+        for i, (x, y) in enumerate(pts):
+            on = i in (self._drag, self._hover)
+            p.setPen(QPen(QColor(COLORS["bg2"]), 2))
+            p.setBrush(QColor(COLORS["focus"] if on else COLORS["accent"]))
+            p.drawEllipse(QPointF(x, y), 7 if on else 6, 7 if on else 6)
+        if self._hover is not None and self._hover < len(self.points):
+            t, pc = self.points[self._hover]
+            p.setPen(QColor(COLORS["ink"]))
+            p.drawText(QRectF(r.left() + 6, r.top() + 2, 160, 16), Qt.AlignLeft | Qt.AlignVCenter,
+                       f"{t:.0f} °C → {pc:.0f} %")
+        p.end()
+
+
+class FansTab(Page):
+    def __init__(self, app):
+        super().__init__()
+        self.app = app
+        self.busy = False
+        self.fl = fans_lib()
+        self.cfg = {}                 # Lüfter-Kennung → gespeicherter Konfigurationseintrag
+        self.fan_rows = {}            # Lüfter-Kennung → (rpm_label, pct_label)
+        self.temp_rows = {}           # Fühler-Kennung → Label
+        self.service_active = None
+        self.badge = StatusBadge("off", "Prüfe …")
+        self.lay.addLayout(page_header("Lüfter", self.badge, Button("↻", "icon", self.refresh, "Neu einlesen")))
+        warn = Label("▲  Dieses Modul wurde noch nicht offiziell getestet. Falsche Lüfter-Einstellungen können die "
+                     "Hardware überhitzen. Tuxdex schaltet bei der Notfalltemperatur (90 °C) oder einem ausgefallenen "
+                     "Temperaturfühler auf 100 % und gibt die Lüfter beim Beenden an die Firmware zurück – "
+                     "probiere es trotzdem zuerst mit moderaten Werten und beobachte die Temperaturen. "
+                     "Dein Feedback hilft.", "Warn", wrap=True)
+        wrow = QHBoxLayout()
+        wrow.setSpacing(12)
+        wrow.addWidget(warn, 1)
+        wrow.addWidget(Button("Feedback geben", "primary", open_feedback, "Öffnet die Rückmeldeseite auf GitHub"), 0,
+                       Qt.AlignVCenter)
+        self.lay.addLayout(wrow)
+
+        self.p_fans = Panel("Lüfter")
+        self.fans_box = QVBoxLayout()
+        self.fans_box.setSpacing(6)
+        self.p_fans.body.addLayout(self.fans_box)
+        self.lay.addWidget(self.p_fans)
+
+        self.p_temps = Panel("Temperaturen")
+        self.temps_grid = QGridLayout()
+        self.temps_grid.setHorizontalSpacing(24)
+        self.temps_grid.setVerticalSpacing(6)
+        self.p_temps.body.addLayout(self.temps_grid)
+        self.lay.addWidget(self.p_temps)
+
+        self.p_ctl = Panel("Steuerung")
+        crow = QHBoxLayout()
+        crow.setSpacing(12)
+        self.fan_cb = QComboBox()
+        self.fan_cb.setMinimumHeight(38)
+        self.fan_cb.currentIndexChanged.connect(lambda _=0: self._load_editor())
+        crow.addLayout(Field("Lüfter", self.fan_cb), 2)
+        self.mode_seg = Segmented(["Automatik", "Fest", "Kurve"], self._mode_changed)
+        mbox = QVBoxLayout()
+        mbox.addStretch(1)
+        mbox.addWidget(self.mode_seg)
+        crow.addLayout(mbox)
+        self.p_ctl.body.addLayout(crow)
+        self.mode_note = Label("", "Hint", wrap=True)
+        self.p_ctl.body.addWidget(self.mode_note)
+
+        self.manual_box = QWidget()
+        mb = QHBoxLayout(self.manual_box)
+        mb.setContentsMargins(0, 0, 0, 0)
+        self.slider = QSlider(Qt.Horizontal)
+        self.slider.setRange(0, 100)
+        self.slider.setValue(60)
+        self.slider_val = Label("60 %", "Value")
+        self.slider_val.setMinimumWidth(56)
+        self.slider.valueChanged.connect(lambda v: self.slider_val.setText(f"{v} %"))
+        mb.addWidget(Label("Geschwindigkeit"))
+        mb.addWidget(self.slider, 1)
+        mb.addWidget(self.slider_val)
+        self.p_ctl.body.addWidget(self.manual_box)
+
+        self.curve_box = QWidget()
+        cb = QVBoxLayout(self.curve_box)
+        cb.setContentsMargins(0, 0, 0, 0)
+        cb.setSpacing(8)
+        srow = QHBoxLayout()
+        srow.setSpacing(12)
+        self.sensor_cb = QComboBox()
+        self.sensor_cb.setMinimumHeight(38)
+        self.sensor_cb.currentIndexChanged.connect(lambda _=0: self._sensor_changed())
+        srow.addLayout(Field("Temperaturfühler", self.sensor_cb), 1)
+        pbox = QVBoxLayout()
+        pbox.addStretch(1)
+        prow = QHBoxLayout()
+        prow.setSpacing(6)
+        for name, pts in FAN_PRESETS:
+            prow.addWidget(Button(name, "ghost", lambda _=False, pts=pts: self.curve.set_points(pts)))
+        pbox.addLayout(prow)
+        srow.addLayout(pbox)
+        cb.addLayout(srow)
+        self.curve = CurveEditor()
+        cb.addWidget(self.curve)
+        cb.addWidget(Label("Punkte ziehen, um die Kurve zu ändern · Doppelklick fügt einen Punkt hinzu · Rechtsklick "
+                           "entfernt ihn. Die gelbe Linie ist die aktuelle Temperatur.", "Hint", wrap=True))
+        self.p_ctl.body.addWidget(self.curve_box)
+
+        brow = QHBoxLayout()
+        brow.setSpacing(8)
+        self.b_apply = Button("Übernehmen und speichern", "primary", self.apply)
+        self.b_reset = Button("Alle Lüfter zurück auf Automatik", "ghost", self.reset_all)
+        brow.addWidget(self.b_apply)
+        brow.addWidget(self.b_reset)
+        brow.addStretch(1)
+        self.service_label = Label("", "Hint")
+        brow.addWidget(self.service_label)
+        self.p_ctl.body.addLayout(brow)
+        self.lay.addWidget(self.p_ctl)
+
+        self.p_none = Panel("Keine regelbaren Lüfter gefunden")
+        self.p_none.body.addWidget(Label(
+            "Linux kann viele Lüfter nicht selbst regeln – bei den meisten Notebooks steuert ein eigener Chip (EC) "
+            "den Lüfter, ohne ihn dem Betriebssystem zu zeigen. Mögliche Auswege:\n"
+            "• Desktop-Mainboard: `sudo sensors-detect` (Paket lm_sensors) zeigt, welches Kernel-Modul fehlt "
+            "(z. B. nct6775 oder it87).\n"
+            "• ThinkPad: Kernel-Parameter `thinkpad_acpi.fan_control=1`.\n"
+            "• ASUS-Notebooks: neuere Kernel regeln den Lüfter über `asus-wmi`; dort hilft oft ein Kernel-Update.\n"
+            "• NVIDIA-Grafikkarten: der proprietäre Treiber nutzt hwmon nicht – dafür gibt es `nvidia-settings`.",
+            "Hint", wrap=True))
+        self.lay.addWidget(self.p_none)
+
+        out = Panel("Ausgabe")
+        self.log = LogView(120)
+        out.body.addWidget(self.log)
+        self.lay.addWidget(out)
+
+        self._timer = QTimer(self)
+        self._timer.timeout.connect(self._tick)
+        self._timer.start(1500)
+        self.refresh()
+
+    # ---- Lesen --------------------------------------------------------------
+
+    def refresh(self):
+        """Lüfter, Fühler und gespeicherte Einstellung neu einlesen und die Anzeige aufbauen."""
+        fl = self.fl
+        if not fl:
+            self.badge.set("danger", "tuxdex_fans.py fehlt")
+            for w in (self.p_fans, self.p_temps, self.p_ctl, self.p_none):
+                w.setVisible(w is self.p_none)
+            return
+        self.fans = fl.discover_fans()
+        self.temps = fl.discover_temps()
+        try:
+            cfg = fl.load_config()
+            self.cfg = {e["fan"]: e for e in cfg["fans"]}
+        except ValueError as e:
+            self.cfg = {}
+            self.log.append_text(f"Gespeicherte Einstellung unlesbar: {e}\n")
+        self._build_rows()
+        self._fill_editor_lists()
+        ctl = [f for f in self.fans if f["controllable"]]
+        self.p_ctl.setVisible(bool(ctl))
+        self.p_none.setVisible(not ctl)
+        self.p_fans.setVisible(bool(self.fans))
+        self.p_temps.setVisible(bool(self.temps))
+        self._check_service()
+
+    def _check_service(self):
+        def worker():
+            r = _cmd_out(["systemctl", "is-active", FAN_SERVICE], 5).strip()
+            ui(lambda: self._show_service(r == "active"))
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _show_service(self, active):
+        self.service_active = active
+        managed = [f for f in self.cfg.values() if f["mode"] != "auto"]
+        if active and managed:
+            self.badge.set("ok", f"Dienst läuft · {len(managed)} Lüfter gesteuert")
+            self.service_label.setText("Dienst: läuft")
+        elif managed:
+            self.badge.set("warn", "Einstellung gespeichert, Dienst läuft nicht")
+            self.service_label.setText("Dienst: aus")
+        elif self.fans:
+            self.badge.set("info", "Automatik (Firmware)")
+            self.service_label.setText("Dienst: aus")
+        else:
+            self.badge.set("warn", "Keine Lüfter gefunden")
+            self.service_label.setText("")
+
+    def _build_rows(self):
+        clear_layout(self.fans_box)
+        self.fan_rows = {}
+        for f in self.fans:
+            row = QHBoxLayout()
+            row.setSpacing(12)
+            title = (f"{f['chip']} · {f['label']}" if f["label"] else f"{f['chip']} · Lüfter {f['num']}")
+            col = QVBoxLayout()
+            col.setSpacing(1)
+            col.addWidget(Label(title))
+            col.addWidget(Label("Regelbar über Linux" if f["controllable"] else f["reason"], "Hint", wrap=True))
+            row.addLayout(col, 1)
+            rpm = Label("—", "Value")
+            rpm.setMinimumWidth(90)
+            rpm.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            pct = Label("", "Muted")
+            pct.setMinimumWidth(60)
+            pct.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            row.addWidget(rpm)
+            row.addWidget(pct)
+            self.fans_box.addLayout(row)
+            self.fan_rows[f["id"]] = (rpm, pct)
+        clear_layout(self.temps_grid)
+        self.temp_rows = {}
+        for i, t in enumerate(self.temps):
+            lab = Label("", "Value")
+            self.temps_grid.addLayout(Field(fl_title(t), lab), i // 3, i % 3)
+            self.temp_rows[t["id"]] = lab
+        self._tick()
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        self._tick()                            # sofort Werte zeigen, nicht erst beim nächsten Takt
+
+    def _tick(self):
+        """Live-Werte (Drehzahl, Prozent, Temperaturen) – nur, wenn der Tab sichtbar ist."""
+        fl = self.fl
+        if not fl or not self.isVisible():
+            return
+        for f in fl.discover_fans():
+            if f["id"] in self.fan_rows:
+                rpm, pct = self.fan_rows[f["id"]]
+                rpm.setText(f"{f['rpm']} U/min" if f["rpm"] is not None else "—")
+                pct.setText(f"{f['pct']} %" if f["pct"] is not None else "")
+        temps = {t["id"]: t["celsius"] for t in fl.discover_temps()}
+        for tid, lab in self.temp_rows.items():
+            if tid in temps:
+                lab.setText(f"{temps[tid]:.0f} °C")
+        sensor = self.sensor_cb.currentData()
+        self.curve.set_current(temps.get(sensor))
+
+    # ---- Bearbeiten ---------------------------------------------------------
+
+    def _fill_editor_lists(self):
+        keep_fan, keep_sensor = self.fan_cb.currentData(), self.sensor_cb.currentData()
+        self.fan_cb.blockSignals(True)
+        self.fan_cb.clear()
+        for f in self.fans:
+            if f["controllable"]:
+                name = f"{f['chip']} · {f['label']}" if f["label"] else f"{f['chip']} · Lüfter {f['num']}"
+                self.fan_cb.addItem(name, f["id"])
+        i = self.fan_cb.findData(keep_fan)
+        self.fan_cb.setCurrentIndex(max(0, i))
+        self.fan_cb.blockSignals(False)
+        self.sensor_cb.blockSignals(True)
+        self.sensor_cb.clear()
+        for t in self.temps:
+            self.sensor_cb.addItem(f"{fl_title(t)} ({t['celsius']:.0f} °C)", t["id"])
+        i = self.sensor_cb.findData(keep_sensor)
+        if i < 0:
+            i = next((k for k, t in enumerate(self.temps) if t["chip"] in ("k10temp", "coretemp", "zenpower")), 0)
+        self.sensor_cb.setCurrentIndex(max(0, i))
+        self.sensor_cb.blockSignals(False)
+        self._load_editor()
+
+    def _load_editor(self):
+        fan = self.fan_cb.currentData()
+        entry = self.cfg.get(fan) or {"mode": "auto"}
+        self.mode_seg.set(("auto", "manual", "curve").index(entry["mode"]))
+        if "pct" in entry:
+            self.slider.setValue(int(entry["pct"]))
+        if entry.get("sensor"):
+            i = self.sensor_cb.findData(entry["sensor"])
+            if i >= 0:
+                self.sensor_cb.setCurrentIndex(i)
+        if entry.get("curve"):
+            self.curve.set_points(entry["curve"])
+        self._show_mode(entry["mode"])
+
+    def _mode_changed(self, idx):
+        self._show_mode(("auto", "manual", "curve")[idx])
+
+    def _show_mode(self, mode):
+        self.manual_box.setVisible(mode == "manual")
+        self.curve_box.setVisible(mode == "curve")
+        self.mode_note.setText({
+            "auto": "Die Firmware regelt diesen Lüfter, wie sie es ab Werk tut.",
+            "manual": "Der Lüfter läuft immer mit dieser Geschwindigkeit – egal wie heiß es wird (bis zur "
+                      "Notfalltemperatur).",
+            "curve": "Die Geschwindigkeit folgt der Temperatur nach deiner Kurve. Beim Abkühlen wird der Lüfter "
+                     "langsam leiser, damit er nicht ständig auf- und abdreht.",
+        }[mode])
+
+    def _sensor_changed(self):
+        self._tick()
+
+    def _current_mode(self):
+        return ("auto", "manual", "curve")[[b.isChecked() for b in self.mode_seg.btns].index(True)]
+
+    def _build_entry(self):
+        fan, mode = self.fan_cb.currentData(), self._current_mode()
+        entry = {"fan": fan, "mode": mode}
+        if mode == "manual":
+            entry["pct"] = self.slider.value()
+        elif mode == "curve":
+            entry["sensor"] = self.sensor_cb.currentData()
+            entry["curve"] = self.curve.get_points()
+        return entry
+
+    # ---- Anwenden ------------------------------------------------------------
+
+    def _ready(self):
+        """True, wenn Tuxdex als Paket installiert ist (nur dann gibt es den Dienst)."""
+        if os.path.exists(FAN_UNIT_FILE) and which("systemctl"):
+            return True
+        show_info(self, "Lüftersteuerung", "Die Lüfterkurven brauchen den Hintergrunddienst von Tuxdex. Der wird mit "
+                  "dem Paket installiert – bei einem direkt gestarteten Skript gibt es ihn nicht.\n\nInstalliere "
+                  "Tuxdex als Paket (siehe README) oder aktualisiere es über Einstellungen → Aktualisierung.")
+        return False
+
+    def _run(self, steps, done_text):
+        if self.busy or not self.app.priv.ensure(self):
+            return
+        self.busy = True
+
+        def done():
+            self.busy = False
+            self.log.append_text("\n" + done_text + "\n")
+            self.refresh()
+        run_sequence(steps, self.log, on_all_done=done)
+
+    def _write_steps(self, cfg):
+        """Schritte, die eine geprüfte Konfiguration als root speichern und den Dienst starten."""
+        os.makedirs(CACHE_DIR, exist_ok=True)
+        tmp = os.path.join(CACHE_DIR, "fans.json")
+        with open(tmp, "w") as f:
+            json.dump(cfg, f, indent=1)
+        return [{"cmd": ["install", "-Dm644", tmp, "/etc/tuxdex/fans.json"], "needs_sudo": True,
+                 "label": "sudo install -Dm644 fans.json /etc/tuxdex/fans.json"},
+                {"cmd": ["systemctl", "enable", "--now", FAN_SERVICE], "needs_sudo": True,
+                 "label": f"sudo systemctl enable --now {FAN_SERVICE}"}]
+
+    def apply(self):
+        if not self.fl or not self._ready() or self.fan_cb.currentData() is None:
+            return
+        entry = self._build_entry()
+        cfg = dict(self.cfg)
+        cfg[entry["fan"]] = entry
+        data = {"version": 1, "interval": 2.0, "emergency_c": 90, "fans": list(cfg.values())}
+        try:
+            data = self.fl.validate_config(data)
+        except ValueError as e:
+            show_error(self, "Lüftersteuerung", str(e))
+            return
+        if entry["mode"] == "curve" and min(p for _t, p in entry["curve"]) < 15:
+            if not ask_confirm(self, "Sehr niedrige Geschwindigkeit",
+                               "Die Kurve geht unter 15 %. Viele Lüfter bleiben dann stehen oder laufen nicht mehr an – "
+                               "bei hoher Last kann das gefährlich werden.\n\nTrotzdem speichern?", "Speichern"):
+                return
+        if entry["mode"] == "manual" and entry["pct"] < 15:
+            if not ask_confirm(self, "Sehr niedrige Geschwindigkeit",
+                               "Unter 15 % bleiben viele Lüfter stehen. Ohne Luftstrom kann sich der Rechner schnell "
+                               "überhitzen.\n\nTrotzdem speichern?", "Speichern"):
+                return
+        if not any(e["mode"] != "auto" for e in data["fans"]):
+            return self.reset_all()
+        if not ask_confirm(self, "Lüfter einstellen",
+                           "Tuxdex speichert die Einstellung und startet den Lüfter-Dienst. Er läuft ab jetzt bei jedem "
+                           "Start mit und gibt die Lüfter beim Beenden an die Firmware zurück.\n\nÜbernehmen?",
+                           "Übernehmen"):
+            return
+        self._run(self._write_steps(data), "Gespeichert – der Dienst setzt die Einstellung innerhalb von 2 Sekunden um.")
+
+    def reset_all(self):
+        if not self._ready():
+            return
+        steps = [{"cmd": ["systemctl", "disable", "--now", FAN_SERVICE], "needs_sudo": True,
+                  "label": f"sudo systemctl disable --now {FAN_SERVICE}"},
+                 {"cmd": ["rm", "-f", "/etc/tuxdex/fans.json"], "needs_sudo": True,
+                  "label": "sudo rm -f /etc/tuxdex/fans.json"}]
+        self._run(steps, "Alle Lüfter sind wieder auf Automatik (Firmware).")
+
+
+def fl_title(t):
+    """Anzeigename eines Temperaturfühlers („k10temp · Tctl“)."""
+    return f"{t['chip']} · {t['label']}" if t["label"] else f"{t['chip']} · {t['id'].rsplit(':', 1)[-1]}"
+
+
+# --------------------------------------------------------------------------
 # Modul: Antivirus (ClamAV)
 # --------------------------------------------------------------------------
 
@@ -16266,7 +16842,7 @@ DEFAULT_REPO = "VoxellabDE/Tuxdex"   # GitHub-Repository für Updates (in den Ei
 DEFAULT_BRANCH = "main"
 
 # Dateien, die im selben Ordner wie tuxdex.py liegen müssen (das Paket installiert sie nach /usr/lib/tuxdex)
-SCRIPT_SIBLINGS = ("tuxdex_i18n.py",)
+SCRIPT_SIBLINGS = ("tuxdex_i18n.py", "tuxdex_fans.py")
 
 # Signatur der Release-Pakete. Beides setzt `tools/release.py key <datei.asc>` – von Hand nichts eintragen.
 # Solange der Fingerabdruck leer ist, sind die Pakete nicht signiert und Updates laufen wie bisher (Bau aus dem
@@ -18696,18 +19272,20 @@ class DashboardPage(Page):
         self.app = app
         self.tiles = {}                     # key → Kachel
         self.badges = {}                    # key → Rich-Text der Kennzahl (bleibt beim Neuaufbau erhalten)
-        self.lay.addLayout(page_header("Dashboard"))
-        self.grid = QGridLayout()
-        self.grid.setSpacing(self.GAP)
-        self.grid.setAlignment(Qt.AlignTop | Qt.AlignLeft)
-        self.lay.addLayout(self.grid)
+        title = Label("Dashboard", "PageTitle")
+        title.setAlignment(Qt.AlignCenter)
+        self.lay.addStretch(1)                          # oben und unten gleich viel Platz → alles mittig
+        self.lay.addWidget(title)
+        self.rows_box = QVBoxLayout()                   # Zeile für Zeile, jede für sich mittig (auch die letzte)
+        self.rows_box.setSpacing(self.GAP)
+        self.lay.addLayout(self.rows_box)
         self.lay.addStretch(1)
         self.rebuild()
 
     def rebuild(self):
         """Kacheln für alle aktiven Module in der gewählten Reihenfolge neu aufbauen."""
+        self._clear_rows()
         for t in self.tiles.values():
-            self.grid.removeWidget(t)
             t.hide()
             t.deleteLater()
         self.tiles = {}
@@ -18732,11 +19310,28 @@ class DashboardPage(Page):
         w = self.viewport().width() - 48            # Seitenränder der Page
         return max(2, (w + self.GAP) // (DashTile.SIZE[0] + self.GAP))
 
+    def _clear_rows(self):
+        while self.rows_box.count():
+            item = self.rows_box.takeAt(0)
+            lay = item.layout()
+            if lay is not None:
+                while lay.count():
+                    lay.takeAt(0)
+                lay.deleteLater()
+
     def _relayout(self):
+        self._clear_rows()
         cols = self.columns()
-        for i, tile in enumerate(self.tiles.values()):
-            self.grid.addWidget(tile, i // cols, i % cols)
-            tile.show()
+        tiles = list(self.tiles.values())
+        for i in range(0, len(tiles), cols):
+            row = QHBoxLayout()
+            row.setSpacing(self.GAP)
+            row.addStretch(1)
+            for tile in tiles[i:i + cols]:
+                row.addWidget(tile)
+                tile.show()
+            row.addStretch(1)
+            self.rows_box.addLayout(row)
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
@@ -19037,7 +19632,7 @@ class SettingsPage(Page):
         nrow.addStretch(1)
         navp.body.addLayout(nrow)
         navp.body.addWidget(Label("Tab-Leiste: alle Module als Reiter oben. Dashboard: eine Übersicht mit großen "
-                                  "Kacheln und Symbolen – ein Klick öffnet das Modul, „Dashboard“ oben bringt dich "
+                                  "Kacheln und Symbolen – ein Klick öffnet das Modul, „Zurück“ unten links bringt dich "
                                   "zurück. Wirkt sofort.", "Hint", wrap=True))
         self.lay.addWidget(navp)
         self.lay.addWidget(self._modules_panel())
@@ -19225,11 +19820,6 @@ class MainWindow(QWidget):
                                     "Vor der ersten root-Aktion fragt Tuxdex einmal nach deiner Zustimmung.")
         tl.addWidget(self.alpha_badge)
         tl.addSpacing(6)
-        self.b_home = Button("⌂  Dashboard", "ghost", lambda: self.open_dashboard(),
-                             "Zurück zur Übersicht aller Module")
-        self.b_home.hide()
-        tl.addWidget(self.b_home)
-        tl.addSpacing(6)
         self.b_feedback = Button("Feedback", "primary", open_feedback,
                                  "Fehler melden, Fragen stellen oder Rückmeldung zu Beta-Funktionen geben (GitHub)")
         tl.addWidget(self.b_feedback)
@@ -19293,6 +19883,10 @@ class MainWindow(QWidget):
         self.gear.clicked.connect(self.open_settings)
         sl.addWidget(self.gear)
         sl.addSpacing(8)
+        self.b_back = Button("←  Zurück", "ghost", self._back_clicked, "Zurück zum Dashboard")
+        self.b_back.hide()
+        sl.addWidget(self.b_back)
+        sl.addSpacing(8)
         self.status = Label("Bereit.", "StatusText")
         sl.addWidget(self.status)
         sl.addStretch(1)
@@ -19315,7 +19909,7 @@ class MainWindow(QWidget):
         # bis dahin steht ein leerer Platzhalter im Stack, damit die Indizes stimmen.
         self.page_classes = {
             "update": UpdaterTab, "software": SoftwareTab, "flatpak": FlatpakTab, "swap": SwapTab, "restore": RestoreTab, "setup": SetupTab, "drivers": DriversTab, "diagnose": DiagnoseTab, "kernel": KernelTab, "windows": WindowsTab,
-            "disks": DisksTab, "flash": FlashTab, "storage": StorageTab, "backup": BackupTab, "tasks": TaskTab, "antivirus": AntivirusTab,
+            "disks": DisksTab, "flash": FlashTab, "storage": StorageTab, "backup": BackupTab, "tasks": TaskTab, "fans": FansTab, "antivirus": AntivirusTab,
             "security": SecurityTab, "users": UsersTab,
         }
         self.tabs = []
@@ -19606,9 +20200,15 @@ class MainWindow(QWidget):
             t.set_selected(False)
         self._update_home_button()
 
+    def _back_clicked(self):
+        if self.stack.currentWidget() is self.settings_page:
+            self.back_from_settings()
+        else:
+            self.open_dashboard()
+
     def _update_home_button(self):
-        """„Dashboard“-Knopf oben: nur im Dashboard-Modus und nur, solange man nicht schon dort ist."""
-        self.b_home.setVisible(nav_mode() == "dashboard" and self.stack.currentWidget() is not self.dash)
+        """„Zurück“-Knopf unten links: nur im Dashboard-Modus und nur, solange man nicht schon im Dashboard ist."""
+        self.b_back.setVisible(nav_mode() == "dashboard" and self.stack.currentWidget() is not self.dash)
 
     def apply_nav_mode(self, startup=False):
         """Tab-Leiste oder Dashboard – je nach Einstellung. Beim Start landet man im Dashboard; beim Umschalten in den

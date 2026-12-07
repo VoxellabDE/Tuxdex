@@ -1,0 +1,15 @@
+[Unit]
+Description=Tuxdex fan control (fan curves and fixed fan speeds)
+Documentation=https://github.com/VoxellabDE/Tuxdex
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/lib/tuxdex/tuxdex_fans.py daemon
+Restart=on-failure
+RestartSec=3
+# On stop (SIGTERM) the service hands every fan back to the firmware
+KillSignal=SIGTERM
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

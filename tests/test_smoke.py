@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Start-Test: Jedes Modul wird einmal ohne Bildschirm aufgebaut – in beiden Sprachen.
 Fängt Abstürze beim Öffnen eines Tabs (Tippfehler, umbenannte Funktionen, falsche Datenformen)."""
+import json
 import os
 import time
 
@@ -299,7 +300,7 @@ def test_dashboard_mode_shows_tiles_and_switches_modules(tx, qapp, monkeypatch, 
         _pump(qapp, 0.3)
         keys = [m[0] for m in tx.MODULES]
         assert win.stack.currentWidget() is win.dash                      # Start im Dashboard
-        assert win.tabbar.isHidden() and win.b_home.isHidden()            # Leiste weg, „Dashboard“-Knopf erst in einem Modul
+        assert win.tabbar.isHidden() and win.b_back.isHidden()            # Leiste weg, „Zurück“ erst in einem Modul
         order = list(win.dash.tiles)
         assert order[:2] == ["backup", "software"]                        # Reihenfolge gilt auch für die Kacheln
         assert set(order) == {k for k in keys if tx.module_enabled(k)}
@@ -307,12 +308,12 @@ def test_dashboard_mode_shows_tiles_and_switches_modules(tx, qapp, monkeypatch, 
 
         win.dash.tiles["software"]._on_click()                            # Klick → Modul öffnet sich
         assert win.stack.currentIndex() == keys.index("software")
-        assert not win.b_home.isHidden()
-        win.b_home.click()
-        assert win.stack.currentWidget() is win.dash and win.b_home.isHidden()
+        assert not win.b_back.isHidden()
+        win.b_back.click()
+        assert win.stack.currentWidget() is win.dash and win.b_back.isHidden()
 
         win.open_settings()                                               # Einstellungen und zurück → wieder Dashboard
-        assert win.stack.currentWidget() is win.settings_page and not win.b_home.isHidden()
+        assert win.stack.currentWidget() is win.settings_page and not win.b_back.isHidden()
         win.back_from_settings()
         assert win.stack.currentWidget() is win.dash
 
@@ -334,3 +335,70 @@ def test_every_module_has_an_icon(tx):
         assert not px.isNull()
         img = px.toImage()
         assert any(img.pixelColor(x, y).alpha() > 0 for x in range(32) for y in range(32)), f"Symbol {key} ist leer"
+
+
+def test_fans_tab_shows_fake_hardware_and_builds_valid_config(tx, qapp, tmp_path, monkeypatch):
+    tx.set_language("de")
+    monkeypatch.setattr(tx, "CACHE_DIR", str(tmp_path))
+
+    class App:
+        priv = None
+    tab = tx.FansTab(App())
+    try:
+        tab.resize(1000, 900)
+        tab.show()
+        _pump(qapp, 0.4)
+        assert [f["id"] for f in tab.fans] == ["nct6798:0:pwm1"] and tab.fans[0]["controllable"]
+        assert tab.fan_cb.count() == 1 and tab.sensor_cb.currentData() == "k10temp:0:temp1_input"
+        assert not tab.p_ctl.isHidden() and tab.p_none.isHidden()
+        assert tab.fan_rows["nct6798:0:pwm1"][0].text() == "1200 U/min"
+        assert "55 °C" in tab.temp_rows["k10temp:0:temp1_input"].text()
+
+        tab.mode_seg.btns[2].click()                                   # Kurve
+        assert not tab.curve_box.isHidden() and tab.manual_box.isHidden()
+        entry = tab._build_entry()
+        cfg = tab.fl.validate_config({"fans": [entry]})                # was die Oberfläche baut, muss der Dienst akzeptieren
+        assert cfg["fans"][0]["mode"] == "curve" and cfg["fans"][0]["sensor"] == "k10temp:0:temp1_input"
+
+        tab.mode_seg.btns[1].click()
+        tab.slider.setValue(42)
+        assert tab._build_entry() == {"fan": "nct6798:0:pwm1", "mode": "manual", "pct": 42}
+
+        steps = tab._write_steps(cfg)                                  # Speichern und Dienst starten, beides als root
+        assert steps[0]["cmd"][:2] == ["install", "-Dm644"] and steps[0]["cmd"][-1] == "/etc/tuxdex/fans.json"
+        assert steps[1]["cmd"] == ["systemctl", "enable", "--now", "tuxdex-fans.service"]
+        assert all(s["needs_sudo"] for s in steps)
+        assert json.loads(open(steps[0]["cmd"][2]).read())["fans"][0]["fan"] == "nct6798:0:pwm1"
+    finally:
+        tab.deleteLater()
+        _pump(qapp, 0.1)
+
+
+def test_curve_editor_keeps_curve_rising(tx, qapp):
+    from PySide6.QtCore import QEvent, QPointF, Qt
+    from PySide6.QtGui import QMouseEvent
+    ed = tx.CurveEditor()
+    ed.resize(600, 300)
+    ed.show()
+    _pump(qapp, 0.1)
+    ed.set_points([[30, 20], [50, 40], [70, 80]])
+
+    def mouse(kind, temp, pct, button=Qt.LeftButton):
+        x, y = ed._to_px(temp, pct)
+        buttons = button if kind == QEvent.MouseMove else Qt.NoButton
+        return QMouseEvent(kind, QPointF(x, y), QPointF(x, y), button, buttons, Qt.NoModifier)
+    changes = []
+    ed.changed.connect(lambda: changes.append(1))
+    ed.mousePressEvent(mouse(QEvent.MouseButtonPress, 50, 40))
+    ed.mouseMoveEvent(mouse(QEvent.MouseMove, 50, 10))                 # Punkt zu tief ziehen: bleibt auf der Höhe des Vorgängers
+    assert ed.get_points()[1] == [50, 20]
+    ed.mouseMoveEvent(mouse(QEvent.MouseMove, 90, 99))                 # zu weit nach rechts / oben: bleibt vor dem Nachfolger
+    assert ed.get_points()[1][0] == 69 and ed.get_points()[1][1] <= 80
+    ed.mouseReleaseEvent(mouse(QEvent.MouseButtonRelease, 69, 80))
+    assert changes
+    ed.mouseDoubleClickEvent(mouse(QEvent.MouseButtonDblClick, 40, 30))  # Doppelklick fügt einen Punkt auf der Kurve ein
+    assert len(ed.points) == 4 and [p[0] for p in ed.points] == sorted(p[0] for p in ed.points)
+    ed.mousePressEvent(mouse(QEvent.MouseButtonPress, 30, 20, Qt.RightButton))   # Rechtsklick entfernt
+    assert len(ed.points) == 3
+    ed.grab()                                                          # Zeichnen darf nicht abstürzen
+    ed.deleteLater()

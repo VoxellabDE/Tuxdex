@@ -2,6 +2,14 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.9.0
+
+- New: **Fans** module (dashboard tile and tab). Shows fan speeds (rpm) and temperatures live and lets you set every controllable fan to **automatic**, a **fixed speed** or your own **fan curve**. You draw the curve with the mouse: drag points, double-click adds one, right-click removes it; a yellow line shows the current temperature, and the presets "Quiet", "Balanced" and "Strong" are included. A point can never drop below the previous one – a hotter processor never gets less air.
+- A small service (`tuxdex-fans.service`, shipped with the package) applies it: at the **emergency temperature (90 °C)** or when a temperature sensor fails the fan runs at 100 %; when cooling down it slows by at most 4 points per cycle (calmer running); when it stops, every fan gets its original mode back from the firmware. "Back to automatic for all fans" stops the service and deletes the setting. The configuration names fans only as "chip:number:file" – never as a path.
+- Only applies to fans Linux is allowed to control (e.g. many desktop mainboards, some laptops). Where that isn't possible, the module says why and names ways out. NVIDIA cards with the proprietary driver don't show up. **Not officially tested yet – please try moderate values first.**
+- The dashboard is now **centered** (heading, tiles, also the last row).
+- The "Back" button in dashboard mode now sits at the **bottom left** instead of at the top.
+
 ## 1.8.0
 
 - New: **dashboard instead of the tab bar** (Settings → Navigation). Every module gets a square tile with its own icon; one click opens it. "⌂ Dashboard" then appears at the top to get back, the tab bar is hidden, and Tuxdex starts on the dashboard. The "Updates" tile shows the number of pending updates. Your module order and removed modules apply here too; tiles can be used with Tab and Enter. The tab bar remains the default, and switching takes effect immediately.
