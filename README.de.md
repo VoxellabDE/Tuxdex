@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.7.3--beta-2fb3a3">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.7.4--beta-2fb3a3">
   <img alt="Lizenz" src="https://img.shields.io/badge/lizenz-GPL--3.0-2fb3a3">
   <img alt="Für Arch Linux" src="https://img.shields.io/badge/f%C3%BCr-Arch%20Linux-1793d1">
   <img alt="Python" src="https://img.shields.io/badge/python-3.11%2B-3776ab">
@@ -53,7 +53,7 @@ Für Profis, die alles im Terminal machen, ist Tuxdex nicht gedacht – aber als
 
 ## Module
 
-Tuxdex ist ein **Baukasten**: Unter **Einstellungen → Module** wählst du selbst, welche Werkzeuge in der Leiste stehen – nicht jeder braucht jedes Tool. Abgewählte Module werden gar nicht erst geladen. Mit den Pfeilen legst du die **Reihenfolge** in der Leiste fest – was du oft brauchst, steht vorn. Updates ist immer dabei; **Swap, Antivirus und Benutzer** sind anfangs ausgeblendet, weil sie eher für Fortgeschrittene sind.
+Tuxdex ist ein **Baukasten**: Unter **Einstellungen → Module** wählst du selbst, welche Werkzeuge in der Leiste stehen – nicht jeder braucht jedes Tool. Abgewählte Module werden gar nicht erst geladen. Per Drag & Drop legst du die **Reihenfolge** in der Leiste fest – was du oft brauchst, steht vorn. Updates ist immer dabei; **Swap, Antivirus und Benutzer** sind anfangs ausgeblendet, weil sie eher für Fortgeschrittene sind.
 
 | Modul | Was es kann |
 |---|---|

@@ -662,6 +662,17 @@ def module_order(settings=None):
     return order + [k for k in known if k not in order]
 
 
+def reordered(order, key, gap):
+    """`order` mit `key` in die Lücke `gap` verschoben (0 = ganz vorn, len(order) = ganz hinten; gezählt in der
+    alten Liste, wie beim Ziehen: Lücke i liegt vor dem Eintrag i)."""
+    order = list(order)
+    i = order.index(key)
+    gap = max(0, min(len(order), gap))
+    rest = order[:i] + order[i + 1:]
+    rest.insert(gap - 1 if gap > i else gap, key)
+    return rest
+
+
 def moved(order, key, step):
     """`order` mit `key` um `step` Plätze verschoben (negativ = nach vorn); an den Enden bleibt alles stehen."""
     order = list(order)
@@ -681,7 +692,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.7.3"
+APP_VERSION = "1.7.4"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -18584,6 +18595,162 @@ class UpdatePanel(QWidget):
             self.app.restart()
 
 
+MODULE_MIME = "application/x-tuxdex-module"
+
+
+class ModuleGrip(QLabel):
+    """Griff links an einer Modul-Zeile: ziehen verschiebt die Zeile, Alt+↑/↓ geht auch mit der Tastatur."""
+
+    def __init__(self, key, module_list):
+        super().__init__("⠿")
+        self.key, self.module_list, self._press = key, module_list, None
+        self.setFixedWidth(22)
+        self.setAlignment(Qt.AlignCenter)
+        self.setCursor(Qt.OpenHandCursor)
+        self.setFocusPolicy(Qt.TabFocus)
+        self.setToolTip("Ziehen, um die Reihenfolge zu ändern (Tastatur: Alt + ↑ / ↓)")
+        self.setStyleSheet(f"color:{COLORS['muted']}; font-size:18px;")
+
+    def mousePressEvent(self, e):
+        if e.button() == Qt.LeftButton:
+            self._press = e.position().toPoint()
+            self.setCursor(Qt.ClosedHandCursor)
+
+    def mouseMoveEvent(self, e):
+        if self._press is None or not (e.buttons() & Qt.LeftButton):
+            return
+        if (e.position().toPoint() - self._press).manhattanLength() >= QApplication.startDragDistance():
+            self._press = None
+            self.module_list.start_drag(self.key)
+            self.setCursor(Qt.OpenHandCursor)
+
+    def mouseReleaseEvent(self, e):
+        self._press = None
+        self.setCursor(Qt.OpenHandCursor)
+
+    def keyPressEvent(self, e):
+        if e.modifiers() & Qt.AltModifier and e.key() in (Qt.Key_Up, Qt.Key_Down):
+            self.module_list.move_by(self.key, -1 if e.key() == Qt.Key_Up else 1)
+        else:
+            super().keyPressEvent(e)
+
+
+class ModuleList(QWidget):
+    """Senkrechte Liste von Zeilen, die sich per Drag & Drop umsortieren lassen. Beim Ziehen zeigt eine Linie, wo
+    die Zeile landet. on_reorder(neue_reihenfolge) wird nach dem Loslassen aufgerufen."""
+
+    def __init__(self, on_reorder):
+        super().__init__()
+        self.on_reorder = on_reorder
+        self.rows = {}                     # key → Zeilen-Widget
+        self._gap = None                   # Lücke, in die gerade gezogen wird (für die Linie)
+        self.setAcceptDrops(True)
+        self.v = QVBoxLayout(self)
+        self.v.setContentsMargins(0, 0, 0, 0)
+        self.v.setSpacing(10)
+
+    def add_row(self, key, widget):
+        self.rows[key] = widget
+        self.v.addWidget(widget)
+
+    def order(self):
+        widgets = [self.v.itemAt(i).widget() for i in range(self.v.count())]
+        return [k for w in widgets for k, r in self.rows.items() if r is w]
+
+    def place(self, order):
+        for pos, key in enumerate(order):
+            self.v.removeWidget(self.rows[key])
+            self.v.insertWidget(pos, self.rows[key])
+
+    def gap_at(self, y):
+        """Lücke (0..n), in die ein Loslassen auf Höhe y fallen würde."""
+        gap = 0
+        for i, key in enumerate(self.order()):
+            r = self.rows[key]
+            if r.isVisible() and y > r.geometry().center().y():
+                gap = i + 1
+        return gap
+
+    def commit(self, key, gap):
+        old = self.order()
+        if key in old:
+            new = reordered(old, key, gap)
+            if new != old:
+                self.on_reorder(new)
+
+    def move_by(self, key, step):
+        old = self.order()
+        if key in old:
+            new = moved(old, key, step)
+            if new != old:
+                self.on_reorder(new)
+
+    def start_drag(self, key):
+        from PySide6.QtCore import QMimeData, QPoint
+        from PySide6.QtGui import QDrag
+        from PySide6.QtWidgets import QGraphicsOpacityEffect
+        row = self.rows[key]
+        drag = QDrag(self)
+        mime = QMimeData()
+        mime.setData(MODULE_MIME, key.encode())
+        drag.setMimeData(mime)
+        pix = row.grab()
+        drag.setPixmap(pix)
+        drag.setHotSpot(QPoint(16, pix.height() // 2))
+        fade = QGraphicsOpacityEffect(row)
+        fade.setOpacity(0.35)
+        row.setGraphicsEffect(fade)          # die gezogene Zeile bleibt blass an ihrem Platz
+        try:
+            drag.exec(Qt.MoveAction)
+        finally:
+            row.setGraphicsEffect(None)
+            self._gap = None
+            self.update()
+
+    def dragEnterEvent(self, e):
+        if e.mimeData().hasFormat(MODULE_MIME):
+            e.acceptProposedAction()
+
+    def dragMoveEvent(self, e):
+        if e.mimeData().hasFormat(MODULE_MIME):
+            self._gap = self.gap_at(int(e.position().y()))
+            self.update()
+            e.acceptProposedAction()
+
+    def dragLeaveEvent(self, e):
+        self._gap = None
+        self.update()
+
+    def dropEvent(self, e):
+        if not e.mimeData().hasFormat(MODULE_MIME):
+            return
+        key = bytes(e.mimeData().data(MODULE_MIME)).decode()
+        gap = self.gap_at(int(e.position().y()))
+        self._gap = None
+        self.update()
+        e.acceptProposedAction()
+        self.commit(key, gap)
+
+    def paintEvent(self, e):
+        super().paintEvent(e)
+        if self._gap is None:
+            return
+        order = self.order()
+        if not order:
+            return
+        rows = [self.rows[k].geometry() for k in order]
+        if self._gap <= 0:
+            y = rows[0].top() - 5
+        elif self._gap >= len(rows):
+            y = rows[-1].bottom() + 5
+        else:
+            y = (rows[self._gap - 1].bottom() + rows[self._gap].top()) // 2
+        p = QPainter(self)
+        p.setPen(QPen(QColor(COLORS["accent"]), 3, Qt.SolidLine, Qt.RoundCap))
+        p.drawLine(0, y, self.width(), y)
+        p.end()
+
+
 class SettingsPage(Page):
     def _lang_changed(self, idx=0):
         code = ("de", "en")[idx]
@@ -18598,17 +18765,19 @@ class SettingsPage(Page):
         p = self.mod_panel = Panel("Module")
         p.body.addWidget(Label("Stell dir Tuxdex so zusammen, wie du es brauchst: Nicht jeder braucht jedes Werkzeug. "
                                "Abgewählte Module verschwinden aus der Leiste und werden nicht geladen – "
-                               "du kannst sie hier jederzeit wieder hinzufügen. Mit den Pfeilen legst du die "
-                               "Reihenfolge in der Leiste fest.", "Hint", wrap=True))
+                               "du kannst sie hier jederzeit wieder hinzufügen. Zieh ein Modul am Griff ⠿ an eine "
+                               "andere Stelle, um die Reihenfolge in der Leiste festzulegen.", "Hint", wrap=True))
         st = load_settings()
-        self.mod_buttons, self.mod_rows, self.mod_arrows = {}, {}, {}
+        self.mod_buttons, self.mod_rows = {}, {}
+        self.mod_list = ModuleList(self._apply_module_order)
         info = {m[0]: m for m in MODULES}
         for key in module_order(st):
             _k, label, color = info[key]
             holder = QWidget()
             row = QHBoxLayout(holder)
             row.setContentsMargins(0, 0, 0, 0)
-            row.setSpacing(12)
+            row.setSpacing(10)
+            row.addWidget(ModuleGrip(key, self.mod_list), 0, Qt.AlignVCenter)
             dot = QLabel()
             dot.setFixedSize(10, 10)
             dot.setStyleSheet(f"background:{color}; border-radius:2px;")
@@ -18620,11 +18789,6 @@ class SettingsPage(Page):
             col.addWidget(name)
             col.addWidget(Label(MODULE_INFO.get(key, ""), "Hint", wrap=True))
             row.addLayout(col, 1)
-            up = Button("↑", "icon", lambda _=False, k=key: self._move_module(k, -1), "Weiter nach vorn")
-            down = Button("↓", "icon", lambda _=False, k=key: self._move_module(k, +1), "Weiter nach hinten")
-            self.mod_arrows[key] = (up, down)
-            row.addWidget(up, 0, Qt.AlignVCenter)
-            row.addWidget(down, 0, Qt.AlignVCenter)
             if key in MODULES_CORE:
                 fixed = Label("Immer dabei", "Hint")
                 fixed.setMinimumWidth(130)
@@ -18637,8 +18801,8 @@ class SettingsPage(Page):
                 self._paint_module_button(key, module_enabled(key, st))
                 row.addWidget(b, 0, Qt.AlignVCenter)
             self.mod_rows[key] = holder
-            p.body.addWidget(holder)
-        self._paint_arrows()
+            self.mod_list.add_row(key, holder)
+        p.body.addWidget(self.mod_list)
         reset = Button("Reihenfolge zurücksetzen", "ghost", self._reset_module_order)
         reset_row = QHBoxLayout()
         reset_row.addStretch(1)
@@ -18646,33 +18810,14 @@ class SettingsPage(Page):
         p.body.addLayout(reset_row)
         return p
 
-    def _paint_arrows(self):
-        order = module_order()
-        for i, key in enumerate(order):
-            up, down = self.mod_arrows[key]
-            up.setEnabled(i > 0)
-            down.setEnabled(i < len(order) - 1)
-
-    def _place_module_rows(self, order):
-        """Zeilen in die gewünschte Reihenfolge bringen (nach dem einleitenden Text, vor dem Zurücksetzen-Knopf)."""
-        body = self.mod_panel.body
-        for pos, key in enumerate(order, start=1):
-            body.removeWidget(self.mod_rows[key])
-            body.insertWidget(pos, self.mod_rows[key])
-
-    def _move_module(self, key, step):
-        order = moved(module_order(), key, step)
+    def _apply_module_order(self, order):
+        """Neue Reihenfolge speichern, in der Liste und in der Leiste übernehmen."""
         save_settings({"module_order": order}, force=("module_order",))
-        self._place_module_rows(order)
-        self._paint_arrows()
+        self.mod_list.place(order)
         self.app.apply_tab_order()
 
     def _reset_module_order(self):
-        order = [m[0] for m in MODULES]
-        save_settings({"module_order": order}, force=("module_order",))
-        self._place_module_rows(order)
-        self._paint_arrows()
-        self.app.apply_tab_order()
+        self._apply_module_order([m[0] for m in MODULES])
         self.app.set_status("Reihenfolge zurückgesetzt.")
 
     def _paint_module_button(self, key, on):

@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.7.3--beta-2fb3a3">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.7.4--beta-2fb3a3">
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-2fb3a3">
   <img alt="For Arch Linux" src="https://img.shields.io/badge/for-Arch%20Linux-1793d1">
   <img alt="Python" src="https://img.shields.io/badge/python-3.11%2B-3776ab">
@@ -53,7 +53,7 @@ Tuxdex isn't meant for pros who do everything in the terminal – but it's still
 
 ## Modules
 
-Tuxdex is a **toolkit**: under **Settings → Modules** you choose which tools appear in the bar – not everyone needs every tool. Removed modules aren't loaded at all. Use the arrows to set the **order** in the bar – what you use often goes first. Updates is always included; **Swap, Antivirus and Users** are hidden at first because they're more for advanced users.
+Tuxdex is a **toolkit**: under **Settings → Modules** you choose which tools appear in the bar – not everyone needs every tool. Removed modules aren't loaded at all. Drag and drop sets the **order** in the bar – what you use often goes first. Updates is always included; **Swap, Antivirus and Users** are hidden at first because they're more for advanced users.
 
 | Module | What it does |
 |---|---|

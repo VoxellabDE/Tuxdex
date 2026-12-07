@@ -2,6 +2,10 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.7.4
+
+- New: modules can be reordered by **drag and drop in Settings → Modules**. Drag a row by its handle ⠿ to the place you want; a line shows where it will land, and the bar at the top follows immediately. The arrow buttons are gone; with the keyboard, use Alt + ↑ / ↓ on the focused handle.
+
 ## 1.7.3
 
 - Fixed: in the graphs during an update the line ran into the number showing the maximum. The maximum now sits in its own strip above the graph, with a dashed line at its height.

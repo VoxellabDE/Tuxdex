@@ -387,3 +387,22 @@ def test_mirror_hosts(tx, monkeypatch):
     monkeypatch.setattr(tx, "_read", lambda p: conf.get(p, ""))
     assert tx.mirror_hosts() == ["geo.mirror.pkgbuild.com", "b.example.org", "github.com"]
     assert tx.mirror_hosts(2) == ["geo.mirror.pkgbuild.com", "b.example.org"]
+
+
+@pytest.mark.parametrize("gap,want", [
+    (0, ["c", "a", "b"]), (1, ["a", "c", "b"]),         # nach vorn
+    (2, ["a", "b", "c"]), (3, ["a", "b", "c"]),         # direkt vor sich selbst / ganz hinten: bleibt, wo es ist
+    (-5, ["c", "a", "b"]), (99, ["a", "b", "c"]),       # außerhalb wird auf den Rand begrenzt
+])
+def test_reordered_moves_c(tx, gap, want):
+    assert tx.reordered(["a", "b", "c"], "c", gap) == want
+
+
+def test_reordered_edges(tx):
+    o = ["a", "b", "c", "d"]
+    assert tx.reordered(o, "a", 3) == ["b", "c", "a", "d"]     # zwischen c und d
+    assert tx.reordered(o, "a", 4) == ["b", "c", "d", "a"]     # ganz hinten
+    assert tx.reordered(o, "d", 0) == ["d", "a", "b", "c"]     # ganz vorn
+    for gap in (1, 2):                                          # direkt vor/hinter sich selbst: nichts ändert sich
+        assert tx.reordered(o, "b", gap) == o
+    assert o == ["a", "b", "c", "d"]

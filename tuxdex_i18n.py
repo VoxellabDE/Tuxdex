@@ -8,6 +8,8 @@ Pflege: python3 tools/i18n_extract.py zeigt fehlende und überflüssige Einträg
 
 EN = {
     'ja': 'yes',
+    'Stell dir Tuxdex so zusammen, wie du es brauchst: Nicht jeder braucht jedes Werkzeug. Abgewählte Module verschwinden aus der Leiste und werden nicht geladen – du kannst sie hier jederzeit wieder hinzufügen. Zieh ein Modul am Griff ⠿ an eine andere Stelle, um die Reihenfolge in der Leiste festzulegen.': 'Put Tuxdex together the way you need it: not everyone needs every tool. Removed modules disappear from the bar and are not loaded – you can add them back here at any time. Drag a module by its handle ⠿ to another place to set the order in the bar.',
+    'Ziehen, um die Reihenfolge zu ändern (Tastatur: Alt + ↑ / ↓)': 'Drag to change the order (keyboard: Alt + ↑ / ↓)',
     'Aktuelles Update': 'Current update',
     'Letztes Update': 'Last update',
     'Netzwerk-Download': 'Network download',
@@ -35,9 +37,6 @@ EN = {
     'Schlüsselbund erneuert – Update jetzt erneut starten.': 'Keyring refreshed – start the update again now.',
     'Update gestoppt: Signaturprüfung fehlgeschlagen.': 'Update stopped: signature check failed.',
     'Update läuft · {} von {} installiert': 'Update running · {} of {} installed',
-    'Stell dir Tuxdex so zusammen, wie du es brauchst: Nicht jeder braucht jedes Werkzeug. Abgewählte Module verschwinden aus der Leiste und werden nicht geladen – du kannst sie hier jederzeit wieder hinzufügen. Mit den Pfeilen legst du die Reihenfolge in der Leiste fest.': 'Put Tuxdex together the way you need it: not everyone needs every tool. Removed modules disappear from the bar and are not loaded – you can add them back here at any time. Use the arrows to set the order in the bar.',
-    'Weiter nach vorn': 'Move forward',
-    'Weiter nach hinten': 'Move back',
     'Reihenfolge zurücksetzen': 'Reset order',
     'Reihenfolge zurückgesetzt.': 'Order reset.',
     'Dauerhaft einhängen': 'Mount permanently',

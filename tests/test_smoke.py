@@ -226,3 +226,62 @@ def test_update_monitor_samples_and_stops(tx, qapp, monkeypatch):
     assert all(a > 0 and b > 0 and c is None for a, b, c in got)
     _pump(qapp, 1.5)
     assert len(got) <= n + 1                                          # nach stop() kommen keine Messwerte mehr
+
+
+def test_module_list_drag_and_drop(tx, qapp):
+    """Zeile per (nachgestelltem) Drag & Drop verschieben: Lücke aus der Mausposition, Linie, neue Reihenfolge."""
+    from PySide6.QtCore import QMimeData, QPointF, Qt
+    from PySide6.QtGui import QDragMoveEvent, QDropEvent
+    from PySide6.QtWidgets import QLabel as PlainLabel
+    got = []
+    lst = tx.ModuleList(got.append)
+    for k in ("a", "b", "c", "d"):
+        w = PlainLabel(k)
+        w.setFixedHeight(40)
+        lst.add_row(k, w)
+    lst.resize(300, 200)
+    lst.show()
+    _pump(qapp, 0.2)
+    try:
+        assert lst.order() == ["a", "b", "c", "d"]
+        ys = {k: lst.rows[k].geometry().center().y() for k in lst.order()}
+        assert lst.gap_at(ys["a"] - 20) == 0 and lst.gap_at(ys["b"] + 1) == 2 and lst.gap_at(ys["d"] + 30) == 4
+
+        mime = QMimeData()
+        mime.setData(tx.MODULE_MIME, b"a")
+
+        def event(cls, y):
+            return cls(QPointF(50, y), Qt.MoveAction, mime, Qt.LeftButton, Qt.NoModifier)
+        lst.dragMoveEvent(event(QDragMoveEvent, ys["c"] + 5))          # direkt: Qt liefert Drag-Ereignisse ohne echte Maus nicht aus
+        assert lst._gap == 3                                          # zwischen c und d → Linie dort
+        lst.dropEvent(event(QDropEvent, ys["c"] + 5))
+        assert got == [["b", "c", "a", "d"]] and lst._gap is None
+        lst.place(got[-1])
+        assert lst.order() == ["b", "c", "a", "d"]
+        lst.move_by("a", -1)                                           # Tastatur: Alt + ↑
+        assert got[-1] == ["b", "a", "c", "d"]
+        lst.commit("b", 1)                                             # Loslassen auf der eigenen Stelle
+        assert len(got) == 2                                           # → keine Änderung, kein Speichern
+    finally:
+        lst.close()
+        lst.deleteLater()
+
+
+def test_settings_module_order_is_saved_and_applied(tx, qapp, monkeypatch, tmp_path):
+    tx.set_language("de")
+    monkeypatch.setattr(tx, "SETTINGS_FILE", str(tmp_path / "s.json"))
+    win = tx.MainWindow()
+    try:
+        page = win.settings_page
+        order = tx.module_order()
+        page.mod_list.commit(order[-1], 0)                             # letztes Modul ganz nach vorn ziehen
+        assert tx.module_order()[0] == order[-1]
+        layout = win._tab_layout
+        keys = [m[0] for m in tx.MODULES]
+        first = keys[win.tabs.index(layout.itemAt(0).widget())]
+        assert first == order[-1]                                      # Leiste folgt sofort
+        assert page.mod_list.order()[0] == order[-1]                   # Liste in den Einstellungen auch
+    finally:
+        win.close()
+        win.deleteLater()
+        _pump(qapp, 0.1)

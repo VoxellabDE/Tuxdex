@@ -2,6 +2,10 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.7.4
+
+- Neu: Die Module lassen sich in **Einstellungen → Module per Drag & Drop** umsortieren. Zieh eine Zeile am Griff ⠿ an die gewünschte Stelle; eine Linie zeigt, wo sie landet, und die Leiste oben folgt sofort. Die Pfeil-Knöpfe sind dafür weggefallen; per Tastatur geht es mit Alt + ↑ / ↓ am fokussierten Griff.
+
 ## 1.7.3
 
 - Behoben: In den Verläufen beim Update lief die Kurve in die Zahl des Höchstwerts hinein. Der Höchstwert steht jetzt in einem eigenen Streifen über dem Verlauf, mit einer gestrichelten Linie in seiner Höhe.
