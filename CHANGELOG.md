@@ -2,6 +2,12 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.9.1
+
+- New in the **Fans** module: **power and fan profile** for laptops whose fan Linux can't control directly (e.g. many ASUS devices – only the speed is readable there). Tuxdex shows the firmware's profile (`platform_profile`: quiet / balanced / performance, depending on the device) and sets it with a click; the firmware then adjusts fan and performance to it. Optionally it is set again at every start (via the fan service).
+- Under "No controllable fans found" the module now shows **what the device offers** (power profile, fan chips, firmware fan curve) – to copy into bug reports so more devices can be supported.
+- Layout: extra height goes to the output box instead of stretching the cards apart.
+
 ## 1.9.0
 
 - New: **Fans** module (dashboard tile and tab). Shows fan speeds (rpm) and temperatures live and lets you set every controllable fan to **automatic**, a **fixed speed** or your own **fan curve**. You draw the curve with the mouse: drag points, double-click adds one, right-click removes it; a yellow line shows the current temperature, and the presets "Quiet", "Balanced" and "Strong" are included. A point can never drop below the previous one – a hotter processor never gets less air.

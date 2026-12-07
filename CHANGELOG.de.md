@@ -2,6 +2,12 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.9.1
+
+- Neu im Modul **Lüfter**: **Energie- und Lüfterprofil** für Notebooks, deren Lüfter Linux nicht direkt regeln kann (z. B. viele ASUS-Geräte – dort ist nur die Drehzahl lesbar). Tuxdex zeigt das Profil der Firmware (`platform_profile`: leise / ausgewogen / Leistung, je nach Gerät) und setzt es per Klick; die Firmware stimmt dann Lüfter und Leistung darauf ab. Optional wird es bei jedem Start wieder gesetzt (über den Lüfter-Dienst).
+- Das Modul zeigt jetzt unter „Keine regelbaren Lüfter gefunden“, **was das Gerät anbietet** (Energieprofil, Lüfter-Chips, Firmware-Lüfterkurve) – zum Kopieren in Fehlerberichte, damit weitere Geräte unterstützt werden können.
+- Layout: Zusatzhöhe geht an das Ausgabefeld statt die Karten auseinanderzuziehen.
+
 ## 1.9.0
 
 - Neu: Modul **Lüfter** (Dashboard-Kachel und Tab). Zeigt Drehzahlen (U/min) und Temperaturen live, lässt jeden regelbaren Lüfter auf **Automatik**, eine **feste Geschwindigkeit** oder eine eigene **Lüfterkurve** stellen. Die Kurve zeichnest du mit der Maus: Punkte ziehen, Doppelklick fügt einen hinzu, Rechtsklick entfernt ihn; eine gelbe Linie zeigt die aktuelle Temperatur, Vorlagen „Leise“, „Ausgewogen“ und „Kräftig“ sind dabei. Ein Punkt kann nie unter den vorherigen rutschen – ein heißerer Prozessor bekommt nie weniger Luft.

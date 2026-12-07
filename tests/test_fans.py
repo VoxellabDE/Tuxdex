@@ -198,3 +198,51 @@ def test_daemon_process_restores_on_sigterm(fans, hw, tmp_path):
     assert proc.returncode == 0
     assert (hw / "hwmon7/pwm1_enable").read_text() == "5", out                # Firmware-Modus ist zurück
     assert "zurück an die Firmware" in out
+
+
+# ---- Energie-/Lüfterprofil (Notebooks ohne PWM-Zugriff) ---------------------------------
+
+@pytest.fixture
+def profile(tmp_path):
+    f = tmp_path / "platform_profile"
+    f.write_text("balanced\n")
+    (tmp_path / "platform_profile_choices").write_text("quiet balanced performance\n")
+    return f
+
+
+def test_discover_profile_and_diagnose(fans, hw, profile, monkeypatch):
+    assert fans.discover_profile(str(profile)) == {"current": "balanced", "choices": ["quiet", "balanced", "performance"]}
+    assert fans.discover_profile(str(profile) + "_gibtsnicht") is None
+    monkeypatch.setattr(fans, "PROFILE_PATH", str(profile))
+    rows = dict(fans.diagnose(str(hw)))
+    assert "balanced (Auswahl: quiet, balanced, performance)" == rows["Energieprofil (platform_profile)"]
+    assert rows["Firmware-Lüfterkurve (asus_custom_fan_curve)"] == "nicht vorhanden"
+    assert "nct6798" in rows["Lüfter-Chips"] and "thinkpad" in rows["Lüfter-Chips"]
+
+
+def test_validate_config_profile(fans):
+    assert fans.validate_config({"profile": "quiet"})["profile"] == "quiet"
+    assert "profile" not in fans.validate_config({})
+    for bad in ("../x", "Quiet", "", "a b", 5, "quiet; rm -rf /"):
+        with pytest.raises(ValueError):
+            fans.validate_config({"profile": bad})
+
+
+def test_daemon_sets_profile_only_when_offered(fans, hw, tmp_path, profile):
+    cfg = tmp_path / "fans.json"
+    logs = []
+    d = fans.FanDaemon(str(hw), str(cfg), logs.append, str(profile))
+    cfg.write_text(json.dumps({"profile": "quiet"}))
+    d.tick()
+    assert profile.read_text() == "quiet"
+    profile.write_text("balanced")                                   # jemand ändert es von Hand: Dienst kämpft nicht dagegen
+    d.tick()
+    assert profile.read_text() == "balanced"
+    cfg.write_text(json.dumps({"profile": "performance"}))
+    os.utime(cfg, (time.time() + 5, time.time() + 5))
+    d.tick()
+    assert profile.read_text() == "performance"                      # neue Konfiguration → neu gesetzt
+    cfg.write_text(json.dumps({"profile": "turbo"}))                 # vom Gerät nicht angeboten → nichts schreiben
+    os.utime(cfg, (time.time() + 10, time.time() + 10))
+    d.tick()
+    assert profile.read_text() == "performance" and any("nicht angeboten" in m for m in logs)

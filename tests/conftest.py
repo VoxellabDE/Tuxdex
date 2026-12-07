@@ -28,6 +28,11 @@ for _name, _files in {"hwmon3/name": "nct6798", "hwmon3/fan1_input": "1200", "hw
     with open(os.path.join(_HW, _name), "w") as _fh:
         _fh.write(_files)
 os.environ["TUXDEX_HWMON_ROOT"] = _HW
+with open(os.path.join(_HOME, "platform_profile"), "w") as _fh:
+    _fh.write("balanced\n")
+with open(os.path.join(_HOME, "platform_profile_choices"), "w") as _fh:
+    _fh.write("quiet balanced performance\n")
+os.environ["TUXDEX_PLATFORM_PROFILE"] = os.path.join(_HOME, "platform_profile")
 os.environ["TUXDEX_FAN_CONFIG"] = os.path.join(_HOME, "fans.json")
 with open(os.path.join(_HOME, ".config", "tuxdex", "settings.json"), "w") as fh:
     # keine Netzwerk-Prüfungen beim Start, alle Module sichtbar

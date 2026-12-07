@@ -402,3 +402,42 @@ def test_curve_editor_keeps_curve_rising(tx, qapp):
     assert len(ed.points) == 3
     ed.grab()                                                          # Zeichnen darf nicht abstürzen
     ed.deleteLater()
+
+
+def test_fans_tab_profile_for_laptops(tx, qapp, tmp_path, monkeypatch):
+    """Notebook ohne PWM, aber mit Energieprofil: Profil wählen und (optional) bei jedem Start wieder setzen."""
+    tx.set_language("de")
+    monkeypatch.setattr(tx, "CACHE_DIR", str(tmp_path))
+    monkeypatch.setattr(tx.os.path, "exists", lambda p, _e=tx.os.path.exists: True if p == tx.FAN_UNIT_FILE else _e(p))
+    monkeypatch.setattr(tx, "which", lambda name: True if name == "systemctl" else tx.shutil.which(name))
+
+    class App:
+        priv = None
+    tab = tx.FansTab(App())
+    ran = []
+    tab._run = lambda steps, text: ran.append((steps, text))
+    try:
+        tab.resize(1000, 900)
+        tab.show()
+        _pump(qapp, 0.3)
+        assert not tab.p_prof.isHidden()
+        assert [tab.prof_cb.itemData(i) for i in range(tab.prof_cb.count())] == ["quiet", "balanced", "performance"]
+        assert "Ausgewogen (balanced)" in tab.prof_now.text()
+        assert "Energieprofil (platform_profile): balanced" in tab.diag_label.text()
+
+        tab.prof_cb.setCurrentIndex(0)
+        tab.cb_prof_persist.setChecked(False)
+        tab.apply_profile()                                           # nur jetzt setzen: ein einziger root-Befehl
+        steps, text = ran[-1]
+        assert len(steps) == 1 and steps[0]["needs_sudo"] and steps[0]["cmd"][:2] == ["sh", "-c"]
+        assert "quiet" in steps[0]["cmd"][2] and tab.fl.PROFILE_PATH in steps[0]["cmd"][2]
+
+        tab.cb_prof_persist.setChecked(True)
+        tab.apply_profile()                                           # dauerhaft: zusätzlich Konfiguration + Dienst
+        steps, _t = ran[-1]
+        assert [s["cmd"][0] for s in steps] == ["sh", "install", "systemctl"]
+        saved = json.loads(open(steps[1]["cmd"][2]).read())
+        assert saved["profile"] == "quiet" and saved["fans"] == [] and tab.fl.validate_config(saved)["profile"] == "quiet"
+    finally:
+        tab.deleteLater()
+        _pump(qapp, 0.1)

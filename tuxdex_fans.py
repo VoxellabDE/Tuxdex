@@ -23,6 +23,8 @@ import threading
 
 HWMON_ROOT = os.environ.get("TUXDEX_HWMON_ROOT", "/sys/class/hwmon")
 CONFIG_PATH = os.environ.get("TUXDEX_FAN_CONFIG", "/etc/tuxdex/fans.json")
+PROFILE_PATH = os.environ.get("TUXDEX_PLATFORM_PROFILE", "/sys/firmware/acpi/platform_profile")
+ASUS_WMI_DIR = os.environ.get("TUXDEX_ASUS_WMI_DIR", "/sys/devices/platform/asus-nb-wmi")
 
 EMERGENCY_DEFAULT = 90          # °C – ab hier immer 100 %
 RAMP_DOWN = 4                   # Prozentpunkte pro Durchlauf, um die der Lüfter höchstens langsamer wird
@@ -31,6 +33,7 @@ MODES = ("auto", "manual", "curve")
 _CHIP_RE = re.compile(r"^[\w.-]{1,40}$")
 _PWM_RE = re.compile(r"^pwm\d+$")
 _TEMP_RE = re.compile(r"^temp\d+_input$")
+_PROFILE_RE = re.compile(r"^[a-z][a-z-]{0,30}$")
 
 
 # ---------------------------------------------------------------------------
@@ -122,6 +125,34 @@ def discover_fans(root=None):
     return fans
 
 
+def discover_profile(path=None):
+    """Energie-/Lüfterprofil der Firmware (ACPI platform_profile): {current, choices} oder None.
+    Viele Notebooks (ASUS, Lenovo, HP, Dell …) lassen den Lüfter nicht regeln, aber dieses Profil wählen –
+    „leise“ bedeutet dort einen ruhigeren Lüfter bei weniger Leistung."""
+    path = path or PROFILE_PATH
+    cur, choices = _read(path), _read(path + "_choices")
+    if not cur or not choices:
+        return None
+    return {"current": cur, "choices": choices.split()}
+
+
+def diagnose(root=None):
+    """Was bietet dieses Gerät an? [(Bezeichnung, Text)] – für das Modul und für Fehlerberichte."""
+    rows = []
+    prof = discover_profile()
+    rows.append(("Energieprofil (platform_profile)",
+                 f"{prof['current']} (Auswahl: {', '.join(prof['choices'])})" if prof else "nicht vorhanden"))
+    names = [name for _p, name, _i in chips(root)]
+    rows.append(("Lüfter-Chips", ", ".join(sorted({f['chip'] for f in discover_fans(root)})) or "keine"))
+    rows.append(("Firmware-Lüfterkurve (asus_custom_fan_curve)",
+                 "vorhanden" if "asus_custom_fan_curve" in names else "nicht vorhanden"))
+    for f in ("fan_boost_mode", "throttle_thermal_policy"):
+        v = _read(os.path.join(ASUS_WMI_DIR, f))
+        if v is not None:
+            rows.append((f"asus-nb-wmi/{f}", v))
+    return rows
+
+
 def discover_temps(root=None):
     """Alle Temperaturfühler: [{id, chip, label, celsius}]. `id` = „chip:index:tempN_input“."""
     temps = []
@@ -169,6 +200,10 @@ def validate_config(cfg):
     if not isinstance(cfg, dict):
         raise ValueError("Die Konfiguration muss ein Objekt sein.")
     out = {"version": 1, "interval": 2.0, "emergency_c": EMERGENCY_DEFAULT, "fans": []}
+    if cfg.get("profile") is not None:
+        if not isinstance(cfg["profile"], str) or not _PROFILE_RE.match(cfg["profile"]):
+            raise ValueError(f"Ungültiges Profil: {cfg['profile']!r}")
+        out["profile"] = cfg["profile"]
     try:
         out["interval"] = min(30.0, max(0.5, float(cfg.get("interval", 2.0))))
         out["emergency_c"] = min(110, max(60, int(cfg.get("emergency_c", EMERGENCY_DEFAULT))))
@@ -245,9 +280,11 @@ def target_pct(entry, temps, emergency_c, previous=None):
 
 
 class FanDaemon:
-    def __init__(self, root=None, config_path=None, log=None):
+    def __init__(self, root=None, config_path=None, log=None, profile_path=None):
         self.root = root or HWMON_ROOT
         self.config_path = config_path or CONFIG_PATH
+        self.profile_path = profile_path or PROFILE_PATH
+        self._profile_done = None
         self.log = log or (lambda msg: print(msg, flush=True))
         self.config = validate_config({})
         self._mtime = None
@@ -266,6 +303,7 @@ class FanDaemon:
         if mtime == self._mtime:
             return
         self._mtime = mtime
+        self._profile_done = None              # Profil nach jeder Änderung der Konfiguration neu setzen
         try:
             self.config = load_config(self.config_path)
             self.log(f"Konfiguration geladen: {len(self.config['fans'])} Lüfter")
@@ -299,9 +337,27 @@ class FanDaemon:
             del self._orig[enable]
         self._last.clear()
 
+    def _apply_profile(self):
+        """Gewünschtes Energieprofil einmal setzen (nach Start und nach jeder Konfigurationsänderung)."""
+        want = self.config.get("profile")
+        if not want or want == self._profile_done:
+            return
+        self._profile_done = want
+        info = discover_profile(self.profile_path)
+        if not info or want not in info["choices"]:
+            self.log(f"Profil {want!r} wird von diesem Gerät nicht angeboten")
+            return
+        if info["current"] != want:
+            try:
+                _write(self.profile_path, want)
+                self.log(f"Energieprofil auf {want} gesetzt")
+            except OSError as e:
+                self.log(f"Konnte das Energieprofil nicht setzen: {e}")
+
     # -- Durchlauf --
     def tick(self):
         self.reload_if_changed()
+        self._apply_profile()
         cfg = self.config
         temps = {}
         for entry in cfg["fans"]:

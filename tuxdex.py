@@ -727,7 +727,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.9.0"
+APP_VERSION = "1.9.1"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -13357,6 +13357,8 @@ def fans_lib():
 
 FAN_SERVICE = "tuxdex-fans.service"
 FAN_UNIT_FILE = "/usr/lib/systemd/system/" + FAN_SERVICE
+PROFILE_NAMES = {"quiet": "Leise", "low-power": "Sparsam", "cool": "Kühl", "balanced": "Ausgewogen",
+                 "balanced-performance": "Ausgewogen, mehr Leistung", "performance": "Leistung"}
 FAN_PRESETS = (
     ("Leise", [[30, 20], [50, 25], [65, 45], [75, 70], [85, 100]]),
     ("Ausgewogen", [[30, 25], [45, 35], [60, 55], [72, 80], [82, 100]]),
@@ -13636,6 +13638,28 @@ class FansTab(Page):
         self.p_ctl.body.addLayout(brow)
         self.lay.addWidget(self.p_ctl)
 
+        self.p_prof = Panel("Energie- und Lüfterprofil")
+        self.p_prof.body.addWidget(Label(
+            "Viele Notebooks lassen den Lüfter nicht direkt regeln, aber ein Profil wählen: Die Firmware stimmt dann "
+            "Lüfter und Leistung darauf ab – „Leise“ gibt einen ruhigeren Lüfter bei weniger Leistung, „Leistung“ "
+            "kühlt stärker und ist lauter.", "Hint", wrap=True))
+        self.prof_now = Label("", "Value")
+        prow2 = QHBoxLayout()
+        prow2.setSpacing(12)
+        self.prof_cb = QComboBox()
+        self.prof_cb.setMinimumHeight(38)
+        prow2.addLayout(Field("Profil", self.prof_cb), 1)
+        pb2 = QVBoxLayout()
+        pb2.addStretch(1)
+        self.b_prof = Button("Profil setzen", "primary", self.apply_profile)
+        pb2.addWidget(self.b_prof)
+        prow2.addLayout(pb2)
+        self.p_prof.body.addLayout(prow2)
+        self.p_prof.body.addLayout(Field("Aktuelles Profil", self.prof_now))
+        self.cb_prof_persist = QCheckBox("Bei jedem Start wieder setzen (nutzt den Hintergrunddienst von Tuxdex)")
+        self.p_prof.body.addWidget(self.cb_prof_persist)
+        self.lay.addWidget(self.p_prof)
+
         self.p_none = Panel("Keine regelbaren Lüfter gefunden")
         self.p_none.body.addWidget(Label(
             "Linux kann viele Lüfter nicht selbst regeln – bei den meisten Notebooks steuert ein eigener Chip (EC) "
@@ -13644,10 +13668,17 @@ class FansTab(Page):
             "(z. B. nct6775 oder it87).\n"
             "• ThinkPad: Kernel-Parameter `thinkpad_acpi.fan_control=1`.\n"
             "• ASUS-Notebooks: neuere Kernel regeln den Lüfter über `asus-wmi`; dort hilft oft ein Kernel-Update.\n"
+            "• Notebooks mit Energieprofil: das Profil oben wählen, das ändert das Lüfterverhalten.\n"
             "• NVIDIA-Grafikkarten: der proprietäre Treiber nutzt hwmon nicht – dafür gibt es `nvidia-settings`.",
             "Hint", wrap=True))
+        self.diag_label = Label("", "Muted", wrap=True)
+        self.diag_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.p_none.body.addWidget(Label("Was dein Gerät anbietet (für Fehlerberichte):", "FieldLabel"))
+        self.p_none.body.addWidget(self.diag_label)
         self.lay.addWidget(self.p_none)
 
+        for pnl in (self.p_fans, self.p_temps, self.p_ctl, self.p_prof, self.p_none):
+            pnl.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)     # Zusatzhöhe geht ans Ausgabefeld
         out = Panel("Ausgabe")
         self.log = LogView(120)
         out.body.addWidget(self.log)
@@ -13665,25 +13696,47 @@ class FansTab(Page):
         fl = self.fl
         if not fl:
             self.badge.set("danger", "tuxdex_fans.py fehlt")
-            for w in (self.p_fans, self.p_temps, self.p_ctl, self.p_none):
+            for w in (self.p_fans, self.p_temps, self.p_ctl, self.p_prof, self.p_none):
                 w.setVisible(w is self.p_none)
             return
         self.fans = fl.discover_fans()
         self.temps = fl.discover_temps()
+        self.cfg_profile = None
         try:
             cfg = fl.load_config()
             self.cfg = {e["fan"]: e for e in cfg["fans"]}
+            self.cfg_profile = cfg.get("profile")
         except ValueError as e:
             self.cfg = {}
             self.log.append_text(f"Gespeicherte Einstellung unlesbar: {e}\n")
+        self._fill_profile()
         self._build_rows()
         self._fill_editor_lists()
         ctl = [f for f in self.fans if f["controllable"]]
         self.p_ctl.setVisible(bool(ctl))
         self.p_none.setVisible(not ctl)
+        self.diag_label.setText("\n".join(f"{tr(k)}: {tr(v)}" for k, v in fl.diagnose()))
         self.p_fans.setVisible(bool(self.fans))
         self.p_temps.setVisible(bool(self.temps))
         self._check_service()
+
+    def _fill_profile(self):
+        info = self.fl.discover_profile()
+        self.p_prof.setVisible(bool(info))
+        if not info:
+            return
+        keep = self.cfg_profile or self.prof_cb.currentData() or info["current"]
+        self.prof_cb.blockSignals(True)
+        self.prof_cb.clear()
+        for c in info["choices"]:
+            self.prof_cb.addItem(f"{tr(PROFILE_NAMES[c])} ({c})" if c in PROFILE_NAMES else c, c)
+        self.prof_cb.setCurrentIndex(max(0, self.prof_cb.findData(keep)))
+        self.prof_cb.blockSignals(False)
+        self.cb_prof_persist.setChecked(bool(self.cfg_profile))
+        self._show_profile(info["current"])
+
+    def _show_profile(self, cur):
+        self.prof_now.setText(f"{tr(PROFILE_NAMES[cur])} ({cur})" if cur in PROFILE_NAMES else cur)
 
     def _check_service(self):
         def worker():
@@ -13696,6 +13749,9 @@ class FansTab(Page):
         managed = [f for f in self.cfg.values() if f["mode"] != "auto"]
         if active and managed:
             self.badge.set("ok", f"Dienst läuft · {len(managed)} Lüfter gesteuert")
+            self.service_label.setText("Dienst: läuft")
+        elif active and self.cfg_profile:
+            self.badge.set("ok", "Profil wird beim Start gesetzt")
             self.service_label.setText("Dienst: läuft")
         elif managed:
             self.badge.set("warn", "Einstellung gespeichert, Dienst läuft nicht")
@@ -13757,6 +13813,9 @@ class FansTab(Page):
                 lab.setText(f"{temps[tid]:.0f} °C")
         sensor = self.sensor_cb.currentData()
         self.curve.set_current(temps.get(sensor))
+        info = fl.discover_profile()
+        if info:
+            self._show_profile(info["current"])
 
     # ---- Bearbeiten ---------------------------------------------------------
 
@@ -13866,6 +13925,8 @@ class FansTab(Page):
         cfg = dict(self.cfg)
         cfg[entry["fan"]] = entry
         data = {"version": 1, "interval": 2.0, "emergency_c": 90, "fans": list(cfg.values())}
+        if self.cfg_profile:
+            data["profile"] = self.cfg_profile
         try:
             data = self.fl.validate_config(data)
         except ValueError as e:
@@ -13881,7 +13942,7 @@ class FansTab(Page):
                                "Unter 15 % bleiben viele Lüfter stehen. Ohne Luftstrom kann sich der Rechner schnell "
                                "überhitzen.\n\nTrotzdem speichern?", "Speichern"):
                 return
-        if not any(e["mode"] != "auto" for e in data["fans"]):
+        if not any(e["mode"] != "auto" for e in data["fans"]) and not data.get("profile"):
             return self.reset_all()
         if not ask_confirm(self, "Lüfter einstellen",
                            "Tuxdex speichert die Einstellung und startet den Lüfter-Dienst. Er läuft ab jetzt bei jedem "
@@ -13890,14 +13951,44 @@ class FansTab(Page):
             return
         self._run(self._write_steps(data), "Gespeichert – der Dienst setzt die Einstellung innerhalb von 2 Sekunden um.")
 
+    def apply_profile(self):
+        """Profil sofort setzen (bis zum nächsten Start) und – wenn gewünscht – bei jedem Start wieder setzen."""
+        fl = self.fl
+        choice = self.prof_cb.currentData()
+        info = fl.discover_profile() if fl else None
+        if not info or choice not in info["choices"]:
+            return
+        persist = self.cb_prof_persist.isChecked()
+        steps = [{"cmd": ["sh", "-c", f"printf %s {shlex.quote(choice)} > {shlex.quote(fl.PROFILE_PATH)}"],
+                  "needs_sudo": True, "label": f"sudo sh -c 'echo {choice} > {fl.PROFILE_PATH}'"}]
+        if persist or self.cfg_profile:
+            data = {"fans": list(self.cfg.values())}
+            if persist:
+                data["profile"] = choice
+            try:
+                data = fl.validate_config(data)
+            except ValueError as e:
+                show_error(self, "Lüftersteuerung", str(e))
+                return
+            if persist and not self._ready():
+                return
+            managed = any(e["mode"] != "auto" for e in data["fans"])
+            if managed or persist:
+                steps += self._write_steps(data)
+            else:                                    # nichts mehr zu tun → Dienst und Konfiguration ganz entfernen
+                steps += self._reset_steps()
+        self._run(steps, f"Profil {choice} gesetzt.")
+
+    def _reset_steps(self):
+        return [{"cmd": ["systemctl", "disable", "--now", FAN_SERVICE], "needs_sudo": True,
+                 "label": f"sudo systemctl disable --now {FAN_SERVICE}"},
+                {"cmd": ["rm", "-f", "/etc/tuxdex/fans.json"], "needs_sudo": True,
+                 "label": "sudo rm -f /etc/tuxdex/fans.json"}]
+
     def reset_all(self):
         if not self._ready():
             return
-        steps = [{"cmd": ["systemctl", "disable", "--now", FAN_SERVICE], "needs_sudo": True,
-                  "label": f"sudo systemctl disable --now {FAN_SERVICE}"},
-                 {"cmd": ["rm", "-f", "/etc/tuxdex/fans.json"], "needs_sudo": True,
-                  "label": "sudo rm -f /etc/tuxdex/fans.json"}]
-        self._run(steps, "Alle Lüfter sind wieder auf Automatik (Firmware).")
+        self._run(self._reset_steps(), "Alle Lüfter sind wieder auf Automatik (Firmware).")
 
 
 def fl_title(t):
