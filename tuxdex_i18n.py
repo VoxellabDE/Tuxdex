@@ -8,6 +8,14 @@ Pflege: python3 tools/i18n_extract.py zeigt fehlende und überflüssige Einträg
 
 EN = {
     'ja': 'yes',
+    'Aktuelles Update': 'Current update',
+    'Letztes Update': 'Last update',
+    'Netzwerk-Download': 'Network download',
+    'Festplatte (Lesen + Schreiben)': 'Disk (read + write)',
+    'Min {} · Ø {} · Max {}': 'Min {} · avg {} · max {}',
+    'Pakete kommen von': 'Packages come from',
+    'Server: noch kein Download erkannt': 'Server: no download detected yet',
+    'Spiegelliste, erster Eintrag': 'mirror list, first entry',
     'Signaturprüfung aktiv': 'Signature check active',
     'Updates des stabilen Kanals werden nur mit gültiger Signatur installiert': 'updates of the stable channel are only installed with a valid signature',
     'Schlüssel': 'key',

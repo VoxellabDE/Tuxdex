@@ -332,3 +332,58 @@ def test_module_order_survives_stale_settings_copy(tx, settings_file):
     stale["channels"] = {}
     tx.save_settings(stale)                                                  # alte Kopie darf die Reihenfolge nicht zurückdrehen
     assert tx._load_json(settings_file, {})["module_order"] == ["update", "backup"]
+
+
+# ---- Live-Messung beim Update --------------------------------------------------
+
+def test_rate_stats_min_counts_only_active_samples(tx):
+    lo, avg, hi, cur = tx.rate_stats([0, 0, 2048, 4096, 0, 8192])
+    assert lo == 2048                       # Pausen (0) zählen nicht als „Minimum“
+    assert hi == 8192 and cur == 8192 and avg == pytest.approx(14336 / 6)
+    assert tx.rate_stats([0, 0]) == (0.0, 0.0, 0.0, 0.0)
+    assert tx.rate_stats([]) == (0.0, 0.0, 0.0, 0.0)
+
+
+def test_downsample(tx):
+    assert tx.downsample([1, 2, 3], 10) == [1, 2, 3]
+    out = tx.downsample(list(range(1000)), 100)
+    assert len(out) == 100 and out == sorted(out)               # bleibt ein sinnvoller Verlauf
+    assert tx.downsample([4.0] * 500, 50) == [4.0] * 50
+
+
+SS = """\
+ESTAB 0 0 192.168.1.5:41234 151.101.2.132:443
+\t cubic wscale:7,7 rto:204 rtt:12/6 bytes_sent:1234 bytes_acked:1235 bytes_received:9000000 segs_out:10
+ESTAB 0 0 192.168.1.5:41240 142.250.1.1:443
+\t cubic wscale:7,7 bytes_sent:99 bytes_received:50000000 segs_out:10
+ESTAB 0 0 [2a02:1:2::5]:50000 [2a00:1450::1]:443
+\t cubic bytes_received:123
+ESTAB 0 0 192.168.1.5:22 192.168.1.9:51000
+\t cubic bytes_received:7
+"""
+
+
+def test_parse_ss_connections(tx):
+    c = tx.parse_ss_connections(SS)
+    assert [(x["ip"], x["port"], x["rx"]) for x in c] == [
+        ("151.101.2.132", 443, 9000000), ("142.250.1.1", 443, 50000000), ("2a00:1450::1", 443, 123),
+        ("192.168.1.9", 51000, 7)]
+    assert tx.parse_ss_connections("") == []
+
+
+def test_pick_download_server_only_known_mirrors(tx):
+    conns = tx.parse_ss_connections(SS)
+    # 142.250.1.1 lädt am meisten, ist aber kein Spiegel (z. B. ein Browser) → darf nie angezeigt werden
+    assert tx.pick_download_server(conns, {"151.101.2.132": "geo.mirror.pkgbuild.com"}) == "geo.mirror.pkgbuild.com"
+    assert tx.pick_download_server(conns, {"10.9.9.9": "irgendwo"}) is None
+    assert tx.pick_download_server([], {"151.101.2.132": "x"}) is None
+
+
+def test_mirror_hosts(tx, monkeypatch):
+    conf = {"/etc/pacman.d/mirrorlist": "# x\nServer = https://geo.mirror.pkgbuild.com/$repo/os/$arch\n"
+                                        "Server = http://b.example.org:8080/arch/$repo\n",
+            "/etc/pacman.conf": "[tuxdex]\nServer = https://github.com/VoxellabDE/Tuxdex/releases/latest/download\n"
+                                "[extra]\nServer = https://geo.mirror.pkgbuild.com/$repo/os/$arch\n"}
+    monkeypatch.setattr(tx, "_read", lambda p: conf.get(p, ""))
+    assert tx.mirror_hosts() == ["geo.mirror.pkgbuild.com", "b.example.org", "github.com"]
+    assert tx.mirror_hosts(2) == ["geo.mirror.pkgbuild.com", "b.example.org"]

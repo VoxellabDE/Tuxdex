@@ -173,3 +173,56 @@ def test_tab_order_follows_settings(tx, qapp, monkeypatch):
         win.close()
         win.deleteLater()
         _pump(qapp, 0.1)
+
+
+def test_monitor_graphs_show_min_avg_max_and_server(tx, qapp, tmp_path, monkeypatch):
+    tx.set_language("de")
+    monkeypatch.setattr(tx, "UPDATE_CACHE", str(tmp_path / "cache.json"))
+
+    class App:
+        def show_sys_updates(self, n, important):
+            pass
+
+        def set_status(self, text):
+            pass
+    tab = tx.UpdaterTab(App())
+    try:
+        _pump(qapp, 0.2)
+        tab.monitor_box.show()
+        for net, disk, srv in ((0, 100, None), (2 * 1024 * 1024, 5 * 1024 * 1024, "geo.mirror.pkgbuild.com"),
+                               (6 * 1024 * 1024, 1024 * 1024, None)):
+            tab._on_monitor_sample(net, disk, srv)
+        assert "Min 2.0 MiB/s" in tab.g_net.stats.text() and "Max 6.0 MiB/s" in tab.g_net.stats.text()
+        assert tab.g_net.now.text() == "6.0 MiB/s"
+        assert tab.last_server == "geo.mirror.pkgbuild.com"           # bleibt stehen, auch wenn ein Tick keinen Server fand
+        assert "geo.mirror.pkgbuild.com" in tab.server_label.text()
+        tab.resize(1200, 700)
+        tab.grab()                                                    # Zeichnen darf nicht abstürzen
+    finally:
+        tab.deleteLater()
+        _pump(qapp, 0.1)
+
+
+def test_update_monitor_samples_and_stops(tx, qapp, monkeypatch):
+    got = []
+    mon = tx.UpdateMonitor(lambda a, b, c: got.append((a, b, c)))
+    monkeypatch.setattr(tx, "internet_route_dev", lambda: None)
+    counter = {"n": 0}
+
+    def fake_net():
+        counter["n"] += 1
+        return {"lo": (0, 0), "eth0": (counter["n"] * 1000, 0)}
+    monkeypatch.setattr(tx, "net_counters", fake_net)
+    monkeypatch.setattr(tx, "disk_counters", lambda: (0, counter["n"] * 500))
+    monkeypatch.setattr(tx, "_cmd_out", lambda *a, **k: "")
+    monkeypatch.setattr(tx, "mirror_hosts", lambda limit=10: [])
+    mon.start()
+    try:
+        _pump(qapp, 3.5)
+    finally:
+        mon.stop()
+    n = len(got)
+    assert n >= 2, got
+    assert all(a > 0 and b > 0 and c is None for a, b, c in got)
+    _pump(qapp, 1.5)
+    assert len(got) <= n + 1                                          # nach stop() kommen keine Messwerte mehr

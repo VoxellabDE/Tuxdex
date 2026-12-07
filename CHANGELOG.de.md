@@ -2,6 +2,14 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.7.2
+
+**Updater: Live-Anzeige oben im Bereich „Update-Informationen“**
+- Neu: Während des Updates zeigen zwei Verläufe **Netzwerk-Download** und **Festplatte** (Lesen + Schreiben) – je mit aktuellem Wert sowie **Min, Ø und Max**. Der Mindestwert zählt nur Zeiten mit Aktivität, sonst wäre er wegen der Pausen zwischen den Downloads immer 0. Nach dem Update bleiben Verlauf und Werte als „Letztes Update“ stehen.
+- Neu: Darunter steht, **von welchem Server** die Pakete kommen („Pakete kommen von geo.mirror.pkgbuild.com“). Erkannt wird das an den offenen Verbindungen zu den Spiegelservern aus deiner Spiegelliste und pacman.conf (`ss`, aus `iproute2`); gezählt wird nur, was zu einem dieser Server gehört – nie z. B. der Browser.
+- Der **Fortschrittsbalken** („48 / 132“) sitzt jetzt direkt darunter statt über der Tabelle.
+- Schneller: Beim laufenden Update wird die Anzeige nicht mehr bei jeder Zeile komplett neu aufgebaut (pacman.log wurde dabei jedes Mal neu eingelesen).
+
 ## 1.7.1
 
 - **Englisch ist jetzt überall der Standard:** Auf GitHub ist `README.md` englisch (Deutsch: `README.de.md`), ebenso `CHANGELOG.md` (Deutsch: `CHANGELOG.de.md`); Issue- und Diskussionsvorlagen, `SECURITY.md` und `CONTRIBUTING.md` nennen Englisch zuerst. GitHub-Releases zeigen den englischen Text zuerst.

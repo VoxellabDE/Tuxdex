@@ -2,6 +2,14 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.7.2
+
+**Updater: live display at the top of "Update information"**
+- New: while updating, two graphs show **network download** and **disk** (read + write) – each with the current value plus **min, avg and max**. The minimum only counts times with activity, otherwise it would always be 0 because of the pauses between downloads. After the update the graph and values stay as "Last update".
+- New: below that it shows **which server** the packages come from ("Packages come from geo.mirror.pkgbuild.com"). This is detected from the open connections to the mirror servers in your mirror list and pacman.conf (`ss`, from `iproute2`); only connections to those servers count – never, say, the browser.
+- The **progress bar** ("48 / 132") now sits right below it instead of above the table.
+- Faster: while an update runs, the display is no longer rebuilt completely on every line (pacman.log was re-read each time).
+
 ## 1.7.1
 
 - **English is now the default everywhere:** on GitHub `README.md` is English (German: `README.de.md`), and so is `CHANGELOG.md` (German: `CHANGELOG.de.md`); issue and discussion templates, `SECURITY.md` and `CONTRIBUTING.md` list English first. GitHub releases show the English text first.

@@ -681,7 +681,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.7.1"
+APP_VERSION = "1.7.2"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -2327,6 +2327,80 @@ def transaction_package(line, names):
     return words[-1] if words and words[-1] in names else None
 
 
+ACTIVE_RATE = 1024        # ab 1 KiB/s zählt ein Messwert als „Aktivität“ (für den Mindestwert)
+
+
+def rate_stats(samples):
+    """(min, Durchschnitt, max, aktuell) in Byte/s. Der Mindestwert zählt nur Zeiten mit Aktivität – sonst wäre er
+    wegen der Pausen zwischen den Downloads immer 0."""
+    if not samples:
+        return 0.0, 0.0, 0.0, 0.0
+    active = [v for v in samples if v >= ACTIVE_RATE]
+    return (min(active) if active else 0.0), sum(samples) / len(samples), max(samples), samples[-1]
+
+
+def downsample(values, n):
+    """Höchstens n Punkte: längere Reihen werden in gleich große Gruppen zerlegt und je Gruppe gemittelt."""
+    if len(values) <= n or n < 2:
+        return list(values)
+    out = []
+    for i in range(n):
+        a, b = i * len(values) // n, (i + 1) * len(values) // n
+        chunk = values[a:max(b, a + 1)]
+        out.append(sum(chunk) / len(chunk))
+    return out
+
+
+_SS_ADDR_RE = re.compile(r"^\[?([0-9a-fA-F:.]+?)(?:%\S+?)?\]?:(\d+)$")
+
+
+def parse_ss_connections(text):
+    """[{ip, port, rx}] aus `ss -tniH state established` (jede Verbindung: Adresszeile + eingerückte Infozeile)."""
+    conns, cur = [], None
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        if line[0] not in " \t":
+            cur = None
+            parts = line.split()
+            m = _SS_ADDR_RE.match(parts[-1]) if len(parts) >= 2 else None
+            if m:
+                cur = {"ip": m.group(1), "port": int(m.group(2)), "rx": 0}
+                conns.append(cur)
+        elif cur is not None:
+            r = re.search(r"\bbytes_received:(\d+)", line)
+            if r:
+                cur["rx"] = int(r.group(1))
+    return conns
+
+
+def pick_download_server(conns, ip_names, ports=(80, 443)):
+    """Name des Servers, von dem gerade am meisten geladen wurde – nur unter den bekannten Spiegelservern
+    (ip_names: {IP: Hostname}); sonst None. So wird nie der Browser oder ein Chat für einen Spiegel gehalten."""
+    best = None
+    for c in conns:
+        if c["port"] in ports and c["ip"] in ip_names and (best is None or c["rx"] > best["rx"]):
+            best = c
+    return ip_names[best["ip"]] if best else None
+
+
+def mirror_hosts(limit=10):
+    """Hostnamen der Spiegelserver aus der Spiegelliste und der pacman.conf (ohne Doppelte, in Reihenfolge)."""
+    urls = [l.split("=", 1)[1].strip() for l in _read("/etc/pacman.d/mirrorlist").splitlines()
+            if l.strip().startswith("Server") and "=" in l]
+    urls += [u for _r, u in pacman_conf_repos()]
+    hosts = []
+    for u in urls:
+        m = re.match(r"^https?://([^/:]+)", u)
+        if m and m.group(1) not in hosts:
+            hosts.append(m.group(1))
+    return hosts[:limit]
+
+
+def fmt_rate(n):
+    return f"{fmt_bytes(n)}/s"
+
+
 # Signaturprüfung in der pacman-Ausgabe (englisch und deutsch, Teil-Übereinstimmung ohne Groß-/Kleinschreibung).
 _SIG_CHECKING = ("checking keys in keyring", "checking package integrity", "schlüssel im schlüsselbund",
                  "schlüssel im schlüsselring", "paketintegrität", "integrität der pakete")
@@ -2381,6 +2455,130 @@ def fmt_ago(ts):
     return datetime.fromtimestamp(ts).strftime("%d.%m.%Y %H:%M")
 
 
+class _RateCanvas(QWidget):
+    """Zeichenfläche für MetricGraph: gefüllter Verlauf, Höchstwert oben links."""
+
+    def __init__(self, graph):
+        super().__init__()
+        self.graph = graph
+        self.setFixedHeight(58)
+
+    def paintEvent(self, e):
+        g = self.graph
+        vals = downsample(g.samples, g.MAX_POINTS)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        w, h = self.width(), self.height()
+        p.setPen(QColor(COLORS["line"]))
+        p.drawLine(0, h - 1, w, h - 1)
+        if len(vals) >= 2:
+            top = max(max(vals), 1.0)
+            step = w / (g.MAX_POINTS - 1) if len(g.samples) < g.MAX_POINTS else w / (len(vals) - 1)
+            pts = [(i * step, h - 2 - (v / top) * (h - 12)) for i, v in enumerate(vals)]
+            area = QPainterPath()
+            area.moveTo(pts[0][0], h - 1)
+            for x, y in pts:
+                area.lineTo(x, y)
+            area.lineTo(pts[-1][0], h - 1)
+            fill = QColor(g.color)
+            fill.setAlpha(45)
+            p.fillPath(area, fill)
+            line = QPainterPath()
+            line.moveTo(*pts[0])
+            for x, y in pts[1:]:
+                line.lineTo(x, y)
+            pen = QPen(g.color, 2)
+            pen.setJoinStyle(Qt.RoundJoin)
+            p.setPen(pen)
+            p.drawPath(line)
+            p.setPen(QColor(COLORS["muted"]))
+            p.setFont(QFont(FONTS["sans"], 8))
+            p.drawText(QRectF(4, 0, w - 8, 14), Qt.AlignLeft | Qt.AlignTop, fmt_rate(top))
+        p.end()
+
+
+class MetricGraph(QWidget):
+    """Verlauf einer Datenrate (Byte/s) mit aktuellem Wert sowie Min, Durchschnitt und Max."""
+    MAX_POINTS = 120
+
+    def __init__(self, title, color):
+        super().__init__()
+        self.color = QColor(color)
+        self.samples = []
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(3)
+        head = QHBoxLayout()
+        head.addWidget(Label(title.upper(), "FieldLabel"))
+        head.addStretch(1)
+        self.now = Label("—", "Value")
+        head.addWidget(self.now)
+        lay.addLayout(head)
+        self.canvas = _RateCanvas(self)
+        lay.addWidget(self.canvas)
+        self.stats = Label("", "Hint")
+        lay.addWidget(self.stats)
+
+    def set_samples(self, samples):
+        self.samples = samples
+        lo, avg, hi, cur = rate_stats(samples)
+        self.now.setText(fmt_rate(cur))
+        self.stats.setText(f"Min {fmt_rate(lo)} · Ø {fmt_rate(avg)} · Max {fmt_rate(hi)}")
+        self.canvas.update()
+
+    def clear(self):
+        self.set_samples([])
+        self.now.setText("—")
+        self.stats.setText("")
+
+
+class UpdateMonitor:
+    """Misst während eines Updates jede Sekunde Netzwerk- und Festplattendurchsatz und erkennt, von welchem
+    Spiegelserver gerade geladen wird. Läuft in eigenen Threads; Ergebnisse kommen über `on_sample` im GUI-Thread:
+    on_sample(netz_byte_pro_s, platte_byte_pro_s, servername_oder_None)."""
+
+    def __init__(self, on_sample):
+        self.on_sample = on_sample
+        self._stop = threading.Event()
+        self.ip_names = {}                  # {IP: Hostname}, wird im Hintergrund gefüllt
+
+    def start(self):
+        self._stop.clear()
+        threading.Thread(target=self._resolve, daemon=True).start()
+        threading.Thread(target=self._loop, daemon=True).start()
+
+    def stop(self):
+        self._stop.set()
+
+    def _resolve(self):
+        import socket
+        for host in mirror_hosts():
+            if self._stop.is_set():
+                return
+            try:
+                for info in socket.getaddrinfo(host, 443, proto=socket.IPPROTO_TCP):
+                    self.ip_names.setdefault(info[4][0], host)
+            except OSError:
+                log_caught("UpdateMonitor._resolve")
+
+    def _loop(self):
+        dev = internet_route_dev()
+        prev = None
+        while not self._stop.wait(1.0):
+            now = time.time()
+            net = {k: v for k, v in net_counters().items() if k != "lo"}
+            rx = net[dev][0] if dev in net else sum(v[0] for v in net.values())
+            rd, wr = disk_counters()
+            cur = (now, rx, rd + wr)
+            server = pick_download_server(parse_ss_connections(
+                _cmd_out(["ss", "-tniH", "state", "established"], 3)), self.ip_names)
+            if prev is not None:
+                dt = max(now - prev[0], 0.2)
+                net_rate, disk_rate = max(0, cur[1] - prev[1]) / dt, max(0, cur[2] - prev[2]) / dt
+                ui(lambda a=net_rate, b=disk_rate, c=server: self.on_sample(a, b, c))
+            prev = cur
+
+
 class UpdaterTab(Page):
     COLS = [("Paket", 220), ("Quelle", 90), ("Installiert", 170), ("Neu", 170), ("Hinweis", 160)]
 
@@ -2394,6 +2592,8 @@ class UpdaterTab(Page):
         self._run_total = self._run_done = 0             # Fortschritt des laufenden Updates
         self._run_names = set()
         self._render_queued = False
+        self.monitor = None
+        self.net_samples, self.disk_samples, self.last_server = [], [], ""
 
         self.badge = StatusBadge("off", "Noch nicht geprüft")
         self.lay.addLayout(page_header("System-Update", self.badge))
@@ -2427,6 +2627,27 @@ class UpdaterTab(Page):
 
         info = Panel("Update-Informationen",
                      [Button("↻", "icon", self.load_last_update_times, "Aktualisieren")])
+        # Live-Anzeige: Netzwerk und Festplatte (Verlauf mit Min/Ø/Max), Server, darunter der Fortschrittsbalken
+        self.monitor_box = QWidget()
+        mb = QVBoxLayout(self.monitor_box)
+        mb.setContentsMargins(0, 0, 0, 8)
+        mb.setSpacing(8)
+        self.monitor_title = Label("Aktuelles Update", "FieldLabel")
+        mb.addWidget(self.monitor_title)
+        graphs = QHBoxLayout()
+        graphs.setSpacing(24)
+        self.g_net = MetricGraph("Netzwerk-Download", COLORS["info"])
+        self.g_disk = MetricGraph("Festplatte (Lesen + Schreiben)", COLORS["accent"])
+        graphs.addWidget(self.g_net, 1)
+        graphs.addWidget(self.g_disk, 1)
+        mb.addLayout(graphs)
+        self.server_label = Label("", "Muted", wrap=True)
+        self.server_label.setTextFormat(Qt.RichText)
+        mb.addWidget(self.server_label)
+        self.run_bar = ProgressBar()          # wie viele Pakete schon installiert sind
+        mb.addWidget(self.run_bar)
+        self.monitor_box.hide()
+        info.body.addWidget(self.monitor_box)
         self.info_grid = QGridLayout()
         self.info_grid.setHorizontalSpacing(24)
         self.info_grid.setVerticalSpacing(12)
@@ -2463,9 +2684,6 @@ class UpdaterTab(Page):
         self.table.setMinimumHeight(200)
         self.empty_label = Label("Noch nicht geprüft – „Auf Updates prüfen“ klicken.", "Muted")
         lst.body.addWidget(self.empty_label)
-        self.run_bar = ProgressBar()          # nur während eines Updates sichtbar: wie viele sind schon installiert
-        self.run_bar.hide()
-        lst.body.addWidget(self.run_bar)
         lst.body.addWidget(self.table)
         self.table.hide()
         self.lay.addWidget(lst, 1)
@@ -2495,6 +2713,7 @@ class UpdaterTab(Page):
                 while lay.count():
                     w = lay.takeAt(0).widget()
                     if w:
+                        w.hide()                  # sofort weg, nicht erst wenn Qt aufräumt (sonst kurz überlappend)
                         w.deleteLater()
         last_pacman = "keine Angabe gefunden"
         try:
@@ -2516,7 +2735,9 @@ class UpdaterTab(Page):
                 fp = "nicht ermittelbar"
             self._info_item(2, "Letzte Änderung Flatpak (Näherung)", fp)
 
-    def _render(self):
+    def _render(self, light=False):
+        """Tabelle, Abzeichen und Hinweise neu aufbauen. light=True (während des Updates, mehrmals pro Sekunde):
+        ohne das Einlesen von pacman.log und ohne pacman-Abfrage."""
         ups = sorted(self.updates, key=lambda u: ({"major": 0, "system": 1}.get(u["kind"], 2), u["name"]))
         self.table.setRowCount(0)
         danger = QColor(COLORS["danger"])
@@ -2577,7 +2798,9 @@ class UpdaterTab(Page):
         self.empty_label.setVisible(n == 0)
         if self.checked_at is not None and n == 0:
             self.empty_label.setText("Keine Updates verfügbar – das System ist aktuell.")
-        self.load_last_update_times()
+        if not light:
+            self.load_last_update_times()
+            self._keyring = None            # Schlüsselbund-Datum bei Bedarf neu lesen
         self._paint_signature()
 
     # ---- Signaturprüfung ---------------------------------------------------
@@ -2593,7 +2816,9 @@ class UpdaterTab(Page):
             html = (f'<span style="color:{c["danger"]}">✕ {esc(tr("Signaturprüfung fehlgeschlagen"))}</span>'
                     + (f'<br><span style="color:{c["muted"]}">{esc(detail)}</span>' if detail else ""))
         else:
-            kr = keyring_date()
+            if getattr(self, "_keyring", None) is None:
+                self._keyring = keyring_date()
+            kr = self._keyring
             html = f'<span style="color:{c["muted"]}">{esc(tr("Wird beim Update geprüft"))}' \
                    + (f' · {esc(tr("Schlüsselbund vom"))} {kr}' if kr else "") + "</span>"
             if any(u["name"] == "archlinux-keyring" for u in self.updates):
@@ -2651,9 +2876,31 @@ class UpdaterTab(Page):
             self._render_queued = True
             QTimer.singleShot(250, self._flush_render)
 
+    # ---- Live-Messung -------------------------------------------------------
+
+    def _on_monitor_sample(self, net_rate, disk_rate, server):
+        self.net_samples.append(net_rate)
+        self.disk_samples.append(disk_rate)
+        if server:
+            self.last_server = server
+        self.g_net.set_samples(self.net_samples)
+        self.g_disk.set_samples(self.disk_samples)
+        self._paint_server()
+
+    def _paint_server(self):
+        c = COLORS
+        if self.last_server:
+            html = (f'<span style="color:{c["muted"]}">{esc(tr("Pakete kommen von"))}</span> '
+                    f'<b style="color:{c["ink"]}">{esc(self.last_server)}</b>')
+        else:
+            first = (mirror_hosts(1) or [""])[0]
+            html = (f'<span style="color:{c["muted"]}">{esc(tr("Server: noch kein Download erkannt"))}'
+                    + (f' · {esc(tr("Spiegelliste, erster Eintrag"))}: {esc(first)}' if first else "") + "</span>")
+        set_text_raw(self.server_label, html)
+
     def _flush_render(self):
         self._render_queued = False
-        self._render()
+        self._render(light=True)
         self._save_cache()
 
     def _update_run_bar(self):
@@ -2794,13 +3041,24 @@ class UpdaterTab(Page):
         self._set_signature("idle")
         self.run_bar.set(0, f"0 / {self._run_total}")
         self.run_bar.setVisible(self._run_total > 0)
+        self.net_samples, self.disk_samples, self.last_server = [], [], ""
+        self.g_net.clear()
+        self.g_disk.clear()
+        self.monitor_title.setText("Aktuelles Update")
+        self._paint_server()
+        self.monitor_box.show()
+        self.monitor = UpdateMonitor(self._on_monitor_sample)
+        self.monitor.start()
         self.badge.set("info", "Update läuft")
 
         def all_done():
             cancelled = self.run.cancelled
             self.run = None
             self.btn_cancel.hide()
-            self.run_bar.hide()
+            if self.monitor:
+                self.monitor.stop()
+                self.monitor = None
+            self.monitor_title.setText("Letztes Update")      # Verlauf und Werte bleiben zum Nachsehen stehen
             self.btn_update.setEnabled(True)
             self.btn_update.setText("Update starten")
             if self.sig_state == "checking":
