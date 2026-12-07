@@ -15,7 +15,7 @@ Entwickelt wird auf `develop`/`beta`; auf `main` kommt nur, was die Checkliste u
 
 ```bash
 tools/release.py bump 1.6.3          # Version, Badges, Changelog-Gerüst, Prüfsummen
-# CHANGELOG.md und CHANGELOG.en.md ausfüllen
+# CHANGELOG.md (englisch) und CHANGELOG.de.md (deutsch) ausfüllen
 tools/release.py sums && tools/release.py check
 ruff check . && python -m pytest
 git commit -am "1.6.3: …" && git push origin develop develop:beta

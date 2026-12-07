@@ -1,5 +1,5 @@
 # Legt für jede neue Version auf main automatisch ein GitHub-Release an.
-# Version = APP_VERSION aus tuxdex.py, Text = passender Abschnitt aus CHANGELOG.md.
+# Version = APP_VERSION aus tuxdex.py, Text = passender Abschnitt aus CHANGELOG.md (englisch), danach CHANGELOG.de.md.
 # Gibt es das Release schon, wird nur sein Text aus dem CHANGELOG aktualisiert.
 name: Release
 
@@ -39,12 +39,12 @@ jobs:
           echo "label=$label" >> "$GITHUB_OUTPUT"
           section() { awk -v v="## $ver" '$0==v && !d{f=1;d=1;next} /^#/{f=0} f' "$1"; }
           section CHANGELOG.md > notes.md
-          printf '\n**Installation:** siehe [README → Installation](https://github.com/%s#installation)\n' \
+          printf '\n**Installation:** see [README → Installation](https://github.com/%s#installation)\n' \
             "$GITHUB_REPOSITORY" >> notes.md
-          if [ -f CHANGELOG.en.md ] && [ -n "$(section CHANGELOG.en.md | tr -d '[:space:]')" ]; then
-            printf '\n---\n\n### English\n' >> notes.md
-            section CHANGELOG.en.md >> notes.md
-            printf '\n**Installation:** see [README → Installation](https://github.com/%s/blob/main/README.en.md#installation)\n' \
+          if [ -f CHANGELOG.de.md ] && [ -n "$(section CHANGELOG.de.md | tr -d '[:space:]')" ]; then
+            printf '\n---\n\n### Deutsch\n' >> notes.md
+            section CHANGELOG.de.md >> notes.md
+            printf '\n**Installation:** siehe [README → Installation](https://github.com/%s/blob/main/README.de.md#installation)\n' \
               "$GITHUB_REPOSITORY" >> notes.md
           fi
 

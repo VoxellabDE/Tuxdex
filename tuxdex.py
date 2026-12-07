@@ -681,7 +681,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.7.0"
+APP_VERSION = "1.7.1"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -803,8 +803,10 @@ def install_desktop_entry():
             "[Desktop Entry]\n"
             "Type=Application\n"
             "Name=Tuxdex\n"
-            "GenericName=Systemverwaltung für Arch Linux\n"
-            "Comment=Updates, Software, Datenträger, Speicher, Taskmanager, Antivirus, Firewall und Benutzer\n"
+            "GenericName=System manager for Arch Linux\n"
+            "GenericName[de]=Systemverwaltung für Arch Linux\n"
+            "Comment=Updates, software, disks, storage, task manager, antivirus, firewall and users\n"
+            "Comment[de]=Updates, Software, Datenträger, Speicher, Taskmanager, Antivirus, Firewall und Benutzer\n"
             f"Exec=python3 {shlex.quote(script)}\n"
             f"Icon={APP_ID}\n"
             "Terminal=false\n"
@@ -17517,7 +17519,7 @@ def remote_info(repo, branch):
     if not m:
         raise ValueError("PKGBUILD ohne pkgver gefunden")
     cl = ""
-    for name in (["CHANGELOG.en.md"] if LANG == "en" else []) + ["CHANGELOG.md"]:
+    for name in (["CHANGELOG.de.md"] if LANG == "de" else []) + ["CHANGELOG.md"]:
         try:
             cl = _http_get(f"{base}/{name}").decode(errors="replace")
             break

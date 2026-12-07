@@ -19,8 +19,8 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-READMES = ("README.md", "README.en.md")
-CHANGELOGS = ("CHANGELOG.md", "CHANGELOG.en.md")
+READMES = ("README.md", "README.de.md")
+CHANGELOGS = ("CHANGELOG.md", "CHANGELOG.de.md")
 BADGE_RE = re.compile(r"(img\.shields\.io/badge/version-)([\w.]+?)(--beta)?(-2fb3a3)")
 SUMS_RE = re.compile(r"^sha256sums=\((.*?)\)", re.S | re.M)
 

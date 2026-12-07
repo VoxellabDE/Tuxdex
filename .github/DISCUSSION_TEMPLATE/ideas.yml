@@ -1,25 +1,25 @@
-title: "[Idee] "
+title: "[Idea] "
 body:
   - type: markdown
     attributes:
       value: |
-        **Deutsch:** Was fehlt dir in Tuxdex? Beschreibe das **Problem** – nicht nur die Lösung.
         **English:** What's missing in Tuxdex? Describe the **problem** – not just the solution.
+        **Deutsch:** Was fehlt dir in Tuxdex? Beschreibe das **Problem** – nicht nur die Lösung.
   - type: textarea
     id: idee
     attributes:
-      label: Deine Idee / Your idea
+      label: Your idea / Deine Idee
     validations:
       required: true
   - type: textarea
     id: nutzen
     attributes:
-      label: Wofür brauchst du das? / What do you need it for?
-      description: Ein Beispiel aus deinem Alltag hilft am meisten. / An example from your daily use helps most.
+      label: What do you need it for? / Wofür brauchst du das?
+      description: An example from your daily use helps most. / Ein Beispiel aus deinem Alltag hilft am meisten.
   - type: dropdown
     id: modul
     attributes:
-      label: Betrifft welches Modul? / Which module?
+      label: Which module? / Betrifft welches Modul?
       options:
         - Updates
         - Einrichten / Set up

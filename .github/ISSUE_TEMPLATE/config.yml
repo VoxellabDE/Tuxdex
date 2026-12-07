@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Frage, Idee oder Feedback / Question, idea or feedback
+  - name: Question, idea or feedback / Frage, Idee oder Feedback
     url: https://github.com/VoxellabDE/Tuxdex/discussions
-    about: Für Fragen, Ideen und Beta-Feedback gibt es die Diskussionen / Questions, ideas and beta feedback go to Discussions
-  - name: Sicherheitslücke melden / Report a security issue
+    about: Questions, ideas and beta feedback go to Discussions / Für Fragen, Ideen und Beta-Feedback gibt es die Diskussionen
+  - name: Report a security issue / Sicherheitslücke melden
     url: mailto:contact@voxellab.de
-    about: Bitte nicht öffentlich posten, sondern per Mail / Please don't post publicly, send an email instead
+    about: Please don't post publicly, send an email instead / Bitte nicht öffentlich posten, sondern per Mail

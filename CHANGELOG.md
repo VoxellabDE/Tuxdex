@@ -1,478 +1,344 @@
 # Changelog
 
+Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
+
+## 1.7.1
+
+- **English is now the default everywhere:** on GitHub `README.md` is English (German: `README.de.md`), and so is `CHANGELOG.md` (German: `CHANGELOG.de.md`); issue and discussion templates, `SECURITY.md` and `CONTRIBUTING.md` list English first. GitHub releases show the English text first.
+- The package description (`pacman -Si tuxdex`) and optional dependencies are in English; the menu entry is English and carries the German texts for German systems.
+- The app itself and the installer (`install.sh`) still start in English; German is available in the settings or with `--de`.
+- The updater shows the list of changes in German only if German is selected, otherwise in English.
+- `yay` is now listed next to `paru` among the optional dependencies.
+
 ## 1.7.0
 
 **Updater**
-- Neu: Während des Updates **verschwinden installierte Pakete aus der Liste**. Die Zahl am Tab „Updates [n]“ und unten rechts sinkt live mit, darüber zeigt ein Balken „12 / 132“ den Fortschritt, und das Abzeichen oben meldet „Update läuft · 12 von 132 installiert“. Nach dem Update wird zur Sicherheit noch einmal geprüft. (Flatpak-Apps und AUR-Pakete, die erst gebaut werden, tauchen erst nach dem Lauf als erledigt auf.)
-- Neu: **Signaturprüfung sichtbar.** In „Update-Informationen“ steht, ob die Paket-Signaturen geprüft werden („Wird geprüft …“), gültig waren („✓ Alle Signaturen gültig“) oder nicht („✕ Signaturprüfung fehlgeschlagen“ mit der Meldung von pacman). Davor siehst du das Datum des Schlüsselbunds und ob ein `archlinux-keyring`-Update wartet. Schlägt die Prüfung fehl, bietet „Schlüsselbund erneuern“ den üblichen Weg an: zuerst nur `archlinux-keyring` aktualisieren, dann das Update erneut starten.
-- Einstellungen → Aktualisierung zeigt jetzt ehrlich, ob die **Tuxdex-Pakete selbst** signaturgeprüft werden („Signaturprüfung aktiv“ oder „noch nicht aktiv“).
+- New: while updating, **installed packages disappear from the list**. The number on the "Updates [n]" tab and at the bottom right drops live, a bar above shows the progress ("12 / 132"), and the badge at the top reads "Update running · 12 of 132 installed". Afterwards the list is checked once more to be safe. (Flatpak apps and AUR packages that still have to be built only show as done after the run.)
+- New: **signature check made visible.** "Update information" shows whether package signatures are being checked ("Checking …"), were valid ("✓ All signatures valid") or not ("✕ Signature check failed" with pacman's message). Before that you see the keyring's date and whether an `archlinux-keyring` update is waiting. If the check fails, "Refresh keyring" offers the usual fix: update only `archlinux-keyring` first, then start the update again.
+- Settings → Update now honestly shows whether **Tuxdex packages themselves** are signature-checked ("Signature check active" or "not active yet").
 
-**Module**
-- Neu: **Reihenfolge der Module** selbst festlegen (Einstellungen → Module, Pfeile ↑ ↓, „Reihenfolge zurücksetzen“). Die Leiste folgt sofort, Tuxdex startet mit dem ersten Tab der Leiste, und neue Module kommen künftig automatisch ans Ende.
+**Modules**
+- New: set the **order of the modules** yourself (Settings → Modules, arrows ↑ ↓, "Reset order"). The bar follows immediately, Tuxdex starts on the first tab of the bar, and new modules are added at the end automatically.
 
-**Unter der Haube**
-- Neue Tests für Fortschritts- und Signatur-Erkennung (deutsche und englische pacman-Ausgabe) und für die Reihenfolge; die Reihenfolge wird wie die Modul-Auswahl vor alten Einstellungs-Kopien geschützt.
+**Under the hood**
+- New tests for progress and signature detection (German and English pacman output) and for the order; the order is protected against stale settings copies just like the module selection.
 
 ## 1.6.2
 
-**Sicherheitsnetz**
-- Behoben: Auf einem frischen Arch stürzte Tuxdex beim Start ab, weil `qt6-svg` nicht als Abhängigkeit eingetragen war. Gefunden hat das die neue automatische Prüfung beim ersten Lauf.
-- Neu: Jeder Stand wird automatisch in einem frischen Arch-Container geprüft – Linter, über 40 Tests (jedes Modul wird einmal in beiden Sprachen aufgebaut) und der Paketbau. Ohne grüne Prüfungen entsteht kein Release mehr.
+**Safety net**
+- Fixed: on a fresh Arch install Tuxdex crashed at start-up because `qt6-svg` was not listed as a dependency. The new automatic check found this on its first run.
+- New: every change is checked automatically in a fresh Arch container – linter, more than 40 tests (each module is built once in both languages) and the package build. No release is created without green checks.
 
-**Fehlersuche**
-- Neu: **Einstellungen → Fehlersuche** mit „Protokoll öffnen“ und „Systeminfos kopieren“. Das Protokoll (`~/.cache/tuxdex/tuxdex.log`) hält unbehandelte Fehler und fehlgeschlagene Befehle fest – ohne Passwörter, der Benutzername wird durch `~` ersetzt. Die frühere Datei `~/tuxdex_error.log` im Home-Ordner entfällt.
-- „Feedback“ legt die Systeminfos (Version, Distribution, Kernel, Desktop) gleich in die Zwischenablage.
-- Fehler, die bisher still verschluckt wurden, landen jetzt im Protokoll – etwa wenn Einstellungen nicht gespeichert werden können oder die Einstellungsdatei beschädigt ist.
+**Troubleshooting**
+- New: **Settings → Troubleshooting** with "Open log" and "Copy system info". The log (`~/.cache/tuxdex/tuxdex.log`) records unhandled errors and failed commands – no passwords, and the user name is replaced by `~`. The former file `~/tuxdex_error.log` in the home folder is gone.
+- "Feedback" now puts the system info (version, distribution, kernel, desktop) on the clipboard.
+- Errors that used to be swallowed silently now reach the log – for example when settings can't be saved or the settings file is damaged.
 
-**Signaturen (vorbereitet)**
-- Installer, pacman-Repository und Aktualisierung können Paket-Signaturen prüfen. Aktiv wird das, sobald der Signaturschlüssel veröffentlicht ist; bis dahin ändert sich nichts. Der stabile Kanal installiert dann nur noch Pakete mit gültiger Signatur.
-- Aktualisierung aus einem **fremden** GitHub-Repository fragt jetzt jedes Mal ausdrücklich nach, weil dessen Code mit root-Rechten installiert wird.
+**Signatures (prepared)**
+- Installer, pacman repository and updater can verify package signatures. This becomes active once the signing key is published; until then nothing changes. The stable channel will then only install packages with a valid signature.
+- Updating from a **third-party** GitHub repository now asks explicitly every time, because its code is installed with root privileges.
 
-**Unter der Haube**
-- Der englische Sprachkatalog liegt in einer eigenen Datei (`tuxdex_i18n.py`); `tuxdex.py` ist dadurch rund 17 % kleiner.
-- Aufgeräumt: unbenutzte Variablen und doppelte Katalog-Einträge entfernt.
+**Under the hood**
+- The English language catalog lives in its own file (`tuxdex_i18n.py`); `tuxdex.py` is about 17 % smaller.
+- Cleanup: removed unused variables and duplicate catalog entries.
 
 ## 1.6.1.11
 
-- Behoben: Software → „AUR / Fremd-Pakete“ (und „Programme“) zeigte den Fehler „'list' object has no attribute 'get'“. Ursache war ein doppelter Funktionsname seit 1.6.1.5.
-- Speicher: Alle Prozentwerte im Diagramm beziehen sich jetzt auf die ganze Platte (vorher Kategorien auf den belegten Platz, „Frei“ auf die Platte – das passte nicht zusammen).
+- Fixed: Software → "AUR / foreign packages" (and "Programs") showed the error "'list' object has no attribute 'get'". Cause was a duplicate function name since 1.6.1.5.
+- Storage: all percentages in the chart now refer to the whole disk (before, categories referred to the used space and "Free" to the disk, which didn't add up).
 
 ## 1.6.1.10
 
-- Akku-Kachel: Die Leistung zeigt jetzt ein Vorzeichen – **+** beim Laden (Energie fließt in den Akku), **−** beim Entladen.
+- Battery tile: the power now shows a sign – **+** while charging (energy flows into the battery), **−** while discharging.
 
 ## 1.6.1.9
 
-- Behoben: Die Modul-Auswahl (Einstellungen → Module) ging manchmal verloren, weil die Update-Prüfung mit einer alten Kopie der Einstellungen darüber schrieb. Modul-Auswahl und Beta-Zustimmung werden jetzt nur noch beim Ändern selbst gespeichert; die Datei wird zudem sicher (atomar) geschrieben.
-- Energieverbrauch: Beim Laden zeigt die Kachel nicht mehr die Ladeleistung (die steht beim Akku), sondern den Prozessor-Verbrauch oder „nicht messbar“.
+- Fixed: the module selection (Settings → Modules) was sometimes lost because the update check overwrote it with an old copy of the settings. Module selection and beta consent are now only saved when changed on purpose; the file is also written safely (atomically).
+- Power consumption: while charging, the tile no longer shows the charging power (that is under Battery) but the processor consumption or "not measurable".
 
 ## 1.6.1.8
 
-- Taskmanager → Leistung: Die Netzwerk-Kachel zeigt die aktuelle Download-Geschwindigkeit und **über welche Verbindung** (z. B. wlan0, WLAN) der Internetverkehr läuft, auch bei VPN.
-- Neu: Kachel **Energieverbrauch** mit der aktuellen Leistung in Watt – vom Akku (ganzes Gerät) oder, ohne Akku, vom Prozessor (RAPL, falls lesbar).
+- Task manager → Performance: the network tile shows the current download speed and **which connection** (e.g. wlan0, Wi-Fi) carries the internet traffic, also with a VPN.
+- New: **Power consumption** tile with the current power in watts – from the battery (whole device) or, without a battery, from the processor (RAPL, if readable).
 
 ## 1.6.1.7
 
-- Neu: Unterstützung für **yay** neben paru (AUR-Updates, AUR-Installation, Build-Cache). Ist beides installiert, wird paru verwendet.
+- New: support for **yay** alongside paru (AUR updates, AUR install, build cache). If both are installed, paru is used.
 
 ## 1.6.1.6
 
-- Tuxdex startet jetzt standardmäßig auf Englisch (Deutsch weiterhin in den Einstellungen wählbar).
-- Der Konsolen-Installer `install.sh` ist englisch; Deutsch mit `--de` oder `TUXDEX_LANG=de`.
-- Im englischen Modus laufen pacman & Co. ebenfalls englisch (Log-Ausgaben nicht mehr deutsch).
-- Behoben: Die Zeit in der Benutzerliste („216 Tage 2 Std.“) wird im englischen Modus übersetzt.
-- Behoben: Treiber zeigte „Pakete fehlen“, obwohl alles installiert war (ersetzte Pakete wie `libva-mesa-driver` werden jetzt über „provides“ erkannt).
-- Behoben: Abschlussmeldung nach der Treiber-Installation war im englischen Modus halb deutsch.
+- Tuxdex now starts in English by default (German can still be chosen in the settings).
+- The console installer `install.sh` is English; German with `--de` or `TUXDEX_LANG=de`.
+- In English mode pacman & co. also run in English (log output no longer German).
+- Fixed: the time in the user list ("216 Tage 2 Std.") is translated in English mode.
+- Fixed: Drivers showed "Packages missing" although everything was installed (replaced packages like `libva-mesa-driver` are now detected via "provides").
+- Fixed: the completion message after driver installation was half German in English mode.
 
 ## 1.6.1.5
 
-- Diagnose „Updates schlagen fehl“ prüft jetzt jedes Repo aus der pacman.conf (auch CachyOS) und zeigt, welche Spiegel ausgefallen sind – mit Behebung per `cachyos-rate-mirrors` bzw. `reflector`.
-- Neu: Warnung bei veralteten Paketlisten (404-Fehler beim Installieren) mit Aktualisierung per Klick.
-- Neu: Erkennt defektes IPv6 („bad address“ beim Laden von `tuxdex.db`) und nennt die Lösung (IPv4 erzwingen).
-- Kernel-Installation weist auf die Diagnose hin, falls die Datenbanken nicht synchronisiert werden können.
+- The "Updates fail" diagnosis now checks every repo in pacman.conf (including CachyOS) and shows which mirrors are down – with a fix via `cachyos-rate-mirrors` or `reflector`.
+- New: warning for outdated package lists (404 errors when installing) with one-click refresh.
+- New: detects broken IPv6 ("bad address" when loading `tuxdex.db`) and names the fix (force IPv4).
+- Kernel installation points to the diagnosis if the databases can't be synchronized.
 
 ## 1.6.1.4
-Kernel-Modul (Beta).
+Kernel module (beta).
 
-- Englische Anzeige: Der Satz unter dem CPU-Governor war halb deutsch und „Aktuell“ wurde falsch als „Up to date“ übersetzt – behoben.
+- English display: the sentence under the CPU governor was half German and "Aktuell" was wrongly translated as "Up to date" – fixed.
 
 ## 1.6.1.3
-Kernel-Modul (Beta).
+Kernel module (beta).
 
-- **Bootloader wird auch ohne Leserechte erkannt**: Ist `/boot` (EFI-Partition) für normale Benutzer nicht lesbar, erkennt Tuxdex GRUB, systemd-boot, Limine und rEFInd jetzt zusätzlich über die Boot-Einträge der Firmware (`efibootmgr`) und die installierten Pakete. Vorher stand dort „Unbekannt“. Eine nicht lesbare `grub.cfg` wird nicht mehr fälschlich als „Kernel fehlt im Bootmenü“ gemeldet.
-- „Paket“ in der Kernel-Anzeige ist jetzt übersetzt.
+- **Bootloader is also detected without read permission**: if `/boot` (EFI partition) isn't readable for normal users, Tuxdex now also detects GRUB, systemd-boot, Limine and rEFInd from the firmware's boot entries (`efibootmgr`) and the installed packages. Before, it said "Unknown". An unreadable `grub.cfg` is no longer wrongly reported as "kernel missing in boot menu".
+- "Package" in the kernel display is now translated.
 
 ## 1.6.1.2
-Feedback-Knopf (Beta).
+Feedback button (beta).
 
-- Der Feedback-Knopf oben ist jetzt **grün** wie der im Kernel-Modul und hat kein Emoji mehr.
+- The feedback button at the top is now **green** like the one in the Kernel module and no longer has an emoji.
 
 ## 1.6.1.1
-Feedback (Beta).
+Feedback (beta).
 
-- **Feedback-Knopf oben in der Leiste** (neben dem BETA-Kennzeichen), in jedem Modul sichtbar: öffnet die Rückmeldeseite auf GitHub für Fehler, Fragen, Ideen und Beta-Feedback. Der Knopf im Kernel-Modul bleibt.
+- **Feedback button at the top of the bar** (next to the BETA badge), visible in every module: opens the feedback page on GitHub for bugs, questions, ideas and beta feedback. The button in the Kernel module stays.
 
 ## 1.6.1
-Kernel-Verwaltung (Beta).
+Kernel management (beta).
 
-- **Neues Modul „Kernel“**: zeigt den laufenden Kernel, den **Scheduler** (BORE, EEVDF …) und den **CPU-Governor** (bis zum Neustart umschaltbar). **Kernel installieren** aus den Paketquellen – auch die von **CachyOS** (`linux-cachyos`, `-lts`, `-rc` …) – jeweils mit Headers und, wenn ein NVIDIA-Treiber installiert ist, dem passenden Modulpaket.
-- **Bootmenü**: Nach dem Installieren oder Entfernen erzeugt Tuxdex das Bootmenü neu (GRUB mit Sicherung der `grub.cfg`, systemd-boot über `sdboot-manage`, Limine über `limine-update`) und prüft, ob der Kernel wirklich eingetragen ist. Fehlt er, weist die Liste darauf hin. Damit läuft der Kernel nach dem Neustart wirklich und wird von `uname -r` und fastfetch richtig angezeigt.
-- Der laufende Kernel lässt sich nicht entfernen.
-- **Wichtig:** Das Modul ist noch **nicht offiziell getestet**. Änderungen an Kernel und Bootmenü können dazu führen, dass der Rechner nicht mehr startet – bitte zuerst in einer **virtuellen Maschine (VM)** ausprobieren und vorher ein Backup anlegen. Dazu steht ein Hinweis im Modul – mit einem Knopf **„Feedback geben“**. Rückmeldungen, was geklappt hat und was nicht, sind ausdrücklich erwünscht.
+- **New module "Kernel"**: shows the running kernel, the **scheduler** (BORE, EEVDF …) and the **CPU governor** (switchable until restart). **Install kernels** from the repositories – including **CachyOS** ones (`linux-cachyos`, `-lts`, `-rc` …) – each with headers and, if an NVIDIA driver is installed, the matching module package.
+- **Boot menu**: after installing or removing, Tuxdex rebuilds the boot menu (GRUB with a backup of `grub.cfg`, systemd-boot via `sdboot-manage`, Limine via `limine-update`) and checks that the kernel is really listed. If it's missing, the list points it out. This way the kernel really runs after the restart and is shown correctly by `uname -r` and fastfetch.
+- The running kernel can't be removed.
+- **Important:** the module has **not been officially tested yet**. Changes to the kernel and boot menu can make the computer stop booting – please try it in a **virtual machine (VM)** first and make a backup beforehand. A notice is shown in the module – with a **"Give feedback"** button. Feedback on what worked and what didn't is explicitly welcome.
 
 ## 1.6.0.3
-Tab „Updates“ (Beta).
+"Updates" tab (beta).
 
-- Die Zahl offener Updates am Tab steht jetzt in **eckigen Klammern und farbig**: „Updates [20]“ – gelb, bei wichtigen Updates rot.
+- The number of open updates on the tab now appears in **square brackets and in color**: "Updates [20]" – yellow, red when important updates are pending.
 
 ## 1.6.0.2
-Lizenz (Beta).
+License (beta).
 
-- **Lizenz**: Tuxdex steht ab dieser Version unter der **GPL-3.0-or-later**. `LICENSE`, `PKGBUILD`, README, SECURITY-Hinweise, der „Über“-Dialog und die Quelltext-Kopfzeilen (SPDX) sind angepasst. Wer Tuxdex verändert und weitergibt, muss den Quellcode unter derselben Lizenz mitgeben.
+- **License**: from this version on Tuxdex is under the **GPL-3.0-or-later**. `LICENSE`, `PKGBUILD`, README, security notes, the "About" dialog and the source headers (SPDX) are adjusted. Anyone who modifies and passes on Tuxdex must provide the source code under the same license.
 
 ## 1.6.0.1
-Auswahllisten (Beta).
+Drop-down lists (beta).
 
-- **Dropdowns**: Alle Auswahllisten in Tuxdex zeigen jetzt bis zu **5 Einträge vollständig** und scrollen erst bei mehr. Am unteren Bildschirmrand klappt die Liste nach oben auf, statt auf ein bis zwei halbe Zeilen zusammengedrückt zu werden. Bedienung wie gewohnt: Maus, Pfeiltasten, Enter, Esc.
+- **Drop-downs**: all selection lists in Tuxdex now show up to **5 entries completely** and only scroll when there are more. At the bottom edge of the screen the list opens upwards instead of being squeezed into one or two half rows. Operation as usual: mouse, arrow keys, Enter, Esc.
 
 ## 1.6.0
-Treiber, Diagnose und Windows-Daten (Beta).
+Drivers, diagnosis and Windows data (beta).
 
-Drei neue Module aus der Roadmap:
+Three new modules from the roadmap:
 
-- **Treiber**: Erkennt Grafikkarte, WLAN, Bluetooth und Drucker und richtet fehlende Treiber mit einem Klick ein (pacman). NVIDIA mit Hinweis je nach Kartengeneration (open-Treiber ab Turing, Legacy-Hinweis für ältere), Kernel-passende Pakete (auch DKMS und CachyOS), Hybrid-Laptops (`prime-run`); AMD und Intel mit Vulkan und Videobeschleunigung; WLAN mit Hinweisen zu Broadcom, Realtek und Intel-Firmware und Entsperren des Flugmodus; Bluetooth (bluez, Dienst, Sperre); Drucker (CUPS, Avahi, HP).
-- **Diagnose**: Fehlersuche in Klartext für „Internet / WLAN geht nicht“, „Kein Ton“, „Bluetooth geht nicht“, „Bildschirm / Grafik“, „System startet langsam“, „Speicher ist voll“, „Updates schlagen fehl“ und „Drucker druckt nicht“. Jeder Befund erklärt verständlich, was los ist, und bietet wo möglich einen Knopf zur Behebung. Dazu ein **Gerätemanager** mit Treiber je Gerät (gelb: kein Treiber geladen).
-- **Windows-Daten**: Findet NTFS-/Windows-Laufwerke, hängt sie nur lesend ein (mit klaren Hinweisen bei Schnellstart/Ruhezustand und BitLocker) und übernimmt Dokumente, Bilder, Videos, Musik, Downloads und Desktop – in einen eigenen Ordner oder direkt in deine Ordner. Vorhandene Dateien werden nie überschrieben. Erkennt Dual-Boot und weist auf os-prober hin.
-- Die Tab-Leiste und Listen räumen alte Zeilen jetzt sofort ab (kein Überlappen beim schnellen Neuzeichnen).
+- **Drivers**: detects graphics card, Wi-Fi, Bluetooth and printers and sets up missing drivers with one click (pacman). NVIDIA with advice depending on the card generation (open driver from Turing, legacy hint for older ones), kernel-matching packages (also DKMS and CachyOS), hybrid laptops (`prime-run`); AMD and Intel with Vulkan and video acceleration; Wi-Fi with hints for Broadcom, Realtek and Intel firmware and unblocking airplane mode; Bluetooth (bluez, service, block); printers (CUPS, Avahi, HP).
+- **Diagnosis**: troubleshooting in plain language for "Internet / Wi-Fi doesn't work", "No sound", "Bluetooth doesn't work", "Screen / graphics", "System starts slowly", "Storage is full", "Updates fail" and "Printer doesn't print". Every finding explains understandably what's going on and offers a fix button where possible. Plus a **device manager** with the driver for each device (yellow: no driver loaded).
+- **Windows data**: finds NTFS/Windows drives, mounts them read-only (with clear hints for fast startup/hibernation and BitLocker) and takes over documents, pictures, videos, music, downloads and desktop – into a folder of its own or straight into your folders. Existing files are never overwritten. Detects dual boot and points to os-prober.
+- The tab bar and lists now remove old rows immediately (no overlapping when redrawing quickly).
 
 ## 1.5.17.2
-Anmelde-Dialog (Beta).
+Login dialog (beta).
 
-- **Pop-ups**: Passen sich nach dem Aufbau der Beschriftungen in der Größe an. Beim Anmelde-Fenster konnten sich Eingabefeld und Knöpfe sonst zusammenschieben, wenn das Fenster zu klein blieb.
+- **Pop-ups**: adjust their size after the labels are set up. In the login window the input field and buttons could otherwise be squeezed together when the window stayed too small.
 
 ## 1.5.17.1
-Tab-Leiste (Beta).
+Tab bar (beta).
 
-- **Pfeile ‹ ›** springen genau **einen Tab** weiter, mit kurzer Animation. Die Schrittweite richtet sich nach der tatsächlichen Breite der Tabs (Sprache, Schriftgröße), statt einer festen Pixelzahl.
+- **Arrows ‹ ›** jump exactly **one tab** at a time, with a short animation. The step follows the actual width of the tabs (language, font size) instead of a fixed pixel count.
 
 ## 1.5.17
-Standard-Apps (Beta).
+Default apps (beta).
 
-- **Einrichten → Standard-Apps**: Die Auswahl wurde bei vielen Systemen nicht wirksam, vor allem unter KDE. Dort hat die Datei `kde-mimeapps.list` Vorrang vor `mimeapps.list`, und `xdg-mime` schreibt nur in die zweite. Tuxdex trägt die Standard-App jetzt in alle relevanten Dateien ein (auch die der laufenden Oberfläche), nimmt sie aus den „Removed Associations“ und prüft danach, was wirklich gilt. Das Ergebnis steht direkt unter der Auswahl – auch eine Warnung, falls die Oberfläche es überschreibt.
+- **Set up → Default apps**: the selection didn't take effect on many systems, especially under KDE. There, `kde-mimeapps.list` takes precedence over `mimeapps.list`, and `xdg-mime` only writes the latter. Tuxdex now writes the default app into all relevant files (including the one of the running desktop), removes it from the "Removed Associations" and then checks what really applies. The result is shown right below the selection – including a warning if the desktop overrides it.
 
 ## 1.5.16
-Umbenennung (Beta).
+Renaming (beta).
 
-- Das Modul „USB-Stick“ heißt jetzt **„Flash-Stick“** (Seitenüberschrift „Stick flashen“) – „flashen“ ist der übliche Begriff dafür, ein Abbild auf einen Stick zu schreiben.
+- The "USB stick" module is now called **"Flash stick"** (page heading "Flash stick") – "flashing" is the usual term for writing an image to a stick.
 
 ## 1.5.15
-Tab-Leiste (Beta).
+Tab bar (beta).
 
-- **Kleine Fenster**: Passen nicht alle Module in die Leiste, werden die Namen nicht mehr abgeschnitten. Die Tabs behalten ihre volle Breite, die Leiste lässt sich scrollen (Mausrad oder die Pfeile ‹ ›), und der gewählte Tab scrollt automatisch ins Bild. Pfeile erscheinen nur, wenn sie gebraucht werden.
+- **Small windows**: when not all modules fit in the bar, the names are no longer cut off. The tabs keep their full width, the bar can be scrolled (mouse wheel or the arrows ‹ ›), and the selected tab scrolls into view automatically. The arrows only appear when needed.
 
 ## 1.5.14
-Sprachwechsel ohne Neustart (Beta).
+Language switch without restart (beta).
 
-- **DE | EN**: Die Sprache wechselt sofort – Tuxdex baut das Fenster in der neuen Sprache neu auf und bleibt an derselben Stelle (gleicher Tab, gleiche Fenstergröße und -position). Läuft gerade ein Vorgang (Update, Backup, Scan …), wird nicht gewechselt, damit dessen Anzeige nicht verloren geht; die Sprache gilt dann ab dem nächsten Start oder nach erneutem Umschalten.
+- **DE | EN**: the language changes immediately – Tuxdex rebuilds the window in the new language and stays in the same place (same tab, same window size and position). If an operation is running (update, backup, scan …), nothing is switched so its display isn't lost; the language then applies from the next start or after switching again.
 
 ## 1.5.13
-Beta-Kennzeichnung.
+Beta label.
 
-- **Reifegrad**: Das Kennzeichen oben in der Leiste heißt jetzt **BETA** statt ALPHA – ebenso der Hinweis vor der ersten root-Aktion, README, SECURITY.md und der Installer. Die bereits gegebene Zustimmung bleibt gültig.
+- **Maturity**: the badge at the top of the bar now says **BETA** instead of ALPHA – likewise the notice before the first root action, README, SECURITY.md and the installer. A consent already given stays valid.
 
 ## 1.5.12
-Versionsnamen (Beta).
+Version names (beta).
 
-- **Namensschema**: Die stabile Version heißt einfach „1.5.2“, der Beta-Zweig „1.5.12-beta“. Das frühere „-alpha“ hinter jeder Nummer entfällt. Welcher Kanal die installierte Version ist, ermittelt Tuxdex durch Vergleich mit den Versionen auf GitHub (neuer als die stabile = Beta) und merkt sich die Werte auch ohne Netz. Gilt für Statusleiste, Einstellungen, Update-Fenster und GitHub-Releases (Releases aus `main` tragen keinen Zusatz).
+- **Naming scheme**: the stable version is simply "1.5.2", the beta branch "1.5.12-beta". The former "-alpha" after every number is gone. Tuxdex determines the channel of the installed version by comparing with the versions on GitHub (newer than stable = beta) and remembers the values offline. Applies to the status bar, settings, update window and GitHub releases (releases from `main` carry no suffix).
 
 ## 1.5.11
-Fehlerbehebung (Beta).
+Bug fix (beta).
 
-- **Einstellungen → Aktualisierung**: Hinter der installierten Version stand immer „(Stabil)“, auch bei der Beta. Jetzt zeigt Tuxdex den richtigen Kanal – „Stabil“, „Beta“ oder „Entwicklungsstand“ (neuer als die Beta) –, ermittelt durch Vergleich mit den Versionen auf GitHub.
+- **Settings → Updating**: the installed version was always labelled "(Stable)", even on the beta. Tuxdex now shows the correct channel – "Stable", "Beta" or "development build" (newer than the beta) – by comparing with the versions on GitHub.
 
 ## 1.5.10
-Sprache (Beta).
+Language (beta).
 
-- **Einstellungen → Sprache**: statt der Auswahlliste gibt es jetzt einen Umschalter **DE | EN**.
+- **Settings → Language**: a **DE | EN** toggle replaces the drop-down list.
 
 ## 1.5.9
-Installations-Anzeige (Beta).
+Install display (beta).
 
-- **„Version … verfügbar“** (unten rechts): Ein Klick öffnet die Einstellungen und springt direkt zum Update-Feld – ohne Scrollen. Ein zweiter Klick schließt die Einstellungen wieder.
-- **Fortschritt in %**: Die Anzeige springt nicht mehr nach wenigen Sekunden auf 99 %. Tuxdex rechnet jetzt einen echten Gesamtfortschritt aus der Ausgabe von pacman (Download, Prüfungen, Installation Paket für Paket) und Flatpak (Paket i von n). Die Zahl springt nie zurück; 100 % gibt es erst, wenn der Vorgang fertig ist.
-- **Eigene Leiste je Zeile**: Läuft eine Installation, wird die Zeile des Programms umrahmt und zeigt unter der Beschreibung eine Fortschrittsleiste – so ist sofort klar, welches Programm gerade installiert. Gilt für „Beliebte Programme“ und „Ersatz für Windows-Programme“.
+- **"Version … available"** (bottom right): one click opens the settings and jumps straight to the update panel – no scrolling. A second click closes the settings again.
+- **Progress in %**: the display no longer jumps to 99% after a few seconds. Tuxdex now calculates a real overall progress from the output of pacman (download, checks, installation package by package) and Flatpak (package i of n). The number never jumps back; 100% only comes when the operation is finished.
+- **Own bar per row**: while an installation runs, the program's row is framed and shows a progress bar below the description – so it's immediately clear which program is being installed. Applies to "Popular programs" and "Replacements for Windows programs".
 
 ## 1.5.8
-Fehlerbehebung (Beta).
+Bug fix (beta).
 
-- **Beliebte Programme**: Per Flatpak installierte Programme werden jetzt auch dann als installiert erkannt (mit „Starten“-Knopf), wenn der Katalog sie aus den Arch-Paketquellen anbietet – und umgekehrt. Zusätzlich wird über den Namen der Flatpak-App verglichen, falls die Kennung abweicht (z. B. fre:ac).
+- **Popular programs**: programs installed via Flatpak are now also recognised as installed (with a "Start" button) when the catalog offers them from the Arch repositories – and the other way round. If the ID differs (e.g. fre:ac), the name of the Flatpak app is compared as well.
 
 ## 1.5.7
-Programme und USB-Sticks (Beta).
+Programs and USB sticks (beta).
 
-- **Software → „Beliebte Programme“**: 23 Programme nach Kategorie zum direkten Installieren – Discord, Signal, Thunderbird, Obsidian, Super Productivity, KeePassXC, Bitwarden, VeraCrypt, Cryptomator, Brave, qBittorrent, FileZilla, LocalSend, OBS Studio, Spotify, fre:ac, Visual Studio Code, Wireshark, FreeCAD, KiCad, GNU Octave, Prism Launcher, PeaZip. Mit Kategorie-Auswahl, Suche, Quelle am Knopf (pacman/Flatpak), Fortschritt in % und danach „Starten“.
-- **Neues Modul „USB-Stick“**: bootfähige Sticks erstellen. Zur Auswahl **Arch Linux** (aktuelle ISO) und **Home Assistant OS** (PC, Raspberry Pi 5/4/3, Green) – oder eine **eigene Datei** (.iso, .img, .img.xz, .img.gz). Downloads werden mit der Prüfsumme geprüft, danach wird der Stick zurückgelesen und verglichen. Es werden nur Wechseldatenträger angeboten, nie die Platte mit dem System; vor dem Überschreiben gibt es eine deutliche Rückfrage.
+- **Software → "Popular programs"**: 23 programs by category to install directly – Discord, Signal, Thunderbird, Obsidian, Super Productivity, KeePassXC, Bitwarden, VeraCrypt, Cryptomator, Brave, qBittorrent, FileZilla, LocalSend, OBS Studio, Spotify, fre:ac, Visual Studio Code, Wireshark, FreeCAD, KiCad, GNU Octave, Prism Launcher, PeaZip. With category filter, search, source on the button (pacman/Flatpak), progress in % and then "Start".
+- **New module "USB stick"**: create bootable sticks. Choose **Arch Linux** (current ISO) and **Home Assistant OS** (PC, Raspberry Pi 5/4/3, Green) – or an **own file** (.iso, .img, .img.xz, .img.gz). Downloads are checked against their checksum, then the stick is read back and compared. Only removable drives are offered, never the disk with the system; a clear confirmation comes before overwriting.
 
 ## 1.5.6
-Einstellungen (Beta).
+Settings (beta).
 
-- **Einstellungen**: Das Feld „Aktualisierung“ (Tuxdex-Updates) steht jetzt direkt unter „System-Updates“.
+- **Settings**: the "Updating" panel (Tuxdex updates) now sits directly below "System updates".
 
 ## 1.5.5
-Updates während der Nutzung (Beta).
+Updates while in use (beta).
 
-- **Update-Fenster bei geöffnetem Tuxdex**: Tuxdex prüft alle 30 Sekunden im Hintergrund, ob es eine neue Version gibt, und zeigt das Update-Fenster, sobald eine erscheint – ohne Neustart. Die Abfrage ist leicht (nur die Commit-ID über das Git-Protokoll, kein Abfragelimit); jede Version wird nur einmal angeboten.
-- **Einstellungen → Aktualisierung**: die regelmäßige Prüfung lässt sich ausschalten und das Intervall einstellen (15 bis 86400 Sekunden).
+- **Update window while Tuxdex is open**: Tuxdex checks in the background every 30 seconds for a new version and shows the update window as soon as one appears – no restart needed. The query is light (only the commit ID via the Git protocol, no rate limit); each version is offered only once.
+- **Settings → Updating**: the regular check can be turned off and the interval adjusted (15 to 86400 seconds).
 
 ## 1.5.4
-Benutzer-Gruppen (Beta).
+User groups (beta).
 
-- **Gruppen zuweisen**: Die Häkchen in der Gruppenliste waren nicht sichtbar (gesetzt sah aus wie nicht gesetzt) – behoben.
-- **Übersicht**: neue Spalte „Gruppen“ als Aufklappliste – oben die Anzahl, darunter alle Gruppen des Benutzers (Hauptgruppe zuerst).
+- **Assign groups**: the checkmarks in the group list weren't visible (checked looked like unchecked) – fixed.
+- **Overview**: new "Groups" column as a drop-down – the count on top, below all groups of the user (primary group first).
 
 ## 1.5.3
-Gruppenverwaltung (Beta).
+Group management (beta).
 
-- **Benutzer → „Gruppen zuweisen …“**: Gruppen eines Benutzers per Häkchen hinzufügen oder entziehen. Bekannte Gruppen (wheel, video, audio, docker, libvirt …) sind erklärt, mit Suche und der Option „Alle Systemgruppen zeigen“. Die Hauptgruppe bleibt geschützt; bei Gruppen mit Administrator-Rechten (wheel, sudo, docker) fragt Tuxdex nach. Die Änderung gilt ab der nächsten Anmeldung.
+- **Users → "Assign groups …"**: add or remove a user's groups with checkboxes. Well-known groups (wheel, video, audio, docker, libvirt …) are explained, with search and the option "Show all system groups". The primary group stays protected; for groups with administrator rights (wheel, sudo, docker) Tuxdex asks first. The change applies from the next login.
 
 ## 1.5.2
-Fehlerbehebung.
+Bug fix.
 
-- **Pop-ups**: Auch Häkchen-Felder in Dialogen liegen nicht mehr auf einem schwarzen Kasten.
+- **Pop-ups**: checkboxes in dialogs no longer sit on a black box either.
 
 ## 1.5.1
-Fehlerbehebung.
+Bug fix.
 
-- **Antivirus**: Die automatischen Signatur-Updates lassen sich wieder **ausschalten** – der Knopf wechselt zwischen „aktivieren“ und „deaktivieren“.
+- **Antivirus**: automatic signature updates can be **turned off** again – the button switches between "enable" and "disable".
 
 ## 1.5.0
-Benutzerverwaltung.
+User management.
 
-- **Benutzer hinzufügen**: Name, vollständiger Name, Passwort, optional Administrator (Gruppe „wheel“) und „Passwort beim ersten Anmelden ändern“. Der Benutzername wird geprüft, das Passwort erscheint nie im Ausgabefeld.
-- **Passwort ändern** für jeden Benutzer, auf Wunsch mit Zwang zur Änderung beim nächsten Anmelden. Die Liste zeigt, **wann das Passwort zuletzt geändert wurde** (und ob das Konto gesperrt ist).
-- **Speicher je Benutzer**: Größe des Home-Ordners und Arbeitsspeicher aller laufenden Prozesse des Benutzers.
-- **Aktive Zeit**: Summe aller Anmeldungen aus dem Systemprotokoll (wtmp), laufende Sitzungen zählen mit.
-- **Beschreibung**: Wofür der Nutzer da ist (z. B. „Büro-PC“, „Kinderkonto“) – beim Anlegen oder später. Tuxdex speichert sie nur für sich unter `~/.config/tuxdex`, am System ändert sich nichts.
+- **Add user**: name, full name, password, optionally administrator (group "wheel") and "change password at first login". The user name is validated, the password never shows up in the output field.
+- **Change password** for any user, optionally forcing a change at the next login. The list shows **when the password was last changed** (and whether the account is locked).
+- **Storage per user**: size of the home folder and memory of all running processes of the user.
+- **Active time**: sum of all logins from the system log (wtmp); running sessions count too.
+- **Description**: what the user is for (e.g. "office PC", "child account") – when creating or later. Tuxdex stores it only for itself under `~/.config/tuxdex`; nothing changes on the system.
 
 ## 1.4.2
-Kleine Verbesserungen und Fehlerbehebungen.
+Small improvements and bug fixes.
 
-- **Firewall (ufw)**: Regeln bekommen einen Namen/eine Bezeichnung (als ufw-Kommentar, steht in der Regelliste).
-- **Energieprofil**: Es werden nur noch Profile angeboten, die der Rechner wirklich kennt – „Leistung“ fehlt auf vielen Geräten und führte zu einer Fehlermeldung.
-- **Rückfragen und Textfenster**: auch hier ein „Kopieren“-Knopf für die ganze Ausgabe.
-- **Pop-ups**: Beschriftungen und Symbole liegen nicht mehr auf einem schwarzen Kasten (auch unter KDE).
-- **Antivirus**: ClamAV lässt sich direkt im Tab installieren (pacman), mit Fortschritt in %.
+- **Firewall (ufw)**: rules get a name/label (stored as a ufw comment, shown in the rule list).
+- **Power profile**: only profiles the machine really supports are offered – "Performance" is missing on many devices and caused an error message.
+- **Prompts and text windows**: a "Copy" button for the whole output here too.
+- **Pop-ups**: labels and icons no longer sit on a black box (also on KDE).
+- **Antivirus**: ClamAV can be installed right in the tab (pacman), with progress in %.
 
 ## 1.4.1
-Fehlerbehebungen und kleine Verbesserungen.
+Bug fixes and small improvements.
 
-- **Firewall-Regeln mit IP-Adresse**: Regeln lassen sich jetzt auf eine IP-Adresse oder ein Netz beschränken (z. B. SSH nur von 192.168.1.20 erlauben). Port und IP sind beide optional, mindestens eins ist nötig.
-- **Installieren-Knöpfe**: zeigen beim Installieren den Fortschritt in % („Wird installiert … 42 %“) und werden danach zu einem blauen **„Starten“**-Knopf – so sieht man sofort, was schon installiert ist (bei Programmen mit Fenster; Konsolen-Tools bleiben „Installiert“).
-- **Backup**: Bei langen Läufen mit root-Rechten läuft das sudo-Ticket nicht mehr ab (Snapshots wurden sonst nicht abgeschlossen). Systemordner wie /etc: Tuxdex fragt nach root-Rechten, unvollständige Backups werden als „Unvollständig“ gekennzeichnet.
-- **Ausgabe-Felder**: „Kopieren“-Knopf kopiert die gesamte Ausgabe.
-- **Updater**: fehlende Bauwerkzeuge (`base-devel`) werden zur Installation angeboten; die Update-Prüfung beim Start wiederholt sich, wenn das Netzwerk noch fehlt.
-- **Leak-Test**: ungültige Antwort von ipapi.is führt nicht mehr zum Absturz.
+- **Firewall rules with IP address**: rules can now be limited to an IP address or network (e.g. allow SSH only from 192.168.1.20). Port and IP are both optional, at least one is required.
+- **Install buttons**: show progress in % ("Installing … 42%") while installing and then turn into a blue **"Start"** button – so you see right away what is already installed (for programs with a window; console tools stay "Installed").
+- **Backup**: on long runs with root rights the sudo ticket no longer expires (snapshots weren't completed otherwise). System folders like /etc: Tuxdex asks for root rights, incomplete backups are marked "Incomplete".
+- **Output fields**: a "Copy" button copies the whole output.
+- **Updater**: missing build tools (`base-devel`) are offered for installation; the update check at startup retries if the network isn't up yet.
+- **Leak test**: an invalid reply from ipapi.is no longer causes a crash.
 
 ## 1.4.0
-Laufwerke dauerhaft einhängen.
+Mount drives permanently.
 
-- **Datenträger → „Dauerhaft einhängen …“**: Eine Platte wird bei jedem Start automatisch eingehängt – ohne die `/etc/fstab` von Hand zu bearbeiten. Tuxdex trägt den Eintrag **per UUID** ein, wählt passende Optionen je Dateisystem (ext4, btrfs, xfs, f2fs, NTFS, exFAT, FAT32) und setzt `nofail`, damit der Start nicht hängt, wenn die Platte mal fehlt. Vorher gibt es eine Sicherung (`/etc/fstab.tuxdex.bak`); klappt das Einhängen nicht, wird die `fstab` automatisch zurückgesetzt. Bei Linux-Dateisystemen kann der Ordner dir zugewiesen werden, damit du darin schreiben darfst.
-- **„Dauerhaft entfernen“** löscht den Eintrag wieder. System-Einträge (/, /boot, /home, Swap) bleiben geschützt; Einhängepunkte in Systemordnern (/etc, /usr, /var …) werden abgelehnt.
+- **Drives → "Mount permanently …"**: a drive is mounted automatically at every start – without editing `/etc/fstab` by hand. Tuxdex adds the entry **by UUID**, picks suitable options per file system (ext4, btrfs, xfs, f2fs, NTFS, exFAT, FAT32) and sets `nofail` so the boot doesn't hang if the drive is ever missing. A backup is made first (`/etc/fstab.tuxdex.bak`); if mounting fails, the `fstab` is reset automatically. For Linux file systems the folder can be assigned to you so you can write to it.
+- **"Remove permanent mount"** deletes the entry again. System entries (/, /boot, /home, swap) stay protected; mount points inside system folders (/etc, /usr, /var …) are rejected.
 
 ## 1.3.0
-Systemwiederherstellung und Einrichten für Umsteiger.
+System restore and setup for switchers.
 
-- **Ein-Befehl-Installer**: `install.sh` trägt das pacman-Repository ein und installiert Tuxdex – eine Zeile zum Einfügen genügt (siehe README → Installation). Er fragt vorher nach, sichert die `pacman.conf`, repariert die alte Repository-Adresse und bietet `--dry-run`.
-- **Repository umgezogen** nach **github.com/VoxellabDE/Tuxdex**: Updater, PKGBUILD und README zeigen auf die neue Adresse, alte Einstellungen werden automatisch umgestellt. Wer das pacman-Repo nutzt: in `/etc/pacman.conf` die `Server`-Zeile anpassen (siehe README). Installationsanleitung korrigiert (`pacman -Syu` statt `-Sy`).
-- **Neues Modul „Wiederherstellung“**: Snapshots des Systems mit snapper (btrfs) oder Timeshift. Einrichten per Klick (auf btrfs mit snap-pac, dann entsteht vor und nach jeder Paketänderung ein Snapshot), Liste aller Snapshots, Snapshot jetzt erstellen, löschen und **auf einen Stand zurücksetzen**. Vor dem Zurücksetzen legt Tuxdex einen Sicherheits-Snapshot des jetzigen Stands an. Zurücksetzen mit snapper ist gesperrt, wenn /home nicht in einem eigenen Subvolume liegt – sonst würden eigene Dateien mit zurückgesetzt.
-- **Snapshot vor jedem Update**: Ist die Wiederherstellung eingerichtet, legt Tuxdex direkt vor „Update starten“ einen Snapshot an (abschaltbar; entfällt, wenn snap-pac oder timeshift-autosnap das schon tun).
-- **Neues Modul „Einrichten“**: Basics mit einem Klick – Schriften für Office-Dokumente, Audio- und Video-Codecs, Energieprofile mit Umschalter (Energiesparen, Ausgewogen, Leistung). Dazu **„Ersatz für Windows-Programme“**: „Photoshop“, „Office“, „Outlook“ & Co. eingeben und die passende Linux-Alternative direkt installieren (Arch-Paketquellen oder Flathub).
-- **Standard-Apps**: Browser, E-Mail, PDF, Bilder, Videos, Musik und Textdateien per Auswahl festlegen (gilt sofort, ohne root).
-- **Spiele-Setup**: Steam, GameMode, MangoHud, Lutris, Heroic, Bottles und Wine einzeln oder als Empfehlung installieren. Fehlt die 32-Bit-Unterstützung (multilib), schaltet Tuxdex sie auf Wunsch ein (mit Sicherung der pacman.conf und anschließendem vollem Update) – sonst kommt Steam von Flathub. Dazu ein Hinweis, dass Spiele mit Kernel-Anti-Cheat (Valorant, League of Legends, Fortnite) nicht laufen.
-- **Speicher: Tortendiagramm** – woraus der belegte Platz besteht: Betriebssystem, Anwendungen, Systemdaten, Fotos & Videos (inkl. GIFs), weitere eigene Dateien und Sonstiges, dazu der freie Platz. Ungefähre Werte, mit Anmeldung genauer.
-- **Quelle immer sichtbar**: Jeder Installieren-Knopf zeigt, woher das Programm kommt – „Installieren (pacman)“, „(Flatpak)“ oder „(AUR)“, auch im Software-Tab und bei den Sicherheits-Werkzeugen.
-- **CachyOS**: CachyOS-Kernel (linux-cachyos, -bore, -lts, -hardened …) werden als Kernel erkannt – für Update-Markierung, Neustart-Hinweis, Versionsstand und Checkliste.
+- **One-command installer**: `install.sh` adds the pacman repository and installs Tuxdex – one line to paste is enough (see README → Installation). It asks first, backs up `pacman.conf`, repairs the old repository address and offers `--dry-run`.
+- **Repository moved** to **github.com/VoxellabDE/Tuxdex**: updater, PKGBUILD and README point to the new address, old settings are switched over automatically. If you use the pacman repo: update the `Server` line in `/etc/pacman.conf` (see README). Install instructions fixed (`pacman -Syu` instead of `-Sy`).
+- **New module "Restore"**: system snapshots with snapper (btrfs) or Timeshift. One-click setup (on btrfs with snap-pac, so a snapshot is created before and after every package change), list of all snapshots, create a snapshot now, delete, and **roll back to a state**. Before rolling back, Tuxdex creates a safety snapshot of the current state. Rollback with snapper is blocked when /home isn't on its own subvolume – otherwise your own files would be rolled back too.
+- **Snapshot before every update**: once restore is set up, Tuxdex creates a snapshot right before "Start update" (can be turned off; skipped when snap-pac or timeshift-autosnap already do it).
+- **New module "Setup"**: one-click basics – fonts for Office documents, audio and video codecs, power profiles with a switch (power saver, balanced, performance). Plus **"Alternatives for Windows programs"**: type "Photoshop", "Office", "Outlook" and so on and install the matching Linux alternative right away (Arch repositories or Flathub).
+- **Default apps**: choose browser, email, PDF, images, videos, music and text files (applies right away, no root).
+- **Gaming setup**: install Steam, GameMode, MangoHud, Lutris, Heroic, Bottles and Wine one by one or as a recommended set. If 32-bit support (multilib) is missing, Tuxdex turns it on when asked (backing up pacman.conf, followed by a full update) – otherwise Steam comes from Flathub. Plus a note that games with kernel anti-cheat (Valorant, League of Legends, Fortnite) don't run.
+- **Storage: pie chart** – what the used space consists of: operating system, applications, system data, photos & videos (incl. GIFs), other personal files and other, plus free space. Approximate values, more accurate when logged in.
+- **Source always visible**: every install button shows where the program comes from – "Install (pacman)", "(Flatpak)" or "(AUR)", also in the Software tab and for the security tools.
+- **CachyOS**: CachyOS kernels (linux-cachyos, -bore, -lts, -hardened …) are recognized as kernels – for update marking, restart notice, version status and checklist.
 
 ## 1.2.0
-Module als Baukasten, klarere Zielgruppe, Roadmap.
+Modules as a toolkit, clearer audience, roadmap.
 
-- **Einstellungen → Module**: Tuxdex lässt sich jetzt selbst zusammenstellen. Jedes Modul außer Updates kann entfernt und wieder hinzugefügt werden; abgewählte Module verschwinden aus der Leiste und werden nicht geladen.
-- **Swap, Antivirus und Benutzer sind anfangs ausgeblendet** – sie sind eher für Fortgeschrittene, und ClamAV bringt auf Linux-Desktops wenig. Wer sie nutzt: unter Einstellungen → Module wieder hinzufügen. Links aus anderen Modulen (z. B. aus dem Sicherheits-Check) öffnen sie weiterhin.
-- **README**: neuer Abschnitt „Für wen ist Tuxdex?“ (Umsteiger von Windows, GUI-Fans) und eine **Roadmap** mit Zielen – Lernsoftware für Arch-Befehle, fertige ISOs mit einfachem Installer, eigenes Sicherheits-Werkzeug statt ClamAV, Modul-Markt.
+- **Settings → Modules**: you can now put Tuxdex together yourself. Every module except Updates can be removed and added back; removed modules disappear from the bar and aren't loaded.
+- **Swap, Antivirus and Users are hidden at first** – they're more for advanced users, and ClamAV is of little use on Linux desktops. If you use them: add them back under Settings → Modules. Links from other modules (e.g. from the security check) still open them.
+- **README**: new section "Who is Tuxdex for?" (people coming from Windows, GUI fans) and a **roadmap** with goals – learning software for Arch commands, ready-made ISOs with a simple installer, an own security tool instead of ClamAV, a module market.
 
 ## 1.1.3
-Reifegrad sichtbar.
+Maturity shown.
 
-- Tuxdex zeigt seinen Reifegrad jetzt an der Version: **1.1.3-alpha** (Statusleiste, Updater, Einstellungen, GitHub-Release, README). Die Versionsnummer selbst bleibt ohne Zusatz, damit Updates und pacman richtig vergleichen.
-- Update-Kanal „Vollversion“ heißt jetzt **„Stabil“** – passt besser zu einer Alpha. Beta bleibt Beta.
+- Tuxdex now shows its maturity with the version: **1.1.3-alpha** (status bar, updater, settings, GitHub release, README). The version number itself stays without a suffix so updates and pacman compare correctly.
+- Update channel "full version" is now called **"Stable"** – fits an alpha better. Beta stays beta.
 
 ## 1.1.2
-Englischer Changelog.
+English changelog.
 
-- **Updater**: Ist Englisch eingestellt, erscheint die Liste der Änderungen jetzt auf Englisch (`CHANGELOG.en.md`) statt als halb übersetzte Mischung.
-- GitHub-Releases enthalten die Notizen auf Deutsch und Englisch.
-- „Installiert: … (Vollversion)“ im Updater wird ebenfalls übersetzt.
+- **Updater**: with English selected, the list of changes is now shown in English (`CHANGELOG.en.md`), no longer as a half-translated mix.
+- GitHub releases contain the notes in German and English.
+- "Installed: … (full version)" in the updater is translated too.
 
 ## 1.1.1
-Fehlerbehebungen.
+Bug fixes.
 
-- **Checkliste lud nicht mehr**, nachdem „Auf 500 MB / 1 Monat“ beim System-Protokoll benutzt wurde: Bei restriktiver umask legte Tuxdex den Ordner `/etc/systemd/journald.conf.d` ohne Leserecht an, und die Checkliste brach mit „Keine Berechtigung“ ab. Nicht lesbare Konfig-Ordner werden jetzt übersprungen, und Tuxdex legt Ordner und Dateien immer lesbar an (755/644), auch bei Speicherabbildern und I/O-Scheduler. Wer den Fehler schon hat: den Knopf einfach noch einmal drücken, dann werden die Rechte repariert.
-- **Sprachwechsel**: Die Rückfrage nach dem Neustart ist nicht mehr halb Deutsch, halb Englisch.
+- **Checklist stopped loading** after using "To 500 MB / 1 month" for the system log: with a restrictive umask, Tuxdex created the folder `/etc/systemd/journald.conf.d` without read permission, and the checklist failed with "Permission denied". Unreadable config folders are now skipped, and Tuxdex always creates folders and files readable (755/644), also for core dumps and the I/O scheduler. If you already have the error: just press the button once more and the permissions get repaired.
+- **Language switch**: the restart prompt is no longer half German, half English.
 
 ## 1.1.0
-Sicherheit, Englisch und ein eigenes pacman-Repository.
+Security, English and a pacman repository of its own.
 
-**Sicherheit**
-- **Alpha-Hinweis**: Vor der ersten Aktion mit root-Rechten erscheint einmal ein Hinweis („Alpha-Phase, Nutzung auf eigenes Risiko“). Erst nach Haken und „Akzeptieren“ führt Tuxdex root-Befehle aus – ohne Zustimmung wird jede root-Aktion abgebrochen, auch intern. Dazu ein „ALPHA“-Abzeichen in der Kopfleiste und ein Hinweis im Passwort-Fenster.
-- **Sicherheits-Review aller root-Aktionen:**
-  - Swapfile anlegen überschreibt keine vorhandenen Dateien mehr (vorher hätte ein Tippfehler im Pfad eine beliebige Datei als root mit Nullen überschrieben). Gesperrt sind Systemordner (/etc, /usr, /boot …), Verknüpfungen und Pfade mit „..“; eine vorhandene Datei muss nachweislich ein Swapfile sein. Auf btrfs wird das Swapfile korrekt mit `btrfs filesystem mkswapfile` angelegt.
-  - Swap entfernen löscht nur noch die fstab-Zeile, deren erstes Feld genau der Pfad ist (vorher jede Zeile, die den Text enthielt), und legt vorher `/etc/fstab.tuxdex.bak` an.
-  - Formatieren: Die letzte Prüfung vor `mkfs` erkennt jetzt auch eingehängte Partitionen, geöffnete LUKS-Container, LVM und aktiven Swap unterhalb des gewählten Geräts.
-  - Quarantäne: Wiederhergestellte Systemdateien bekommen ihren ursprünglichen Besitzer und ihre Rechte zurück (nie mit setuid-Bits); das Ziel darf nicht existieren.
-  - Hilfsdateien liegen nicht mehr in einem vorhersagbaren Ordner in /tmp, sondern in /run/user/<uid> bzw. ~/.cache.
-  - Datenträger-Bezeichnungen dürfen nicht mit „-“ beginnen (wäre sonst als Befehlsoption gelesen worden).
-- Sicherheitslücken bitte per Mail melden – siehe `SECURITY.md`.
+**Security**
+- **Alpha notice**: before the first action with root rights, a notice appears once ("alpha stage, use at your own risk"). Tuxdex only runs root commands after you tick the box and click "Accept" – without consent every root action is cancelled, internally too. Plus an "ALPHA" badge in the top bar and a note in the password dialog.
+- **Security review of all root actions:**
+  - Creating a swapfile no longer overwrites existing files (before, a typo in the path could have overwritten any file with zeros as root). System folders (/etc, /usr, /boot …), symlinks and paths with ".." are blocked; an existing file must verifiably be a swapfile. On btrfs the swapfile is created correctly with `btrfs filesystem mkswapfile`.
+  - Removing swap only deletes the fstab line whose first field is exactly the path (before: every line containing the text) and creates `/etc/fstab.tuxdex.bak` first.
+  - Formatting: the last check before `mkfs` now also detects mounted partitions, open LUKS containers, LVM and active swap below the selected device.
+  - Quarantine: restored system files get their original owner and permissions back (never with setuid bits); the target must not exist.
+  - Helper files no longer live in a predictable folder in /tmp, but in /run/user/<uid> or ~/.cache.
+  - Drive labels must not start with "-" (would otherwise have been read as a command option).
+- Please report security issues by email – see `SECURITY.md`.
 
-**Englisch**
-- Tuxdex gibt es jetzt auch auf Englisch. Standard ist die Systemsprache; umstellen unter Einstellungen → Sprache · Language (wirkt nach einem Neustart). Befehlsausgaben bleiben, wie sie sind.
-- Englisches README (`README.en.md`) mit Umschalter oben in beiden READMEs.
+**English**
+- Tuxdex is now available in English. The default is the system language; switch under Settings → Language (takes effect after a restart). Command output stays as it is.
+- English README (`README.en.md`) with a switch at the top of both READMEs.
 
-**Installation & Projekt**
-- **Eigenes pacman-Repository**: Jedes Release enthält das fertige Paket und eine Repo-Datenbank. Mit `[tuxdex]` in `/etc/pacman.conf` installiert und aktualisiert sich Tuxdex über `pacman -Syu` – ohne AUR (Anleitung im README).
-- Issue-Vorlagen für Fehlerberichte und Ideen (deutsch/englisch).
-- Neue Screenshots (deutsch und englisch), erzeugt mit Beispieldaten über `tools/screenshots.py`.
-- Der Updater zeigt beim Aktualisieren nur echte neue Versionen, keine Vorabversionen aus dem Changelog.
+**Installation & project**
+- **pacman repository of its own**: every release contains the finished package and a repo database. With `[tuxdex]` in `/etc/pacman.conf`, Tuxdex installs and updates via `pacman -Syu` – no AUR needed (instructions in the README).
+- Issue templates for bug reports and ideas (German/English).
+- New screenshots (German and English), generated with sample data via `tools/screenshots.py`.
+- When updating, the updater only shows real new versions, no pre-releases from the changelog.
 
 ## 1.0.0
-Erstes offizielles Release. Die Versionszählung beginnt neu – die Einträge darunter sind die Vorabversionen bis 1.6.0-beta.12.
+First official release. Version numbering starts over – earlier entries are the pre-releases up to 1.6.0-beta.12.
 
-- **11 Module** in einem Fenster: Updates, Software, Flatpak (Rechte per Schalter), Datenträger, Speicher, Backup, Swap, Taskmanager, Antivirus (ClamAV), Sicherheit, Benutzer.
-- **Backup**: Snapshots, Spiegel oder Archive auf mehrere Ziele gleichzeitig, eigene Namen mit Datum, Zeitplan, Wiederherstellen, Paketliste im Backup.
-- **Taskmanager**: Prozesse nach Programm gruppiert, Leistungs-Kacheln mit Details per Klick (CPU, RAM, Datenträger, Grafik, Netzwerk, Akku, Lüfter), Autostart und Bootzeit.
-- **Sicherheit**: Sicherheits-Check, Checkliste für Wartung, Datenschutz & Performance, DNS-Leak-Test, offene Ports, Mullvad VPN, Firewall.
-- Durchgehend im Tuxdex-Design, auch in allen Pop-ups; eigene Farbpalette unabhängig vom Desktop-Theme.
-- Hinweis für Installationen vor 1.0.0: Weil die Zählung neu beginnt, bietet der eingebaute Updater 1.0.0 nicht von selbst an. Einmal neu installieren (siehe README → Installation); danach funktionieren Updates wieder normal. Das PKGBUILD setzt `epoch=1`, damit pacman 1.0.0 nicht als Downgrade ansieht.
-
-## Vorabversionen (vor 1.0.0)
-
-Entwicklungsstände mit der alten Zählung, zusammengefasst in 1.0.0.
-
-### Vorabversion 1.6.0-beta.12
-- Speicher → Typische Platzfresser & Aufräumen: **(i) neben jedem Eintrag** – beim Drüberfahren oder per Klick steht, was dort liegt, welcher Befehl beim Knopf läuft (z. B. `paccache -rk2`, `pacman -Rns`, `journalctl --vacuum-size=200M`) und was erhalten bleibt. Bei „nur Anzeige“ steht, wie man selbst aufräumt.
-
-### Vorabversion 1.6.0-beta.11
-- Dialoge unter KDE: Texte stehen nicht mehr auf dunkleren Kästen. Tuxdex setzt jetzt eine eigene Farbpalette, statt die Fensterfarben des Desktop-Themes (Breeze) zu übernehmen – gilt auch für Menüs, Tooltips und Auswahlfarben.
-
-### Vorabversion 1.6.0-beta.10
-- Sicherheit: neue **Checkliste für Wartung, Datenschutz & Performance** – prüft automatisch und bietet, wo sinnvoll, einen Knopf zum Beheben:
-  - **Pakete & Updates**: Paketsignaturen (SigLevel), Alter der Mirrorliste (reflector), Fehler/Warnungen beim letzten Update in pacman.log, Neustart nach Kernel-Update.
-  - **Zugriff**: sudo-Regeln mit NOPASSWD, riskante Gruppen (docker, disk …), Bildschirmsperre (KDE/GNOME), AppArmor, usbguard.
-  - **Datenschutz**: Größe des System-Protokolls (auf 500 MB / 1 Monat begrenzen), Core Dumps abschalten, Passwörter/Tokens im Shell-Verlauf (nur gezählt), Telemetrie in VS Code.
-  - **Kernel**: ASLR; der Kernel-Schutz setzt jetzt auch `dmesg_restrict` und `kptr_restrict`.
-  - **Backup**: Alter des letzten Backups, ob /etc und Home gesichert werden, Paketliste, Btrfs-Snapshots.
-  - **Performance**: TRIM-Timer, I/O-Scheduler je Laufwerkstyp, Swap/Swappiness, CPU-Regler, /tmp als tmpfs.
-  - **Laufende Wartung**: Fehler im System-Protokoll seit dem Start, fehlgeschlagene Dienste, NTP, Reste alter Kernel-Module, verwaiste Pakete und Paket-Cache.
-- Backup: speichert vor jedem Lauf die **Paketliste** (`~/.config/tuxdex/pakete.txt`, AUR getrennt) – Neuinstallation mit `pacman -S --needed - < pakete.txt`.
-
-### Vorabversion 1.6.0-beta.9
-- Backup: **Eigener Name für Sicherungen** mit Datum – z. B. `Laptop_yyyy-mm-dd` → `Laptop_2026-09-27`. Platzhalter `yyyy mm dd HH MM SS`, Text davor oder danach frei wählbar; Vorschau direkt unter dem Feld. Gilt für Snapshots und Archive, auch für geplante Backups. Doppelte Namen bekommen `_2`, `_3` …
-- Sortieren und Aufräumen alter Versionen nach dem echten Sicherungszeitpunkt, auch bei frei gewählten Namen.
-- Anleitung in der README unter „Backups benennen“.
-
-### Vorabversion 1.6.0-beta.8
-- Mullvad: Kontonummer ist jetzt **komplett verdeckt**; das Auge daneben blendet sie ein und wieder aus.
-- Backup → Fortschritt: Statusfeld je Ziel passt sich dem Text an (war fest 120 px breit); Tempo lesbar als „16.45 MB/s“.
-
-### Vorabversion 1.6.0-beta.7
-- Taskmanager → Leistung: **Kacheln anklicken für Details** (live, alle 2 s; erneut klicken oder „Schließen“ blendet aus):
-  - **Prozessor**: Geschwindigkeit, Temperatur, Betriebszeit, Prozesse/Threads/Handles, Last; Modell, Basis- und Maximaltakt, Sockel, Kerne, virtuelle Prozessoren, Virtualisierung (KVM / AMD-V / VT-x), virtuelle Maschine, L1/L2/L3-Cache, CPUfreq-Treiber und -Regler, Energiemodus, Boost.
-  - **Arbeitsspeicher**: in Verwendung, verfügbar, zugesichert, im Cache, Swap, zram komprimiert/Ersparnis; Takt (MT/s), belegte Steckplätze, Formfaktor, Typ (z. B. LPDDR5).
-  - **Datenträger** (Auswahl je Laufwerk): Lese-/Schreibtempo, aktive Zeit, Antwortzeit, Summen seit Start, Temperatur; Modell, Kapazität, formatiert, Systemdatenträger, Typ, WWN, Seriennummer, Partitionen mit Belegung.
-  - **Grafik** (Auswahl je Karte): Auslastung, Takt, Leistungsaufnahme, VRAM, Speichertakt, Video kodieren/dekodieren (NVIDIA), Temperatur, Lüfter; Treiber, OpenGL-/Vulkan-Version, PCIe-Geschwindigkeit, PCI-Adresse.
-  - **Netzwerk** (je Schnittstelle), **Akku** (Zyklen, Zustand, Spannung, Ladegrenze), **Swap** (Geräte, Priorität, Swappiness) und **System & Lüfter** (Drehzahlen aller Lüfter, Temperaturen, Kernel, Startzeit).
-- Alles ohne root; Werte, die das System nicht meldet, stehen als „—“.
-
-### Vorabversion 1.6.0-beta.6
-- **Pop-ups überarbeitet**: kein schwarz hinterlegter Text mehr in Hinweis-, Warn- und Rückfrage-Fenstern (trat unter KDE auf).
-- Flache Symbole in den Tuxdex-Farben statt der Symbole des System-Themes; Buttons in allen Pop-ups im Tuxdex-Stil (Hauptaktion farbig, Abbrechen links, Aktion rechts), mehr Innenabstand.
-- Verschlüsseltes Backup wiederherstellen: Passwort-Abfrage im Tuxdex-Stil und auf Deutsch statt des englischen Standardfensters.
-
-### Vorabversion 1.6.0-beta.5
-- Taskmanager → **Autostart**:
-  - Autostart-Programme per Schalter an/aus, eigene Einträge entfernen, installierte Programme hinzufügen. System-Einträge bleiben unangetastet – Tuxdex legt nur eine eigene Einstellung in `~/.config/autostart` an.
-  - Hintergrunddienste des Benutzers (`systemd --user`) an/aus.
-  - **Bootzeit**: Dauer des letzten Starts, aufgeteilt in Firmware, Bootloader, Kernel, Initramfs und Dienste, dazu die langsamsten Dienste. Bekannte Bremsen wie `NetworkManager-wait-online` lassen sich per Knopf deaktivieren.
-
-### Vorabversion 1.6.0-beta.4
-- Taskmanager: **Prozesse nach Programm gruppiert** – jedes Programm ist ein aufklappbarer Ordner mit Summe für CPU, Arbeitsspeicher und Datenträger (z. B. „Spotify (3)“). „Alle beenden“ / „Alle erzwingen“ beendet alle Prozesse eines Ordners auf einmal, auch Priorität gilt für alle. Aufgeklappte Ordner bleiben beim Aktualisieren offen; abschaltbar über „Nach Programm gruppieren“.
-
-### Vorabversion 1.6.0-beta.3
-- **Weniger RAM**: Tabs werden erst beim ersten Öffnen gebaut und nach 5 Minuten ohne Nutzung wieder abgebaut (nie während ein Scan, Backup oder Befehl läuft). Freigegebener Speicher geht ans System zurück. Start: ~83 statt ~118 MB.
-- **Keine verwaisten Scans mehr**: Beim Schließen oder Neustart beendet Tuxdex alle gestarteten Hintergrundprozesse (vorher Rückfrage, wenn noch etwas läuft). Läuft beim Start noch ein Virenscan oder Backup aus einer früheren Sitzung, bietet Tuxdex an, ihn zu beenden.
-- Taskmanager: root-Prozesse, die Tuxdex gestartet hat, heißen jetzt z. B. „clamscan · gestartet von Tuxdex“ – ihr Speicher wird nicht mehr Tuxdex selbst zugerechnet.
-- Software-Liste: Tooltips nur noch in der Beschreibungsspalte (weniger Speicher bei vielen Paketen).
-
-### Vorabversion 1.6.0-beta.2
-- Vollversion/Beta als Umschalter mit Versionsanzeige (aus 1.5.6).
-
-### Vorabversion 1.6.0-beta.1
-- **Neues Modul „Backup“**:
-  - Mehrere Ziele gleichzeitig (USB-Platten, interne Laufwerke, Ordner) – jedes mit eigenem Fortschritt, Tempo und Restzeit.
-  - **Snapshots**: jede Sicherung eine eigene Version, unveränderte Dateien kosten keinen Platz (Hardlinks, wie Time Machine).
-  - **Spiegel**: 1:1-Kopie, überträgt nur Änderungen.
-  - **Archiv**: komprimiert mit zstd, xz oder gzip (3 Stärken), optional mit Passwort (AES-256). Wird einmal gepackt und parallel auf alle Ziele geschrieben, mit Prüfsumme und Prüfung nach dem Schreiben. Auf FAT32 automatisch in 4-GB-Teile geteilt.
-  - Ausnahmen (z. B. `~/.cache`), Versionen behalten (3–50), root-Modus für Systemordner.
-  - Vorhandene Backups je Ziel anzeigen, öffnen, löschen und wiederherstellen – in einen Ordner oder an den Originalort.
-  - Zeitplan täglich/wöchentlich per systemd-Timer (`tuxdex --backup`), läuft auch ohne Fenster und holt verpasste Termine nach.
-- Taskmanager → System: **Versionsstand** von Grafiktreiber (NVIDIA/Mesa/Vulkan), CPU-Microcode, Mainboard/BIOS (mit Alter), Kernel und Firmware (fwupd) – inkl. „Update da“ und „Neustart nötig“.
-- Sicherheit: **Leak-Test & VPN-Erkennung** – DNS-Leak-Test, welche DNS-Server Webseiten sehen, ob die IP als VPN (mit Anbieter), Proxy, Tor oder Rechenzentrum erkannt wird, und ob sie auf Sperrlisten steht.
-- Sicherheits-Check zeigt einen eingestellten **Proxy** (Umgebungsvariablen, GNOME, KDE).
-- Sicherheits-Check zeigt den aktuellen **DNS-Server**: Anbieter (z. B. Router, Cloudflare, Mullvad), Verbindung und ob die Anfragen verschlüsselt (DNS-over-TLS) oder durch den VPN-Tunnel laufen.
-- Sicherheits-Check: **Bekannte Sicherheitslücken** über `arch-audit` (optional) – zeigt, welche Pakete ein Update mit Fix haben.
-- Mullvad verbunden, aber Kill-Switch aus: Hinweis mit Knopf „Kill-Switch an“.
-- Virenscan: Hochrechnung ohne die Ladezeit der Signaturen, dazu voraussichtliches Ende (Uhrzeit) und Gesamtdauer.
-- Speicher → „Größen ermitteln“: misst parallel, zeigt jeden Wert sofort und einen Status wie beim Virenscan (läuft/fertig, was gerade gemessen wird, Fortschritt). Ordner, die länger als 2 Minuten brauchen, werden als „zu viele Dateien“ markiert statt alles zu blockieren.
-
-### Vorabversion 1.5.6
-- Einstellungen → Aktualisierung: Vollversion/Beta als Umschalter statt Aufklappmenü. Daneben steht, welche Version es jeweils gibt und welche installiert ist.
-
-### Vorabversion 1.5.5
-- Einstellungen → Aktualisierung: Auswahl **Vollversion** oder **Beta** – Beta-Versionen bekommen neue Funktionen früher. Zurück zur Vollversion geht jederzeit.
-
-### Vorabversion 1.5.4
-- Sicherheits-Check prüft zusätzlich:
-  - **CPU-Microcode** (`intel-ucode`/`amd-ucode`) – fehlt er, per Klick installieren.
-  - **Swap-Verschlüsselung** – warnt, wenn Swap unverschlüsselt auf der Platte liegt (zram und Swap auf LUKS gelten als sicher).
-  - **Kernel-Schutz** – sperrt per Klick kexec und SysRq (`/etc/sysctl.d/90-tuxdex-hardening.conf`), ohne Nachteile im Alltag.
-
-### Vorabversion 1.5.3
-- Aktualisierung startet erst nach der Admin-Anmeldung (sudo-Passwort). Ohne Anmeldung wird nichts heruntergeladen oder verändert – gilt für GitHub, Datei und Ordner.
-- Neuer Fortschrittsbalken mit Schritt-Anzeige: Dateien laden (x/n), Paket bauen, prüfen, installieren, fertig. Bei Fehlern zeigt er, an welcher Stelle es hakt.
-
-### Vorabversion 1.5.2
-- VPN-Erkennung korrigiert: Eine pausierte oder gestoppte Verbindung (z. B. `tailscale down`) gilt nicht mehr als „verbunden“, auch wenn die Schnittstelle noch existiert.
-- Tailscale wird über seinen Status erkannt: ohne Exit-Node als „Tailscale an“ (Internet läuft direkt), mit Exit-Node als aktives VPN.
-- Andere VPNs (WireGuard, OpenVPN …) zählen nur mit Adresse; Split-Tunnel wird erkannt und angezeigt.
-- Der VPN-Status im Tab „Sicherheit“ aktualisiert sich alle 10 Sekunden.
-
-### Vorabversion 1.5.1
-- Beim Start sucht Tuxdex automatisch nach **System-Updates** (pacman, AUR, Flatpak). Die Anzahl erscheint am Tab „Updates“ und unten rechts – rot, wenn wichtige Updates dabei sind; ein Klick öffnet den Tab.
-- Einstellungen → System-Updates: automatische Prüfung beim Start an/aus. Installiert wird weiterhin nur auf Klick.
-
-### Vorabversion 1.5.0
-- Beim Start sucht Tuxdex automatisch nach Updates und bietet eine neue Version in einem Fenster an – mit den Neuerungen und „Jetzt aktualisieren“ / „Später“.
-- Einstellungen → Aktualisierung: automatische Prüfung beim Start an/aus, Update-Fenster an/aus (sonst nur Hinweis unten rechts).
-- ClamAV und Mullvad VPN sind rein optional: Tuxdex bietet keine Installation und keine Links mehr an. Fehlen sie, zeigt der Bereich nur einen neutralen Hinweis.
-
-### Vorabversion 1.4.2
-- Updater erkennt neue Versionen sofort: Tuxdex fragt den neuesten Commit direkt ab, statt die bis zu 5 Minuten zwischengespeicherten Dateien von raw.githubusercontent.com zu lesen.
-- Update über GitHub lädt die Paketdateien gezielt vom neuesten Commit (robuster als das Archiv).
-- Neuerungen im Updater zeigen `Code` und Sonderzeichen korrekt an.
-
-### Vorabversion 1.4.1
-- Update-Quelle ist fest auf github.com/PyloGER/Tuxdex eingestellt – der Updater findet neue Versionen jetzt ohne Einrichtung.
-- Einstellungen: Autor PyloGER, Unternehmen Voxellab, Kontakt contact@voxellab.de, Link zur Projektseite, Hinweis „AI made – mit Claude“.
-- Pfade im Home-Ordner werden als `~/…` angezeigt – ohne Benutzernamen.
-
-### Vorabversion 1.4.0
-- **Updater** in den Einstellungen: nach Updates auf GitHub suchen (auch automatisch beim Start), Neuerungen anzeigen, per Klick aktualisieren und neu starten.
-- Lokal aktualisieren aus einem Archiv (tuxdex-X.Y.Z.tar.gz) oder einem Ordner mit PKGBUILD – Git-Klone werden vorher mit `git pull` aktualisiert.
-- Hinweis „Version X verfügbar“ unten rechts in der Statusleiste.
-
-### Vorabversion 1.3.0
-- Neuer Tab **Flatpak**: Rechte jeder App per Schalter einstellen (wie Flatseal) – Netzwerk, Dateien, Geräte, Ton/Bildschirm, Umgebungsvariablen, Portal-Freigaben, globale Regeln; riskante Rechte markiert.
-- **Software**: Auswahl per Kästchen (kein Strg mehr), Icons, Version, Größe, Quelle/Ort, Installationsdatum, Details mit Abhängigkeiten.
-- **ClamAV**: Live-Fortschritt mit Dateien, Datenmenge, Tempo und Restzeit; Status „läuft / arbeitet / hängt?“.
-- **Updates**: AUR steht in den Quellen jetzt unten.
-
-### Vorabversion 1.2.0
-- Neuer Name: **Tuxdex** (vorher „Arch Linux Manager“ / `arch-manager`). Das Paket ersetzt die alte Version automatisch, gespeicherte Daten und die Quarantäne werden übernommen.
-- Offene Ports lassen sich im Tab *Sicherheit* per Knopf sperren oder freigeben (ufw, firewalld).
-- Einstellungen (Zahnrad unten links) mit Infos zu Projekt, Autor und Technik.
-- ClamAV: sichtbarer Fortschritt beim Laden der Signaturen, Fehler des Download-Servers werden sofort gemeldet.
-
-### Vorabversion 1.0.1
-- ClamAV-Signaturen werden bei deutscher Systemsprache korrekt erkannt.
-
-### Vorabversion 1.0.0
-- Erste Version als installierbares Paket: Updates, Software, Datenträger, Speicher, Swap, Taskmanager, Antivirus, Sicherheit (Mullvad VPN, Firewall), Benutzer.
+- **11 modules** in one window: Updates, Software, Flatpak (permissions via switches), Drives, Storage, Backup, Swap, Task manager, Antivirus (ClamAV), Security, Users.
+- **Backup**: snapshots, mirrors or archives to several targets at once, custom names with date, schedule, restore, package list in the backup.
+- **Task manager**: processes grouped by program, performance tiles with details on click (CPU, RAM, drives, graphics, network, battery, fans), autostart and boot time.
+- **Security**: security check, checklist for maintenance, privacy & performance, DNS leak test, open ports, Mullvad VPN, firewall.
+- Tuxdex design throughout, in all pop-ups too; its own color palette independent of the desktop theme.
+- Note for installations before 1.0.0: because numbering starts over, the built-in updater does not offer 1.0.0 by itself. Reinstall once (see README → Installation); after that updates work normally again. The PKGBUILD sets `epoch=1` so pacman doesn't treat 1.0.0 as a downgrade.

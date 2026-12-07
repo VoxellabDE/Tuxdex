@@ -1,24 +1,24 @@
-name: Fehler melden / Bug report
-description: Etwas funktioniert nicht wie erwartet / Something doesn't work as expected
+name: Bug report / Fehler melden
+description: Something doesn't work as expected / Etwas funktioniert nicht wie erwartet
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Danke fürs Melden! Bitte keine Passwörter, Seriennummern, Konto- oder IP-Adressen posten.
         Thanks for reporting! Please don't post passwords, serial numbers, account numbers or IP addresses.
+        Danke fürs Melden! Bitte keine Passwörter, Seriennummern, Konto- oder IP-Adressen posten.
   - type: input
     id: version
     attributes:
-      label: Tuxdex-Version / Tuxdex version
-      description: Einstellungen (Zahnrad unten links) → Über / Settings → About
-      placeholder: z. B. 1.1.0
+      label: Tuxdex version / Tuxdex-Version
+      description: Settings → About / Einstellungen (Zahnrad unten links) → Über
+      placeholder: e.g. 1.7.0
     validations:
       required: true
   - type: dropdown
     id: install
     attributes:
-      label: Installiert als / Installed as
+      label: Installed as / Installiert als
       options:
         - Paket (pacman / PKGBUILD)
         - Skript (python3 tuxdex.py)
@@ -35,7 +35,7 @@ body:
   - type: dropdown
     id: module
     attributes:
-      label: Modul / Module
+      label: Module / Modul
       options:
         - Updates
         - Software
@@ -55,25 +55,25 @@ body:
   - type: textarea
     id: what
     attributes:
-      label: Was ist passiert? / What happened?
-      description: Und was hättest du erwartet? / And what did you expect?
+      label: What happened? / Was ist passiert?
+      description: And what did you expect? / Und was hättest du erwartet?
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: Schritte zum Nachstellen / Steps to reproduce
+      label: Steps to reproduce / Schritte zum Nachstellen
       placeholder: |
         1. Tab „Backup“ öffnen
         2. …
   - type: textarea
     id: output
     attributes:
-      label: Ausgabe / Output
-      description: Text aus dem Feld „Ausgabe“ und ggf. ~/tuxdex_error.log / Text from the "Output" box and ~/tuxdex_error.log
+      label: Output / Ausgabe
+      description: Text from the "Output" box and ~/tuxdex_error.log / Text aus dem Feld „Ausgabe“ und ggf. ~/tuxdex_error.log
       render: text
   - type: textarea
     id: screenshots
     attributes:
       label: Screenshots
-      description: Optional – hier hineinziehen / Optional – drag them here
+      description: Optional – drag them here / Optional – hier hineinziehen

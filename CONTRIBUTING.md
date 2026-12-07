@@ -1,41 +1,42 @@
-# Mitmachen / Contributing
+# Contributing / Mitmachen
 
-Danke für dein Interesse! Fehler, Ideen und Fragen bitte über die
-[Issues und Discussions](https://github.com/VoxellabDE/Tuxdex/issues/new/choose). Sicherheitslücken nicht öffentlich
-melden, sondern wie in [SECURITY.md](SECURITY.md) beschrieben.
+Thanks for your interest! Please report bugs, ideas and questions via
+[issues and discussions](https://github.com/VoxellabDE/Tuxdex/issues/new/choose) – in English or German.
+Don't report security issues publicly; follow [SECURITY.md](SECURITY.md) instead.
 
-*English: bug reports, ideas and pull requests are welcome – in German or English. Code comments and UI source
-strings are German; English UI texts live in `tuxdex_i18n.py`.*
+*Deutsch: Fehler, Ideen und Fragen bitte über die Issues und Discussions melden (Deutsch oder Englisch).
+Sicherheitslücken nicht öffentlich melden, sondern wie in SECURITY.md beschrieben.*
 
-## Entwicklungsumgebung
+## Development setup
 
 ```bash
 sudo pacman -S --needed pyside6 qt6-svg python-pytest ruff shellcheck
 git clone https://github.com/VoxellabDE/Tuxdex.git && cd Tuxdex
-python tuxdex.py            # direkt aus dem Klon starten
+python tuxdex.py            # run straight from the clone
 ```
 
-## Vor jedem Pull Request
+## Before every pull request
 
 ```bash
-ruff check .                 # Linter: doppelte/undefinierte Namen, unbenutzte Variablen
-python -m pytest             # Start-Test aller Module + Logik-Tests (ohne Bildschirm, ohne root)
+ruff check .                 # linter: duplicate/undefined names, unused variables
+python -m pytest             # start-up test of every module + logic tests (no screen, no root)
 shellcheck install.sh
-tools/release.py check       # Version, Badges, Changelogs, Prüfsummen passen zusammen
+tools/release.py check       # version, badges, changelogs and checksums agree
 ```
 
-Dieselben Prüfungen laufen in der CI. Pull Requests bitte gegen den Branch **`develop`**.
+The same checks run in CI. Please open pull requests against the **`develop`** branch.
 
-## Worauf wir achten
+## What we care about
 
-- Der Aufbau und die Regeln stehen in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) – kurz: Befehle als Liste,
-  root nur über `sudo -n` nach Zustimmung, lange Arbeit im Hintergrund, Fehler mit `log_caught(...)` festhalten.
-- Neue Logik (Parser, Entscheidungen) als freie Funktion schreiben und in `tests/test_logic.py` testen.
-- Neue Oberflächentexte auf Deutsch; die englische Fassung in `tuxdex_i18n.py` ergänzen
-  (`python tools/i18n_extract.py` zeigt, was fehlt).
-- Änderungen an `tuxdex.py` gehören in den Changelog (beide Sprachen). Den Release-Ablauf beschreibt
-  [docs/RELEASE.md](docs/RELEASE.md).
+- Structure and rules are described in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (German). In short: commands
+  as lists, root only via `sudo -n` after consent, long work in the background, record caught errors with
+  `log_caught(...)`.
+- Write new logic (parsers, decisions) as free functions and test it in `tests/test_logic.py`.
+- UI strings in the source are German; add the **English text** to `tuxdex_i18n.py`
+  (`python tools/i18n_extract.py` shows what is missing). English is the default language of the app.
+- Changes to `tuxdex.py` belong in the changelog – `CHANGELOG.md` (English) and `CHANGELOG.de.md` (German).
+  The release process is described in [docs/RELEASE.md](docs/RELEASE.md) (German).
 
-## Lizenz
+## License
 
-Mit einem Beitrag stimmst du zu, dass er unter der [GPL-3.0-or-later](LICENSE) veröffentlicht wird.
+By contributing you agree that your contribution is released under the [GPL-3.0-or-later](LICENSE).
