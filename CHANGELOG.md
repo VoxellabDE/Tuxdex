@@ -2,6 +2,10 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.7.3
+
+- Fixed: in the graphs during an update the line ran into the number showing the maximum. The maximum now sits in its own strip above the graph, with a dashed line at its height.
+
 ## 1.7.2
 
 **Updater: live display at the top of "Update information"**

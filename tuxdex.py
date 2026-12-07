@@ -681,7 +681,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.7.2"
+APP_VERSION = "1.7.3"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -2456,12 +2456,13 @@ def fmt_ago(ts):
 
 
 class _RateCanvas(QWidget):
-    """Zeichenfläche für MetricGraph: gefüllter Verlauf, Höchstwert oben links."""
+    """Zeichenfläche für MetricGraph: gefüllter Verlauf; der Höchstwert steht in einem Streifen über dem Verlauf."""
+    LABEL_H = 18
 
     def __init__(self, graph):
         super().__init__()
         self.graph = graph
-        self.setFixedHeight(58)
+        self.setFixedHeight(70)
 
     def paintEvent(self, e):
         g = self.graph
@@ -2474,7 +2475,8 @@ class _RateCanvas(QWidget):
         if len(vals) >= 2:
             top = max(max(vals), 1.0)
             step = w / (g.MAX_POINTS - 1) if len(g.samples) < g.MAX_POINTS else w / (len(vals) - 1)
-            pts = [(i * step, h - 2 - (v / top) * (h - 12)) for i, v in enumerate(vals)]
+            plot_h = h - 2 - self.LABEL_H            # oben bleibt ein eigener Streifen für den Höchstwert
+            pts = [(i * step, h - 2 - (v / top) * plot_h) for i, v in enumerate(vals)]
             area = QPainterPath()
             area.moveTo(pts[0][0], h - 1)
             for x, y in pts:
@@ -2491,9 +2493,14 @@ class _RateCanvas(QWidget):
             pen.setJoinStyle(Qt.RoundJoin)
             p.setPen(pen)
             p.drawPath(line)
+            guide = QColor(COLORS["line"])
+            guide.setAlpha(140)
+            gp = QPen(guide, 1, Qt.DashLine)
+            p.setPen(gp)
+            p.drawLine(0, self.LABEL_H, w, self.LABEL_H)       # Höhe des Höchstwerts
             p.setPen(QColor(COLORS["muted"]))
             p.setFont(QFont(FONTS["sans"], 8))
-            p.drawText(QRectF(4, 0, w - 8, 14), Qt.AlignLeft | Qt.AlignTop, fmt_rate(top))
+            p.drawText(QRectF(0, 0, w, self.LABEL_H - 2), Qt.AlignLeft | Qt.AlignVCenter, fmt_rate(top))
         p.end()
 
 

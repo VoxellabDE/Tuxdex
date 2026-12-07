@@ -2,6 +2,10 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.7.3
+
+- Behoben: In den Verläufen beim Update lief die Kurve in die Zahl des Höchstwerts hinein. Der Höchstwert steht jetzt in einem eigenen Streifen über dem Verlauf, mit einer gestrichelten Linie in seiner Höhe.
+
 ## 1.7.2
 
 **Updater: Live-Anzeige oben im Bereich „Update-Informationen“**
