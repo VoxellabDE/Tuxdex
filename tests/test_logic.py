@@ -272,3 +272,63 @@ def test_log_caught_drops_command_arguments(tx, tmp_path, monkeypatch):
         tx.log_caught("SecurityTab.login")
     text = log.read_text()
     assert "Störung in SecurityTab.login: TimeoutExpired: mullvad" in text and "1234567890123456" not in text
+
+
+# ---- Update-Fortschritt und Signaturprüfung ----------------------------------------
+
+@pytest.mark.parametrize("line,want", [
+    ("(12/132) upgrading kwin                      [######################] 100%", "kwin"),
+    ("(3/9) aktualisiere linux                     [#####] 20%", "linux"),     # deutsche pacman-Ausgabe
+    ("(5/9) installing python\r[##]", "python"),
+    ("(1/5) Reloading system manager configuration...", None),                  # Hook, kein Paket
+    ("(2/5) Arming ConditionNeedsUpdate...", None),
+    ("loading packages...", None),
+    ("(7/9) upgrading unbekannt-paket   [###] 10%", None),                      # nicht in der Update-Liste
+])
+def test_transaction_package(tx, line, want):
+    assert tx.transaction_package(line, {"kwin", "linux", "python", "systemd"}) == want
+
+
+@pytest.mark.parametrize("line,want", [
+    ("(132/132) checking keys in keyring              [####] 100%", "checking"),
+    ("(132/132) checking package integrity", "checking"),
+    ("(1/9) Paketintegrität wird geprüft", "checking"),
+    ('error: linux: signature from "X <x@y>" is unknown trust', "failed"),
+    ("Fehler: linux: Signatur von „X“ ist unbekanntes Vertrauen", "failed"),
+    ("error: failed to commit transaction (invalid or corrupted package (PGP signature))", "failed"),
+    ("Fehler: Ungültiges oder beschädigtes Paket (PGP-Signatur)", "failed"),
+    ("error: failed retrieving file 'x' from mirror : timeout", None),           # Netzfehler ist keine Signatur
+    (":: Starting full system upgrade...", None),
+    ("warning: tuxdex: local (1:1.6-1) is newer than tuxdex (1:1.5-1)", None),
+    ("", None),
+])
+def test_signature_event(tx, line, want):
+    ev = tx.signature_event(line)
+    assert (ev[0] if ev else None) == want
+
+
+# ---- Reihenfolge der Module ---------------------------------------------------
+
+def test_module_order_default_and_new_modules(tx):
+    default = [m[0] for m in tx.MODULES]
+    assert tx.module_order({}) == default
+    # gespeicherte Reihenfolge gewinnt; unbekannte und doppelte Einträge fliegen raus; neue Module kommen ans Ende
+    got = tx.module_order({"module_order": ["backup", "quatsch", "backup", "update"]})
+    assert got[:2] == ["backup", "update"] and sorted(got) == sorted(default) and len(got) == len(default)
+    assert tx.module_order({"module_order": "kaputt"}) == default
+
+
+def test_moved(tx):
+    o = ["a", "b", "c"]
+    assert tx.moved(o, "c", -1) == ["a", "c", "b"]
+    assert tx.moved(o, "a", -1) == o and tx.moved(o, "c", +1) == o          # Ränder
+    assert o == ["a", "b", "c"]                                             # Original bleibt unverändert
+
+
+def test_module_order_survives_stale_settings_copy(tx, settings_file):
+    tx.save_settings({"module_order": ["backup", "update"]}, force=("module_order",))
+    stale = tx.load_settings()
+    tx.save_settings({"module_order": ["update", "backup"]}, force=("module_order",))
+    stale["channels"] = {}
+    tx.save_settings(stale)                                                  # alte Kopie darf die Reihenfolge nicht zurückdrehen
+    assert tx._load_json(settings_file, {})["module_order"] == ["update", "backup"]

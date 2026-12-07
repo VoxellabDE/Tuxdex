@@ -107,3 +107,69 @@ def test_hidden_commands_never_reach_the_log_with_arguments(tx, qapp, tmp_path, 
     finally:
         view.deleteLater()
     assert "Exit-Code 1: false sichtbar" in _internal_errors_raw(tx)
+
+
+def test_update_list_shrinks_while_updating(tx, qapp, tmp_path, monkeypatch):
+    """Während des Updates verschwinden installierte Pakete aus der Tabelle, der Zähler sinkt, der Balken steigt."""
+    tx.set_language("de")
+    monkeypatch.setattr(tx, "UPDATE_CACHE", str(tmp_path / "cache.json"))
+    monkeypatch.setattr(tx, "LOG_FILE", str(tmp_path / "tuxdex.log"))
+
+    class Status:
+        def text(self):
+            return ""
+
+    class App:
+        status = Status()
+        counts = []
+
+        def show_sys_updates(self, n, important):
+            self.counts.append(n)
+
+        def set_status(self, text):
+            pass
+    app = App()
+    tab = tx.UpdaterTab(app)
+    try:
+        _pump(qapp, 0.2)
+        tab.checked_at = time.time()
+        tab.updates = [{"source": "Pacman", "name": n, "old": "1-1", "new": "2-1", "kind": ""}
+                       for n in ("alpha", "beta", "gamma")] + \
+                      [{"source": "Flatpak", "name": "org.x.App", "old": "—", "new": "1", "kind": ""}]
+        tab._render()
+        assert tab.table.rowCount() == 4
+        tab._run_names = {"alpha", "beta", "gamma"}
+        tab._run_total, tab._run_done = 3, 0
+        tab.run = object()                                   # „Update läuft“
+        tab._on_update_line("(1/3) checking package integrity")
+        assert tab.sig_state == "checking"
+        tab._on_update_line("(2/3) upgrading beta                [####] 100%")
+        assert tab.sig_state == "ok"                          # Paket wird installiert → Signaturen waren gültig
+        tab._flush_render()
+        assert [tab.table.item(r, 0).text() for r in range(tab.table.rowCount())] == ["alpha", "gamma", "org.x.App"]
+        assert "1 von 3" in tab.badge.text() and app.counts[-1] == 3
+        tab._on_update_line("(3/3) upgrading beta")           # dasselbe Paket nicht doppelt zählen
+        assert tab._run_done == 1
+        tab._on_update_line("error: alpha: signature from \"X\" is unknown trust")
+        assert tab.sig_state == "failed" and "unknown trust" in tab.sig_detail
+        assert not tab.btn_keyring.isHidden()                 # Behebung wird angeboten
+    finally:
+        tab.run = None
+        tab.deleteLater()
+        _pump(qapp, 0.1)
+
+
+def test_tab_order_follows_settings(tx, qapp, monkeypatch):
+    tx.set_language("de")
+    monkeypatch.setattr(tx, "load_settings", lambda: {"module_order": ["backup", "software"]})
+    win = tx.MainWindow()
+    try:
+        keys = [m[0] for m in tx.MODULES]
+        layout = win._tab_layout
+        shown = [keys[win.tabs.index(layout.itemAt(i).widget())] for i in range(layout.count()) if layout.itemAt(i).widget()]
+        assert shown[:2] == ["backup", "software"] and len(shown) == len(keys)
+        assert win.first_tab_index() == keys.index("backup")
+    finally:
+        win.close()
+        win.deleteLater()
+        _pump(qapp, 0.1)

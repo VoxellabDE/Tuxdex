@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.7.0
+
+**Updater**
+- Neu: Während des Updates **verschwinden installierte Pakete aus der Liste**. Die Zahl am Tab „Updates [n]“ und unten rechts sinkt live mit, darüber zeigt ein Balken „12 / 132“ den Fortschritt, und das Abzeichen oben meldet „Update läuft · 12 von 132 installiert“. Nach dem Update wird zur Sicherheit noch einmal geprüft. (Flatpak-Apps und AUR-Pakete, die erst gebaut werden, tauchen erst nach dem Lauf als erledigt auf.)
+- Neu: **Signaturprüfung sichtbar.** In „Update-Informationen“ steht, ob die Paket-Signaturen geprüft werden („Wird geprüft …“), gültig waren („✓ Alle Signaturen gültig“) oder nicht („✕ Signaturprüfung fehlgeschlagen“ mit der Meldung von pacman). Davor siehst du das Datum des Schlüsselbunds und ob ein `archlinux-keyring`-Update wartet. Schlägt die Prüfung fehl, bietet „Schlüsselbund erneuern“ den üblichen Weg an: zuerst nur `archlinux-keyring` aktualisieren, dann das Update erneut starten.
+- Einstellungen → Aktualisierung zeigt jetzt ehrlich, ob die **Tuxdex-Pakete selbst** signaturgeprüft werden („Signaturprüfung aktiv“ oder „noch nicht aktiv“).
+
+**Module**
+- Neu: **Reihenfolge der Module** selbst festlegen (Einstellungen → Module, Pfeile ↑ ↓, „Reihenfolge zurücksetzen“). Die Leiste folgt sofort, Tuxdex startet mit dem ersten Tab der Leiste, und neue Module kommen künftig automatisch ans Ende.
+
+**Unter der Haube**
+- Neue Tests für Fortschritts- und Signatur-Erkennung (deutsche und englische pacman-Ausgabe) und für die Reihenfolge; die Reihenfolge wird wie die Modul-Auswahl vor alten Einstellungs-Kopien geschützt.
+
 ## 1.6.2
 
 **Sicherheitsnetz**

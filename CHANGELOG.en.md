@@ -2,6 +2,19 @@
 
 English version of [CHANGELOG.md](CHANGELOG.md). Entries before 1.0.0 are only available in German.
 
+## 1.7.0
+
+**Updater**
+- New: while updating, **installed packages disappear from the list**. The number on the "Updates [n]" tab and at the bottom right drops live, a bar above shows the progress ("12 / 132"), and the badge at the top reads "Update running · 12 of 132 installed". Afterwards the list is checked once more to be safe. (Flatpak apps and AUR packages that still have to be built only show as done after the run.)
+- New: **signature check made visible.** "Update information" shows whether package signatures are being checked ("Checking …"), were valid ("✓ All signatures valid") or not ("✕ Signature check failed" with pacman's message). Before that you see the keyring's date and whether an `archlinux-keyring` update is waiting. If the check fails, "Refresh keyring" offers the usual fix: update only `archlinux-keyring` first, then start the update again.
+- Settings → Update now honestly shows whether **Tuxdex packages themselves** are signature-checked ("Signature check active" or "not active yet").
+
+**Modules**
+- New: set the **order of the modules** yourself (Settings → Modules, arrows ↑ ↓, "Reset order"). The bar follows immediately, Tuxdex starts on the first tab of the bar, and new modules are added at the end automatically.
+
+**Under the hood**
+- New tests for progress and signature detection (German and English pacman output) and for the order; the order is protected against stale settings copies just like the module selection.
+
 ## 1.6.2
 
 **Safety net**

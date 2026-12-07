@@ -650,6 +650,27 @@ MODULES_CORE = {"update"}
 MODULES_OFF_BY_DEFAULT = {"swap", "antivirus", "users"}
 
 
+def module_order(settings=None):
+    """Reihenfolge der Module in der Leiste: die gespeicherte, dazu neue Module am Ende (in Standardreihenfolge).
+    Unbekannte oder doppelte Einträge aus der Einstellungsdatei werden ignoriert."""
+    known = [m[0] for m in MODULES]
+    saved = (settings if settings is not None else load_settings()).get("module_order") or []
+    order = []
+    for k in saved if isinstance(saved, list) else []:
+        if k in known and k not in order:
+            order.append(k)
+    return order + [k for k in known if k not in order]
+
+
+def moved(order, key, step):
+    """`order` mit `key` um `step` Plätze verschoben (negativ = nach vorn); an den Enden bleibt alles stehen."""
+    order = list(order)
+    i = order.index(key)
+    j = max(0, min(len(order) - 1, i + step))
+    order.insert(j, order.pop(i))
+    return order
+
+
 def module_enabled(key, settings=None):
     if key in MODULES_CORE:
         return True
@@ -660,7 +681,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.6.2"
+APP_VERSION = "1.7.0"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -1548,7 +1569,7 @@ class SequenceRun:
         self.current = run_streaming(step["cmd"], self.log, needs_sudo=step["needs_sudo"], on_done=done,
                                      clear_first=False, interactive=step.get("interactive", False),
                                      cwd=step.get("cwd"), on_percent=step.get("on_percent"),
-                                     on_text=step.get("on_text"))
+                                     on_text=step.get("on_text"), on_line=step.get("on_line"))
 
     def cancel(self):
         self.cancelled = True
@@ -2262,6 +2283,12 @@ def is_kernel_pkg(name):
     return bool(KERNEL_RE.fullmatch(name)) and not re.search(r"-(headers|docs|dbg|api-headers)$", name)
 
 
+def keyring_date():
+    """Datum des installierten archlinux-keyring (Version „20261204-1“) als „04.12.2026“ oder ""."""
+    m = re.search(r"\b(\d{4})(\d{2})(\d{2})-\d+", _cmd_out(["pacman", "-Q", "archlinux-keyring"]))
+    return f"{m.group(3)}.{m.group(2)}.{m.group(1)}" if m else ""
+
+
 def needs_reboot(name):
     return name in REBOOT_PKGS or is_kernel_pkg(name)
 
@@ -2279,6 +2306,47 @@ def distro_id():
 
 
 UPDATE_RE = re.compile(r"^(\S+)\s+(\S+)\s+->\s+(\S+)")
+def esc(text):
+    """Für Rich-Text-Labels: <, > und & maskieren."""
+    return str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+TRANSACTION_LINE_RE = re.compile(r"^\s*\((\d+)/(\d+)\)\s+(.*?)\s*(?:\[|\r|$)")
+
+
+def transaction_package(line, names):
+    """Paketname aus einer pacman-Fortschrittszeile wie „(12/132) upgrading kwin  [####] 100%“ – in jeder Sprache.
+    Genommen wird das letzte Wort vor dem Balken, und nur, wenn es eines der erwarteten Pakete ist; so zählen
+    Hook-Zeilen („(3/12) Reloading system manager configuration“) nie als installiertes Paket."""
+    m = TRANSACTION_LINE_RE.match(line.replace("\r", " [", 1) if "\r" in line else line)
+    if not m:
+        return None
+    words = m.group(3).split()
+    return words[-1] if words and words[-1] in names else None
+
+
+# Signaturprüfung in der pacman-Ausgabe (englisch und deutsch, Teil-Übereinstimmung ohne Groß-/Kleinschreibung).
+_SIG_CHECKING = ("checking keys in keyring", "checking package integrity", "schlüssel im schlüsselbund",
+                 "schlüssel im schlüsselring", "paketintegrität", "integrität der pakete")
+_SIG_FAILED = ("invalid or corrupted package", "pgp signature", "unknown trust", "signature from", "is unknown",
+               "key could not be looked up", "marginal trust", "is expired", "is disabled", "is invalid",
+               "ungültiges oder beschädigtes paket", "pgp-signatur", "unbekanntes vertrauen", "unbekannt",
+               "signatur von", "ist ungültig", "ist abgelaufen", "schlüssel konnte nicht", "konnte nicht gefunden")
+
+
+def signature_event(line):
+    """None, ("checking", "") oder ("failed", Text) für eine Zeile der pacman-Ausgabe."""
+    low = line.strip().lower()
+    if not low:
+        return None
+    if any(k in low for k in _SIG_CHECKING) and "error" not in low and "fehler" not in low:
+        return ("checking", "")
+    sig_words = ("signature", "signatur", "pgp", "trust", "vertrauen", "key", "schlüssel", "corrupted", "beschädigt")
+    if any(k in low for k in _SIG_FAILED) and any(w in low for w in sig_words) \
+            and (low.startswith(("error", "fehler")) or "invalid or corrupted" in low or "beschädigt" in low
+                 or "unknown trust" in low or "unbekanntes vertrauen" in low):
+        return ("failed", re.sub(r"^(error|fehler):\s*", "", line.strip(), flags=re.I)[:160])
+    return None
 
 
 def _version_key(v, depth=1):
@@ -2320,6 +2388,10 @@ class UpdaterTab(Page):
         self.checking = False
         self.updates = []
         self.checked_at = None
+        self.sig_state, self.sig_detail = "idle", ""     # Signaturprüfung: idle / checking / ok / failed
+        self._run_total = self._run_done = 0             # Fortschritt des laufenden Updates
+        self._run_names = set()
+        self._render_queued = False
 
         self.badge = StatusBadge("off", "Noch nicht geprüft")
         self.lay.addLayout(page_header("System-Update", self.badge))
@@ -2360,6 +2432,16 @@ class UpdaterTab(Page):
         self.major_note = Label("", "Danger", wrap=True)
         self.major_note.hide()
         info.body.addWidget(self.major_note)
+        self.sig_label = Label("", "Value", wrap=True)
+        self.sig_label.setTextFormat(Qt.RichText)
+        sig_row = QHBoxLayout()
+        sig_row.setSpacing(12)
+        sig_row.addLayout(Field("Signaturprüfung", self.sig_label), 1)
+        self.btn_keyring = Button("Schlüsselbund erneuern", "ghost", self.refresh_keyring,
+                                  "Aktualisiert zuerst nur archlinux-keyring (sudo pacman -Sy --needed archlinux-keyring)")
+        self.btn_keyring.hide()
+        sig_row.addWidget(self.btn_keyring, 0, Qt.AlignBottom)
+        info.body.addLayout(sig_row)
         info.body.addStretch(1)
         row.addWidget(info, 1)
         self.lay.addLayout(row)
@@ -2379,6 +2461,9 @@ class UpdaterTab(Page):
         self.table.setMinimumHeight(200)
         self.empty_label = Label("Noch nicht geprüft – „Auf Updates prüfen“ klicken.", "Muted")
         lst.body.addWidget(self.empty_label)
+        self.run_bar = ProgressBar()          # nur während eines Updates sichtbar: wie viele sind schon installiert
+        self.run_bar.hide()
+        lst.body.addWidget(self.run_bar)
         lst.body.addWidget(self.table)
         self.table.hide()
         self.lay.addWidget(lst, 1)
@@ -2390,6 +2475,7 @@ class UpdaterTab(Page):
 
         self.load_last_update_times()
         self._load_cache()
+        self._paint_signature()
         # Beim App-Start nach System-Updates suchen (pacman, AUR, Flatpak) – abschaltbar in den Einstellungen
         if load_settings().get("sys_check_on_start", True):
             QTimer.singleShot(1500, lambda: self.check_updates(silent=True))
@@ -2453,7 +2539,9 @@ class UpdaterTab(Page):
             self.app.show_sys_updates(n, len(important))
         majors = [u for u in ups if u["kind"] == "major"]
         reboot = [u["name"] for u in ups if needs_reboot(u["name"])]
-        if self.checked_at is None:
+        if self.run is not None:
+            self.badge.set("info", f"Update läuft · {self._run_done} von {self._run_total} installiert")
+        elif self.checked_at is None:
             self.badge.set("off", "Noch nicht geprüft")
         elif n == 0:
             self.badge.set("ok", "System aktuell")
@@ -2488,6 +2576,87 @@ class UpdaterTab(Page):
         if self.checked_at is not None and n == 0:
             self.empty_label.setText("Keine Updates verfügbar – das System ist aktuell.")
         self.load_last_update_times()
+        self._paint_signature()
+
+    # ---- Signaturprüfung ---------------------------------------------------
+
+    def _paint_signature(self):
+        c = COLORS
+        state, detail = self.sig_state, self.sig_detail
+        if state == "checking":
+            html = f'<span style="color:{c["info"]}">● {esc(tr("Wird geprüft …"))}</span>'
+        elif state == "ok":
+            html = f'<span style="color:{c["ok"]}">✓ {esc(tr("Alle Signaturen gültig"))}</span>'
+        elif state == "failed":
+            html = (f'<span style="color:{c["danger"]}">✕ {esc(tr("Signaturprüfung fehlgeschlagen"))}</span>'
+                    + (f'<br><span style="color:{c["muted"]}">{esc(detail)}</span>' if detail else ""))
+        else:
+            kr = keyring_date()
+            html = f'<span style="color:{c["muted"]}">{esc(tr("Wird beim Update geprüft"))}' \
+                   + (f' · {esc(tr("Schlüsselbund vom"))} {kr}' if kr else "") + "</span>"
+            if any(u["name"] == "archlinux-keyring" for u in self.updates):
+                html += f'<br><span style="color:{c["warn"]}">▲ {esc(tr("Schlüsselbund-Update wartet – wird zuerst installiert"))}</span>'
+        set_text_raw(self.sig_label, html)
+        self.btn_keyring.setVisible(state == "failed")
+
+    def _set_signature(self, state, detail=""):
+        if (state, detail) != (self.sig_state, self.sig_detail):
+            self.sig_state, self.sig_detail = state, detail
+            self._paint_signature()
+
+    def refresh_keyring(self):
+        """Nach einem Signaturfehler: zuerst nur den Schlüsselbund erneuern, dann das Update erneut starten."""
+        if self.run is not None or not ask_confirm(
+                self, "Schlüsselbund erneuern",
+                "Aktualisiert nur das Paket archlinux-keyring (die Schlüssel, mit denen Pakete geprüft werden).\n\n"
+                "pacman: -Sy --needed archlinux-keyring\n\nDanach das Update einfach erneut starten.",
+                "Erneuern"):
+            return
+        if not self.app.priv.ensure(self):
+            return
+        self.btn_keyring.setEnabled(False)
+
+        def done():
+            self.run = None
+            self.btn_keyring.setEnabled(True)
+            self._set_signature("idle")
+            self.app.set_status("Schlüsselbund erneuert – Update jetzt erneut starten.")
+            self.check_updates(silent=True)
+        self.run = run_sequence([{"cmd": ["pacman", "-Sy", "--needed", "--noconfirm", "archlinux-keyring"],
+                                  "needs_sudo": True, "interactive": True,
+                                  "label": "sudo pacman -Sy --needed archlinux-keyring"}], self.log, on_all_done=done)
+
+    # ---- laufendes Update: erledigte Pakete verschwinden aus der Liste -------
+
+    def _on_update_line(self, line):
+        ev = signature_event(line)
+        if ev and ev[0] == "checking" and self.sig_state != "failed":
+            self._set_signature("checking")
+        elif ev and ev[0] == "failed":
+            self._set_signature("failed", ev[1])
+        pkg = transaction_package(line, self._run_names)
+        if pkg is None:
+            return
+        for i, u in enumerate(self.updates):
+            if u["name"] == pkg and u["source"] in ("Pacman", "AUR"):
+                del self.updates[i]
+                self._run_done += 1
+                break
+        if self.sig_state == "checking":
+            self._set_signature("ok")                 # Paket wird installiert → Signaturen waren in Ordnung
+        self._update_run_bar()
+        if not self._render_queued:                   # nicht bei jeder Zeile neu aufbauen
+            self._render_queued = True
+            QTimer.singleShot(250, self._flush_render)
+
+    def _flush_render(self):
+        self._render_queued = False
+        self._render()
+        self._save_cache()
+
+    def _update_run_bar(self):
+        total = max(self._run_total, 1)
+        self.run_bar.set(100 * self._run_done / total, f"{self._run_done} / {self._run_total}")
 
     # ---- Cache ----------------------------------------------------------
 
@@ -2601,14 +2770,15 @@ class UpdaterTab(Page):
         snap = snapshot_before_update_step() if (pacman or aur) else None
         if snap:
             steps.append(snap)
+        track = self._on_update_line
         if pacman and aur:
-            steps.append({"cmd": [aur, "-Syu"], "needs_sudo": False, "interactive": True,
+            steps.append({"cmd": [aur, "-Syu"], "needs_sudo": False, "interactive": True, "on_line": track,
                           "label": f"{aur} -Syu  (Repos + AUR)"})
         elif pacman:
-            steps.append({"cmd": ["pacman", "-Syu"], "needs_sudo": True, "interactive": True,
+            steps.append({"cmd": ["pacman", "-Syu"], "needs_sudo": True, "interactive": True, "on_line": track,
                           "label": "sudo pacman -Syu"})
         elif aur:
-            steps.append({"cmd": [aur, "-Sua"], "needs_sudo": False, "interactive": True,
+            steps.append({"cmd": [aur, "-Sua"], "needs_sudo": False, "interactive": True, "on_line": track,
                           "label": f"{aur} -Sua"})
         if flatpak:
             steps.append({"cmd": ["flatpak", "update", "-y"], "needs_sudo": False, "interactive": True,
@@ -2617,15 +2787,26 @@ class UpdaterTab(Page):
         self.btn_update.setEnabled(False)
         self.btn_update.setText("Läuft …")
         self.btn_cancel.show()
+        self._run_names = {u["name"] for u in self.updates if u["source"] in ("Pacman", "AUR")}
+        self._run_total, self._run_done = len([u for u in self.updates if u["name"] in self._run_names]), 0
+        self._set_signature("idle")
+        self.run_bar.set(0, f"0 / {self._run_total}")
+        self.run_bar.setVisible(self._run_total > 0)
         self.badge.set("info", "Update läuft")
 
         def all_done():
             cancelled = self.run.cancelled
             self.run = None
             self.btn_cancel.hide()
+            self.run_bar.hide()
             self.btn_update.setEnabled(True)
             self.btn_update.setText("Update starten")
-            self.app.set_status("Update abgebrochen." if cancelled else "Update abgeschlossen.")
+            if self.sig_state == "checking":
+                self._set_signature("ok")
+            elif self.sig_state == "failed":
+                self.app.set_status("Update gestoppt: Signaturprüfung fehlgeschlagen.")
+            self.app.set_status("Update abgebrochen." if cancelled else (
+                self.app.status.text() if self.sig_state == "failed" else "Update abgeschlossen."))
             self.check_updates(silent=True)   # Liste & gespeicherten Stand auffrischen
 
         self.run = run_sequence(steps, self.log, on_all_done=all_done)
@@ -17272,7 +17453,7 @@ def save_settings(s, force=()):
     disk = _load_json(SETTINGS_FILE, {})
     cur = dict(disk)
     cur.update(s)
-    for k in ("alpha_accepted", "alpha_version", "modules"):
+    for k in ("alpha_accepted", "alpha_version", "modules", "module_order"):
         if k in disk and k not in force:
             cur[k] = disk[k]
     _save_json(SETTINGS_FILE, cur)
@@ -17524,6 +17705,19 @@ class UpdatePanel(QWidget):
         p.body.addLayout(crow)
         self.remote_versions = {}
         self._show_channel_info()
+
+        # Signatur der Tuxdex-Pakete: ehrlich anzeigen, ob geprüft wird oder nicht
+        self.sig_info = Label("", "Muted", wrap=True)
+        self.sig_info.setTextFormat(Qt.RichText)
+        if signing_enabled():
+            html = (f'<span style="color:{COLORS["ok"]}">✓ {esc(tr("Signaturprüfung aktiv"))}</span> – '
+                    f'{esc(tr("Updates des stabilen Kanals werden nur mit gültiger Signatur installiert"))} '
+                    f'({esc(tr("Schlüssel"))} …{SIGNING_KEY_FPR[-8:]}).')
+        else:
+            html = (f'<span style="color:{COLORS["warn"]}">▲ {esc(tr("Signaturprüfung noch nicht aktiv"))}</span> – '
+                    f'{esc(tr("Die Tuxdex-Pakete sind noch nicht signiert; geschützt ist nur die HTTPS-Verbindung zu GitHub."))}')
+        set_text_raw(self.sig_info, html)
+        p.body.addWidget(self.sig_info)
 
         # GitHub-Quelle
         src = QHBoxLayout()
@@ -18137,11 +18331,16 @@ class SettingsPage(Page):
         p = self.mod_panel = Panel("Module")
         p.body.addWidget(Label("Stell dir Tuxdex so zusammen, wie du es brauchst: Nicht jeder braucht jedes Werkzeug. "
                                "Abgewählte Module verschwinden aus der Leiste und werden nicht geladen – "
-                               "du kannst sie hier jederzeit wieder hinzufügen.", "Hint", wrap=True))
+                               "du kannst sie hier jederzeit wieder hinzufügen. Mit den Pfeilen legst du die "
+                               "Reihenfolge in der Leiste fest.", "Hint", wrap=True))
         st = load_settings()
-        self.mod_buttons = {}
-        for key, label, color in MODULES:
-            row = QHBoxLayout()
+        self.mod_buttons, self.mod_rows, self.mod_arrows = {}, {}, {}
+        info = {m[0]: m for m in MODULES}
+        for key in module_order(st):
+            _k, label, color = info[key]
+            holder = QWidget()
+            row = QHBoxLayout(holder)
+            row.setContentsMargins(0, 0, 0, 0)
             row.setSpacing(12)
             dot = QLabel()
             dot.setFixedSize(10, 10)
@@ -18154,16 +18353,60 @@ class SettingsPage(Page):
             col.addWidget(name)
             col.addWidget(Label(MODULE_INFO.get(key, ""), "Hint", wrap=True))
             row.addLayout(col, 1)
+            up = Button("↑", "icon", lambda _=False, k=key: self._move_module(k, -1), "Weiter nach vorn")
+            down = Button("↓", "icon", lambda _=False, k=key: self._move_module(k, +1), "Weiter nach hinten")
+            self.mod_arrows[key] = (up, down)
+            row.addWidget(up, 0, Qt.AlignVCenter)
+            row.addWidget(down, 0, Qt.AlignVCenter)
             if key in MODULES_CORE:
-                row.addWidget(Label("Immer dabei", "Hint"), 0, Qt.AlignVCenter)
+                fixed = Label("Immer dabei", "Hint")
+                fixed.setMinimumWidth(130)
+                fixed.setAlignment(Qt.AlignCenter)
+                row.addWidget(fixed, 0, Qt.AlignVCenter)
             else:
                 b = Button("", "ghost", lambda _=False, k=key: self._toggle_module(k))
                 b.setMinimumWidth(130)
                 self.mod_buttons[key] = b
                 self._paint_module_button(key, module_enabled(key, st))
                 row.addWidget(b, 0, Qt.AlignVCenter)
-            p.body.addLayout(row)
+            self.mod_rows[key] = holder
+            p.body.addWidget(holder)
+        self._paint_arrows()
+        reset = Button("Reihenfolge zurücksetzen", "ghost", self._reset_module_order)
+        reset_row = QHBoxLayout()
+        reset_row.addStretch(1)
+        reset_row.addWidget(reset)
+        p.body.addLayout(reset_row)
         return p
+
+    def _paint_arrows(self):
+        order = module_order()
+        for i, key in enumerate(order):
+            up, down = self.mod_arrows[key]
+            up.setEnabled(i > 0)
+            down.setEnabled(i < len(order) - 1)
+
+    def _place_module_rows(self, order):
+        """Zeilen in die gewünschte Reihenfolge bringen (nach dem einleitenden Text, vor dem Zurücksetzen-Knopf)."""
+        body = self.mod_panel.body
+        for pos, key in enumerate(order, start=1):
+            body.removeWidget(self.mod_rows[key])
+            body.insertWidget(pos, self.mod_rows[key])
+
+    def _move_module(self, key, step):
+        order = moved(module_order(), key, step)
+        save_settings({"module_order": order}, force=("module_order",))
+        self._place_module_rows(order)
+        self._paint_arrows()
+        self.app.apply_tab_order()
+
+    def _reset_module_order(self):
+        order = [m[0] for m in MODULES]
+        save_settings({"module_order": order}, force=("module_order",))
+        self._place_module_rows(order)
+        self._paint_arrows()
+        self.app.apply_tab_order()
+        self.app.set_status("Reihenfolge zurückgesetzt.")
 
     def _paint_module_button(self, key, on):
         b = self.mod_buttons[key]
@@ -18503,7 +18746,8 @@ class MainWindow(QWidget):
             t.setVisible(module_enabled(key))
             tb.addWidget(t)
             self.tabs.append(t)
-        tb.addStretch(1)
+        self._tab_layout = tb
+        self.apply_tab_order()
         self.tab_scroll.setFixedHeight(inner.sizeHint().height() + 2)
         self.page("update")          # prüft beim Start auf System-Updates
         self.show_sys_updates(*self._sys_updates)
@@ -18512,8 +18756,8 @@ class MainWindow(QWidget):
         if self.settings_page.update_panel.settings.get("auto_check") and \
                 self.settings_page.update_panel.settings.get("repo"):
             QTimer.singleShot(2500, lambda: self.settings_page.update_panel.check(silent=True))
-        self._last_tab = 0
-        self.select(0)
+        self._last_tab = self.first_tab_index()
+        self.select(self._last_tab)
 
         # sudo-Status beim Start und danach alle 30 s prüfen (sudo-Sitzungen laufen ab)
         # Laufwerke & Einhängepunkte beobachten: USB-Stick einstecken → Listen aktualisieren
@@ -18758,6 +19002,22 @@ class MainWindow(QWidget):
 
     def back_from_settings(self):
         self.select(self._last_tab)
+
+    def apply_tab_order(self):
+        """Tab-Knöpfe in der gewählten Reihenfolge anordnen. Die Seiten selbst behalten ihren festen Platz im Stapel –
+        nur die Leiste ändert sich, alles andere im Programm findet Tabs weiter über den Modulnamen."""
+        tb = self._tab_layout
+        while tb.count():
+            tb.takeAt(0)
+        keys = [m[0] for m in MODULES]
+        for key in module_order():
+            tb.addWidget(self.tabs[keys.index(key)])
+        tb.addStretch(1)
+
+    def first_tab_index(self):
+        """Index (in MODULES) des ersten sichtbaren Tabs der Leiste – dort startet Tuxdex."""
+        keys = [m[0] for m in MODULES]
+        return next((keys.index(k) for k in module_order() if module_enabled(k)), 0)
 
     def set_module(self, key, on):
         """Modul zu- oder abwählen (Einstellungen → Module)."""
