@@ -646,8 +646,40 @@ MODULE_INFO = {
     "security": "Sicherheits-Check, Checkliste, Firewall, offene Ports und VPN.",
     "users": "Benutzer anlegen, Passwörter ändern, Speicher, aktive Zeit und Beschreibung. Für Fortgeschrittene.",
 }
+_ICON_WRAP = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{c}" stroke-width="1.7" '
+              'stroke-linecap="round" stroke-linejoin="round">%s</svg>')
+MODULE_ICONS = {key: _ICON_WRAP % body for key, body in {
+    "update": '<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4.5h-4.5"/>',
+    "setup": '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+    "drivers": '<rect x="7" y="7" width="10" height="10" rx="1.5"/>'
+               '<path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/>',
+    "diagnose": '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M7.5 10.5h2l1.2-2.5 1.6 5 1.2-2.5h1"/>',
+    "kernel": '<path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z"/><path d="M12 12l7.8-4.5M12 12L4.2 7.5M12 12v9"/>',
+    "software": '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/>'
+                '<rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+    "flatpak": '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12.5l9 5 9-5M3 16.5l9 5 9-5"/>',
+    "disks": '<rect x="3" y="7" width="18" height="10" rx="2"/><circle cx="17" cy="12" r="1"/><path d="M6.5 12H12"/>',
+    "flash": '<rect x="8" y="3" width="8" height="5" rx="1"/><rect x="6" y="8" width="12" height="13" rx="2"/>'
+             '<path d="M10 5.5h.01M14 5.5h.01"/>',
+    "windows": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M10 9v11"/>',
+    "storage": '<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.6A9 9 0 0 1 20.4 9H15z"/>',
+    "backup": '<path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/><path d="M12 4v11M8 11l4 4 4-4"/>',
+    "restore": '<path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v4.5h4.5"/><path d="M12 8v4l3 2"/>',
+    "swap": '<path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/>',
+    "tasks": '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
+    "antivirus": '<path d="M9 8a3 3 0 0 1 6 0v1H9z"/><rect x="8" y="9" width="8" height="10" rx="4"/>'
+                 '<path d="M4 11l4 1M20 11l-4 1M4 17l4-1M20 17l-4-1M12 9v10M9 5L7.5 3.5M15 5l1.5-1.5"/>',
+    "security": '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+    "users": '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',
+}.items()}
 MODULES_CORE = {"update"}
 MODULES_OFF_BY_DEFAULT = {"swap", "antivirus", "users"}
+
+
+def nav_mode(settings=None):
+    """„bar“ (Tab-Leiste, Standard) oder „dashboard“ (Kacheln mit Symbol statt Leiste)."""
+    mode = (settings if settings is not None else load_settings()).get("nav_mode")
+    return "dashboard" if mode == "dashboard" else "bar"
 
 
 def module_order(settings=None):
@@ -692,7 +724,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.7.4"
+APP_VERSION = "1.8.0"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -17731,7 +17763,7 @@ def save_settings(s, force=()):
     disk = _load_json(SETTINGS_FILE, {})
     cur = dict(disk)
     cur.update(s)
-    for k in ("alpha_accepted", "alpha_version", "modules", "module_order"):
+    for k in ("alpha_accepted", "alpha_version", "modules", "module_order", "nav_mode"):
         if k in disk and k not in force:
             cur[k] = disk[k]
     _save_json(SETTINGS_FILE, cur)
@@ -18595,6 +18627,123 @@ class UpdatePanel(QWidget):
             self.app.restart()
 
 
+def icon_pixmap(svg, size, dpr=1.0):
+    from PySide6.QtSvg import QSvgRenderer
+    from PySide6.QtCore import QByteArray
+    px = QPixmap(int(size * dpr), int(size * dpr))
+    px.fill(Qt.transparent)
+    p = QPainter(px)
+    p.setRenderHint(QPainter.Antialiasing)
+    QSvgRenderer(QByteArray(svg.encode())).render(p, QRectF(0, 0, size * dpr, size * dpr))
+    p.end()
+    px.setDevicePixelRatio(dpr)
+    return px
+
+
+class DashTile(QFrame):
+    """Quadratische Kachel im Dashboard: Symbol, Name und optional eine kleine Kennzahl; Klick öffnet das Modul."""
+    SIZE = (176, 132)
+
+    def __init__(self, key, label, color, tip, on_click):
+        super().__init__()
+        self.key, self._on_click = key, on_click
+        self.setObjectName("Panel")
+        self.setProperty("clickable", True)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setFocusPolicy(Qt.StrongFocus)
+        self.setFixedSize(*self.SIZE)
+        self.setToolTip(tip)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(12, 14, 12, 12)
+        lay.setSpacing(6)
+        lay.setAlignment(Qt.AlignCenter)
+        self.icon = QLabel()
+        self.icon.setPixmap(icon_pixmap(MODULE_ICONS[key].replace("{c}", color), 44, self.devicePixelRatioF() or 1.0))
+        self.icon.setFixedSize(44, 44)
+        self.icon.setAlignment(Qt.AlignCenter)
+        lay.addWidget(self.icon, 0, Qt.AlignHCenter)
+        name = Label(label)
+        name.setAlignment(Qt.AlignCenter)
+        name.setStyleSheet("font-weight:600; font-size:14px;")
+        lay.addWidget(name)
+        self.badge = Label("", "Hint")
+        self.badge.setAlignment(Qt.AlignCenter)
+        self.badge.setTextFormat(Qt.RichText)
+        self.badge.setMinimumHeight(16)
+        lay.addWidget(self.badge)
+
+    def set_badge(self, html):
+        set_text_raw(self.badge, html or "")
+
+    def mousePressEvent(self, e):
+        if e.button() == Qt.LeftButton:
+            self._on_click()
+        super().mousePressEvent(e)
+
+    def keyPressEvent(self, e):
+        if e.key() in (Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space):
+            self._on_click()
+        else:
+            super().keyPressEvent(e)
+
+
+class DashboardPage(Page):
+    """Übersicht aller Module als Kacheln – die Alternative zur Tab-Leiste (Einstellungen → Navigation)."""
+    GAP = 14
+
+    def __init__(self, app):
+        super().__init__()
+        self.app = app
+        self.tiles = {}                     # key → Kachel
+        self.badges = {}                    # key → Rich-Text der Kennzahl (bleibt beim Neuaufbau erhalten)
+        self.lay.addLayout(page_header("Dashboard"))
+        self.grid = QGridLayout()
+        self.grid.setSpacing(self.GAP)
+        self.grid.setAlignment(Qt.AlignTop | Qt.AlignLeft)
+        self.lay.addLayout(self.grid)
+        self.lay.addStretch(1)
+        self.rebuild()
+
+    def rebuild(self):
+        """Kacheln für alle aktiven Module in der gewählten Reihenfolge neu aufbauen."""
+        for t in self.tiles.values():
+            self.grid.removeWidget(t)
+            t.hide()
+            t.deleteLater()
+        self.tiles = {}
+        info = {m[0]: m for m in MODULES}
+        keys = [m[0] for m in MODULES]
+        for key in module_order():
+            if not module_enabled(key):
+                continue
+            _k, label, color = info[key]
+            tile = DashTile(key, label, color, MODULE_INFO.get(key, ""),
+                            lambda i=keys.index(key): self.app.select(i))
+            tile.set_badge(self.badges.get(key, ""))
+            self.tiles[key] = tile
+        self._relayout()
+
+    def set_badge(self, key, html):
+        self.badges[key] = html
+        if key in self.tiles:
+            self.tiles[key].set_badge(html)
+
+    def columns(self):
+        w = self.viewport().width() - 48            # Seitenränder der Page
+        return max(2, (w + self.GAP) // (DashTile.SIZE[0] + self.GAP))
+
+    def _relayout(self):
+        cols = self.columns()
+        for i, tile in enumerate(self.tiles.values()):
+            self.grid.addWidget(tile, i // cols, i % cols)
+            tile.show()
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        if self.tiles:
+            self._relayout()
+
+
 MODULE_MIME = "application/x-tuxdex-module"
 
 
@@ -18810,6 +18959,10 @@ class SettingsPage(Page):
         p.body.addLayout(reset_row)
         return p
 
+    def _nav_changed(self, idx):
+        save_settings({"nav_mode": "dashboard" if idx == 1 else "bar"}, force=("nav_mode",))
+        self.app.apply_nav_mode()
+
     def _apply_module_order(self, order):
         """Neue Reihenfolge speichern, in der Liste und in der Leiste übernehmen."""
         save_settings({"module_order": order}, force=("module_order",))
@@ -18876,6 +19029,17 @@ class SettingsPage(Page):
                                  "Benutzername wird durch ~ ersetzt. Bei einem Fehlerbericht hilft es, die letzten "
                                  "Zeilen mitzuschicken.", "Hint", wrap=True))
         self.lay.addWidget(langp)
+        navp = Panel("Navigation")
+        self.nav_seg = Segmented(["Tab-Leiste", "Dashboard"], self._nav_changed)
+        self.nav_seg.set(1 if nav_mode() == "dashboard" else 0)
+        nrow = QHBoxLayout()
+        nrow.addWidget(self.nav_seg)
+        nrow.addStretch(1)
+        navp.body.addLayout(nrow)
+        navp.body.addWidget(Label("Tab-Leiste: alle Module als Reiter oben. Dashboard: eine Übersicht mit großen "
+                                  "Kacheln und Symbolen – ein Klick öffnet das Modul, „Dashboard“ oben bringt dich "
+                                  "zurück. Wirkt sofort.", "Hint", wrap=True))
+        self.lay.addWidget(navp)
         self.lay.addWidget(self._modules_panel())
         self.lay.addWidget(dbg)
 
@@ -19061,6 +19225,11 @@ class MainWindow(QWidget):
                                     "Vor der ersten root-Aktion fragt Tuxdex einmal nach deiner Zustimmung.")
         tl.addWidget(self.alpha_badge)
         tl.addSpacing(6)
+        self.b_home = Button("⌂  Dashboard", "ghost", lambda: self.open_dashboard(),
+                             "Zurück zur Übersicht aller Module")
+        self.b_home.hide()
+        tl.addWidget(self.b_home)
+        tl.addSpacing(6)
         self.b_feedback = Button("Feedback", "primary", open_feedback,
                                  "Fehler melden, Fragen stellen oder Rückmeldung zu Beta-Funktionen geben (GitHub)")
         tl.addWidget(self.b_feedback)
@@ -19103,6 +19272,7 @@ class MainWindow(QWidget):
         outer.addWidget(self.tab_scroll, 1)
         outer.addWidget(self.tab_right)
         root.addWidget(tabbar)
+        self.tabbar = tabbar
 
         self.stack = QStackedWidget()
         root.addWidget(self.stack, 1)
@@ -19163,13 +19333,18 @@ class MainWindow(QWidget):
         self.tab_scroll.setFixedHeight(inner.sizeHint().height() + 2)
         self.page("update")          # prüft beim Start auf System-Updates
         self.show_sys_updates(*self._sys_updates)
+        self.dash = DashboardPage(self)
         self.settings_page = SettingsPage(self)
         self.stack.addWidget(self.settings_page)
+        self.stack.addWidget(self.dash)
         if self.settings_page.update_panel.settings.get("auto_check") and \
                 self.settings_page.update_panel.settings.get("repo"):
             QTimer.singleShot(2500, lambda: self.settings_page.update_panel.check(silent=True))
         self._last_tab = self.first_tab_index()
+        self._last_view = "tab"
         self.select(self._last_tab)
+        self.apply_nav_mode(startup=True)
+        self.show_sys_updates(*self._sys_updates)          # Kennzahl auch an der Dashboard-Kachel
 
         # sudo-Status beim Start und danach alle 30 s prüfen (sudo-Sitzungen laufen ab)
         # Laufwerke & Einhängepunkte beobachten: USB-Stick einstecken → Listen aktualisieren
@@ -19303,6 +19478,10 @@ class MainWindow(QWidget):
             tabs[i].text.setTextFormat(Qt.RichText)
             set_text_raw(tabs[i].text, "Updates" + (f' <span style="color:{col}; font-weight:700;">[{n}]</span>'
                                                     if n else ""))
+        dash = getattr(self, "dash", None)
+        if dash:                                         # dieselbe Kennzahl an der Dashboard-Kachel
+            col = COLORS["danger"] if important else COLORS["warn"]
+            dash.set_badge("update", f'<b style="color:{col}">{n} Update{"s" if n != 1 else ""}</b>' if n else "")
 
     def show_update_hint(self, ver):
         if ver:
@@ -19365,6 +19544,7 @@ class MainWindow(QWidget):
         self.gear.setChecked(True)
         for t in self.tabs:
             t.set_selected(False)
+        self._update_home_button()
 
     def switch_language(self, code):
         """Sprache sofort wechseln: neues Hauptfenster in der neuen Sprache an derselben Stelle öffnen, das alte
@@ -19413,7 +19593,35 @@ class MainWindow(QWidget):
         QTimer.singleShot(120, jump)       # nach dem ersten Layout nochmals, falls sich Höhen geändert haben
 
     def back_from_settings(self):
-        self.select(self._last_tab)
+        if self._last_view == "dash" and nav_mode() == "dashboard":
+            self.open_dashboard()
+        else:
+            self.select(self._last_tab)
+
+    def open_dashboard(self):
+        self._last_view = "dash"
+        self.stack.setCurrentWidget(self.dash)
+        self.gear.setChecked(False)
+        for t in self.tabs:
+            t.set_selected(False)
+        self._update_home_button()
+
+    def _update_home_button(self):
+        """„Dashboard“-Knopf oben: nur im Dashboard-Modus und nur, solange man nicht schon dort ist."""
+        self.b_home.setVisible(nav_mode() == "dashboard" and self.stack.currentWidget() is not self.dash)
+
+    def apply_nav_mode(self, startup=False):
+        """Tab-Leiste oder Dashboard – je nach Einstellung. Beim Start landet man im Dashboard; beim Umschalten in den
+        Einstellungen bleibt man dort, und „Zurück“ führt in die neue Ansicht."""
+        dash_mode = nav_mode() == "dashboard"
+        self.tabbar.setVisible(not dash_mode)
+        self.dash.rebuild()
+        self._last_view = "dash" if dash_mode else "tab"
+        if startup and dash_mode:
+            self.open_dashboard()
+        elif not dash_mode and self.stack.currentWidget() is self.dash:
+            self.select(self._last_tab)
+        self._update_home_button()
 
     def apply_tab_order(self):
         """Tab-Knöpfe in der gewählten Reihenfolge anordnen. Die Seiten selbst behalten ihren festen Platz im Stapel –
@@ -19425,6 +19633,8 @@ class MainWindow(QWidget):
         for key in module_order():
             tb.addWidget(self.tabs[keys.index(key)])
         tb.addStretch(1)
+        if hasattr(self, "dash"):
+            self.dash.rebuild()
 
     def first_tab_index(self):
         """Index (in MODULES) des ersten sichtbaren Tabs der Leiste – dort startet Tuxdex."""
@@ -19440,6 +19650,8 @@ class MainWindow(QWidget):
         save_settings(st, force=("modules",))
         i = [m[0] for m in MODULES].index(key)
         self.tabs[i].setVisible(bool(on))
+        if hasattr(self, "dash"):
+            self.dash.rebuild()
         if not on and self._last_tab == i:
             self._last_tab = 0
 
@@ -19485,6 +19697,7 @@ class MainWindow(QWidget):
         self.tabs[idx].setVisible(True)      # Sprung aus einem anderen Modul in ein abgewähltes: Tab kurz zeigen
         QTimer.singleShot(0, lambda: self.tab_scroll.ensureWidgetVisible(self.tabs[idx], 40, 0))
         self._last_tab = idx
+        self._last_view = "tab"
         self.gear.setChecked(False)
         new = MODULES[idx][0] not in self.pages
         if self._last_tab_key and self._last_tab_key != MODULES[idx][0]:
@@ -19496,6 +19709,7 @@ class MainWindow(QWidget):
             self.pages["disks"].refresh()
         for i, t in enumerate(self.tabs):
             t.set_selected(i == idx)
+        self._update_home_button()
 
     def _on_auth_change(self, ok):
         if ok == self._authed:

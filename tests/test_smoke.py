@@ -285,3 +285,52 @@ def test_settings_module_order_is_saved_and_applied(tx, qapp, monkeypatch, tmp_p
         win.close()
         win.deleteLater()
         _pump(qapp, 0.1)
+
+
+def test_dashboard_mode_shows_tiles_and_switches_modules(tx, qapp, monkeypatch, tmp_path):
+    tx.set_language("de")
+    monkeypatch.setattr(tx, "SETTINGS_FILE", str(tmp_path / "s.json"))
+    tx.save_settings({"nav_mode": "dashboard", "module_order": ["backup", "software"]},
+                     force=("nav_mode", "module_order"))
+    win = tx.MainWindow()
+    try:
+        win.resize(1240, 900)
+        win.show()
+        _pump(qapp, 0.3)
+        keys = [m[0] for m in tx.MODULES]
+        assert win.stack.currentWidget() is win.dash                      # Start im Dashboard
+        assert win.tabbar.isHidden() and win.b_home.isHidden()            # Leiste weg, „Dashboard“-Knopf erst in einem Modul
+        order = list(win.dash.tiles)
+        assert order[:2] == ["backup", "software"]                        # Reihenfolge gilt auch für die Kacheln
+        assert set(order) == {k for k in keys if tx.module_enabled(k)}
+        assert all(t.icon.pixmap() and not t.icon.pixmap().isNull() for t in win.dash.tiles.values())
+
+        win.dash.tiles["software"]._on_click()                            # Klick → Modul öffnet sich
+        assert win.stack.currentIndex() == keys.index("software")
+        assert not win.b_home.isHidden()
+        win.b_home.click()
+        assert win.stack.currentWidget() is win.dash and win.b_home.isHidden()
+
+        win.open_settings()                                               # Einstellungen und zurück → wieder Dashboard
+        assert win.stack.currentWidget() is win.settings_page and not win.b_home.isHidden()
+        win.back_from_settings()
+        assert win.stack.currentWidget() is win.dash
+
+        win.settings_page.nav_seg.btns[0].click()                         # zurück zur Tab-Leiste, ohne die Einstellungen zu verlassen
+        _pump(qapp, 0.1)
+        assert tx.nav_mode() == "bar" and not win.tabbar.isHidden()
+        win.set_module("backup", False)
+        assert "backup" not in win.dash.tiles                             # abgewähltes Modul hat keine Kachel
+    finally:
+        win.close()
+        win.deleteLater()
+        _pump(qapp, 0.1)
+
+
+def test_every_module_has_an_icon(tx):
+    assert set(tx.MODULE_ICONS) == {m[0] for m in tx.MODULES}
+    for key, svg in tx.MODULE_ICONS.items():
+        px = tx.icon_pixmap(svg.replace("{c}", "#ffffff"), 32)
+        assert not px.isNull()
+        img = px.toImage()
+        assert any(img.pixelColor(x, y).alpha() > 0 for x in range(32) for y in range(32)), f"Symbol {key} ist leer"

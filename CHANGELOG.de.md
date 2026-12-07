@@ -2,6 +2,10 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.8.0
+
+- Neu: **Dashboard statt Tab-Leiste** (Einstellungen → Navigation). Jedes Modul bekommt eine quadratische Kachel mit eigenem Symbol; ein Klick öffnet es. Oben erscheint dann „⌂ Dashboard“, um zurückzukommen, die Tab-Leiste ist ausgeblendet, und Tuxdex startet im Dashboard. Die Kachel „Updates“ zeigt die Zahl offener Updates. Die gewählte Reihenfolge der Module und abgewählte Module gelten auch hier; Kacheln lassen sich mit Tab und Enter bedienen. Standard bleibt die Tab-Leiste, die Umschaltung wirkt sofort.
+
 ## 1.7.4
 
 - Neu: Die Module lassen sich in **Einstellungen → Module per Drag & Drop** umsortieren. Zieh eine Zeile am Griff ⠿ an die gewünschte Stelle; eine Linie zeigt, wo sie landet, und die Leiste oben folgt sofort. Die Pfeil-Knöpfe sind dafür weggefallen; per Tastatur geht es mit Alt + ↑ / ↓ am fokussierten Griff.

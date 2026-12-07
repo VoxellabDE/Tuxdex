@@ -1,6 +1,6 @@
 # Maintainer: PyloGER (Voxellab) <contact@voxellab.de>
 pkgname=tuxdex
-pkgver=1.7.4
+pkgver=1.8.0
 epoch=1
 pkgrel=1
 pkgdesc="Graphical system management for Arch Linux: updates, software, backup, Flatpak permissions, disks, storage, task manager, antivirus, security & Mullvad VPN"
@@ -44,8 +44,8 @@ source=(
         tuxdex-256.png
         tuxdex-512.png
         LICENSE)
-sha256sums=('cabca8276a087fff844291d81e87ef3e1ad34751bfeb9e1bb7dcd5b4021c5202'
-            'a37ef8089feeb9a6cd42f4a7176603cb1d1c5ff099697b2fab4c15d8ce52a7e1'
+sha256sums=('941f9bca63a0d285cc36b55be29a173747ae5109bfa0c978a3298a47889716f4'
+            'a392ecd9767c58b52d5b6d323114b20a0dc4d2b9c0b53d4d6bd055684f51c1c9'
             '27c40e4efe990d8cc8e5e3484caab4dfb6c4577e04c9dc1ae903344440f19519'
             'e973c94cf05241e022d98334dce6b69ee2bb01b181b62dffb3fb149d55851eeb'
             '8f26609520915020bbd6da6d90bf3cbf59b8d8eb223072ad53cee0e0d2bdb010'

@@ -2,6 +2,10 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.8.0
+
+- New: **dashboard instead of the tab bar** (Settings → Navigation). Every module gets a square tile with its own icon; one click opens it. "⌂ Dashboard" then appears at the top to get back, the tab bar is hidden, and Tuxdex starts on the dashboard. The "Updates" tile shows the number of pending updates. Your module order and removed modules apply here too; tiles can be used with Tab and Enter. The tab bar remains the default, and switching takes effect immediately.
+
 ## 1.7.4
 
 - New: modules can be reordered by **drag and drop in Settings → Modules**. Drag a row by its handle ⠿ to the place you want; a line shows where it will land, and the bar at the top follows immediately. The arrow buttons are gone; with the keyboard, use Alt + ↑ / ↓ on the focused handle.

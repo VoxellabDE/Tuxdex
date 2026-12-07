@@ -8,6 +8,10 @@ Pflege: python3 tools/i18n_extract.py zeigt fehlende und überflüssige Einträg
 
 EN = {
     'ja': 'yes',
+    'Zurück zur Übersicht aller Module': 'Back to the overview of all modules',
+    'Navigation': 'Navigation',
+    'Tab-Leiste': 'Tab bar',
+    'Tab-Leiste: alle Module als Reiter oben. Dashboard: eine Übersicht mit großen Kacheln und Symbolen – ein Klick öffnet das Modul, „Dashboard“ oben bringt dich zurück. Wirkt sofort.': 'Tab bar: all modules as tabs at the top. Dashboard: an overview with large tiles and icons – one click opens the module, "Dashboard" at the top takes you back. Takes effect immediately.',
     'Stell dir Tuxdex so zusammen, wie du es brauchst: Nicht jeder braucht jedes Werkzeug. Abgewählte Module verschwinden aus der Leiste und werden nicht geladen – du kannst sie hier jederzeit wieder hinzufügen. Zieh ein Modul am Griff ⠿ an eine andere Stelle, um die Reihenfolge in der Leiste festzulegen.': 'Put Tuxdex together the way you need it: not everyone needs every tool. Removed modules disappear from the bar and are not loaded – you can add them back here at any time. Drag a module by its handle ⠿ to another place to set the order in the bar.',
     'Ziehen, um die Reihenfolge zu ändern (Tastatur: Alt + ↑ / ↓)': 'Drag to change the order (keyboard: Alt + ↑ / ↓)',
     'Aktuelles Update': 'Current update',
