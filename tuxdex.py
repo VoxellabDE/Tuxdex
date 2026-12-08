@@ -727,7 +727,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.9.1"
+APP_VERSION = "1.10.0"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -2501,6 +2501,162 @@ def fmt_ago(ts):
     return datetime.fromtimestamp(ts).strftime("%d.%m.%Y %H:%M")
 
 
+OFFICIAL_REPOS = {"core", "extra", "multilib", "core-testing", "extra-testing", "multilib-testing"}
+_PKG_NAME_RE = re.compile(r"^[\w.+@-]{1,100}$")
+
+
+def clean_columns(saved, count, fixed=(0,)):
+    """Gespeicherte Spalten-Einstellung {order, hidden} prüfen → (Reihenfolge, versteckte). Alles Ungültige fällt auf
+    die Standardreihenfolge zurück; Spalten in `fixed` (Paket) lassen sich nie verstecken."""
+    default = list(range(count))
+    if not isinstance(saved, dict):
+        return default, set()
+    order = saved.get("order")
+    if not (isinstance(order, list) and sorted(order) == default and all(isinstance(i, int) for i in order)):
+        order = default
+    hidden = saved.get("hidden")
+    hidden = {i for i in hidden if isinstance(i, int) and 0 <= i < count and i not in fixed} \
+        if isinstance(hidden, list) else set()
+    return list(order), hidden
+
+
+def fmt_date(ts):
+    """Datum in der Sprache der Oberfläche: 04.12.2026 (de) bzw. 2026-12-04 (en)."""
+    if not ts:
+        return "—"
+    return datetime.fromtimestamp(ts).strftime("%d.%m.%Y" if LANG == "de" else "%Y-%m-%d")
+
+
+def parse_build_date(text):
+    """„Mon Dec  7 10:20:15 2026“ (C-Locale) oder „Mon 07 Dec 2026 10:20:15 AM CET“ (en_US) → Zeitstempel, sonst 0."""
+    try:
+        return parse_c_date(text).timestamp()
+    except ValueError:
+        pass
+    m = re.search(r"(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})\s+(\d{1,2}):(\d{2}):(\d{2})(?:\s*([AP]M))?", text or "")
+    if not m or m.group(2).lower() not in _MONTHS:
+        return 0
+    hour = int(m.group(4)) % 12 + (12 if m.group(7) == "PM" else 0) if m.group(7) else int(m.group(4))
+    try:
+        return datetime(int(m.group(3)), _MONTHS[m.group(2).lower()], int(m.group(1)), hour,
+                        int(m.group(5)), int(m.group(6))).timestamp()
+    except ValueError:
+        return 0
+
+
+def parse_pacman_si(text):
+    """{name: {repo, arch, who, ts, url}} aus `LC_ALL=C pacman -Si …` (Paketbetreuer = „Packager“)."""
+    out = {}
+    for block in text.split("\n\n"):
+        d, key = {}, None
+        for line in block.splitlines():
+            if line[:1] != " " and ":" in line:
+                key, _, val = line.partition(":")
+                d[key.strip()] = val.strip()
+            elif key and line.strip():
+                d[key] += " " + line.strip()
+        name = d.get("Name")
+        if not name:
+            continue
+        ts = parse_build_date(d.get("Build Date", ""))
+        who = re.sub(r"\s*<[^>]*>", "", d.get("Packager", "")).strip()
+        out[name] = {"repo": d.get("Repository", ""), "arch": d.get("Architecture", "x86_64"), "who": who,
+                     "ts": ts, "url": d.get("URL", "")}
+    return out
+
+
+def pacman_package_url(name, repo, arch, upstream=""):
+    """Seite des Pakets auf archlinux.org (dort stehen Betreuer, Signatur und Dateien). Für Repos außerhalb von
+    Arch (CachyOS, Chaotic-AUR …) gibt es die nicht – dann die Adresse des Projekts, falls sie http(s) ist."""
+    if repo in OFFICIAL_REPOS and _PKG_NAME_RE.match(name) and re.fullmatch(r"[\w-]+", arch or ""):
+        return f"https://archlinux.org/packages/{repo}/{arch}/{name}/"
+    return upstream if re.match(r"^https?://[^\s]+$", upstream or "") else ""
+
+
+def parse_aur_info(text):
+    """{name: {who, ts, url}} aus der Antwort von https://aur.archlinux.org/rpc/v5/info. Ein Paket ohne Betreuer
+    ist „verwaist“ – das wird ausdrücklich so genannt (kann jeder übernehmen)."""
+    try:
+        results = json.loads(text).get("results", [])
+    except (ValueError, AttributeError):
+        return {}
+    out = {}
+    for r in results if isinstance(results, list) else []:
+        if not isinstance(r, dict):
+            continue
+        name = r.get("Name", "")
+        if _PKG_NAME_RE.match(name):
+            out[name] = {"who": r.get("Maintainer") or "verwaist", "ts": r.get("LastModified") or 0,
+                         "url": f"https://aur.archlinux.org/packages/{name}"}
+    return out
+
+
+def parse_flatpak_date(text):
+    """Zeitstempel aus der Zeile „Date: 2026-12-04 10:00:12 +0000“ von `flatpak remote-info`."""
+    m = re.search(r"^\s*Date:\s*(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})", text, re.M)
+    if not m:
+        return 0
+    try:
+        return datetime(*[int(x) for x in m.groups()]).timestamp()
+    except ValueError:
+        return 0
+
+
+def fetch_update_meta(ups, run=None, http=None):
+    """Erscheinungsdatum, Herausgeber und Prüf-Link zu Updates: {(Quelle, Name): {ts, who, url}}.
+    pacman: `pacman -Si` (Packager, Build-Datum) · AUR: AUR-Schnittstelle (Betreuer, letzte Änderung) ·
+    Flatpak: `flatpak remote-info` (Datum) und Flathub (Entwickler). Nicht erreichbar → einfach leer."""
+    def run_c(cmd, t=30):                                  # englische Ausgabe, damit die Felder erkennbar sind
+        try:
+            return subprocess.run(cmd, capture_output=True, text=True, env={**os.environ, "LC_ALL": "C"},
+                                  timeout=t).stdout
+        except (OSError, subprocess.SubprocessError):
+            return ""
+    run = run or run_c
+    http = http or (lambda url, t=10: _http_get(url, timeout=t))
+    meta = {}
+    pac = [u["name"] for u in ups if u["source"] == "Pacman" and _PKG_NAME_RE.match(u["name"])]
+    if pac:
+        try:
+            si = parse_pacman_si(run(["pacman", "-Si"] + pac, 60))
+            for n in pac:
+                if n in si:
+                    i = si[n]
+                    meta[("Pacman", n)] = {"ts": i["ts"], "who": i["who"],
+                                           "url": pacman_package_url(n, i["repo"], i["arch"], i["url"])}
+        except Exception:
+            log_caught("fetch_update_meta.pacman")
+    aur = [u["name"] for u in ups if u["source"] == "AUR" and _PKG_NAME_RE.match(u["name"])]
+    for i in range(0, len(aur), 100):
+        try:
+            qs = "&".join("arg[]=" + n for n in aur[i:i + 100])
+            for n, v in parse_aur_info(http(f"https://aur.archlinux.org/rpc/v5/info?{qs}").decode()).items():
+                meta[("AUR", n)] = v
+        except Exception:
+            log_caught("fetch_update_meta.aur")
+    fp = [u for u in ups if u["source"] == "Flatpak" and _PKG_NAME_RE.match(u["name"])][:30]
+
+    def one(u):
+        ref = f"{u['name']}/{u.get('arch') or 'x86_64'}/{u.get('branch') or 'stable'}"
+        remote = u.get("remote") or "flathub"
+        ts = parse_flatpak_date(run(["flatpak", "remote-info", remote, ref], 30)) if re.fullmatch(r"[\w.-]+", remote) else 0
+        who, url = "", ""
+        if remote == "flathub":
+            url = f"https://flathub.org/apps/{u['name']}"
+            try:
+                who = (json.loads(http(f"https://flathub.org/api/v2/appstream/{u['name']}").decode())
+                       .get("developer_name") or "")
+            except Exception:
+                who = ""
+        return ("Flatpak", u["name"], u.get("branch", "")), {"ts": ts, "who": who or remote, "url": url}
+    if fp:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=6) as ex:
+            for key, v in ex.map(one, fp):
+                meta.setdefault(key[:2], v)
+    return meta
+
+
 class _RateCanvas(QWidget):
     """Zeichenfläche für MetricGraph: gefüllter Verlauf; der Höchstwert steht in einem Streifen über dem Verlauf."""
     LABEL_H = 18
@@ -2633,7 +2789,17 @@ class UpdateMonitor:
 
 
 class UpdaterTab(Page):
-    COLS = [("Paket", 220), ("Quelle", 90), ("Installiert", 170), ("Neu", 170), ("Hinweis", 160)]
+    COLS = [("Paket", 220), ("Quelle", 90), ("Installiert", 130), ("Neu", 130), ("Veröffentlicht", 145),
+            ("Von", 220), ("Hinweis", 150)]
+    SORT_KEYS = {
+        0: lambda u: u["name"].lower(),
+        1: lambda u: (u["source"], u["name"].lower()),
+        2: lambda u: (version_tuple(u["old"]), u["old"]),
+        3: lambda u: (version_tuple(u["new"]), u["new"]),
+        4: lambda u: u.get("ts") or 0,
+        5: lambda u: (u.get("who") or "").lower(),
+        6: lambda u: ({"major": 0, "system": 1}.get(u["kind"], 2), u["name"].lower()),
+    }
 
     def __init__(self, app):
         super().__init__()
@@ -2655,16 +2821,30 @@ class UpdaterTab(Page):
         row.setSpacing(16)
 
         src = Panel("Quellen")
+        st = load_settings()
+        saved = st.get("update_sources") if isinstance(st.get("update_sources"), dict) else {}
         self.cb_pacman = QCheckBox("Pacman")
-        self.cb_pacman.setChecked(True)
-        self.cb_aur = QCheckBox(f"AUR ({aur_helper()})" if aur_helper() else "AUR (AUR-Helper nicht installiert)")
-        self.cb_aur.setChecked(bool(aur_helper()))
-        self.cb_aur.setEnabled(bool(aur_helper()))
+        self.cb_pacman.setChecked(bool(saved.get("pacman", True)))
+        self.cb_aur = QCheckBox("AUR")
+        self.cb_aur.setChecked(bool(saved.get("aur", True)) and bool(aur_helper(st)))
         self.cb_flatpak = QCheckBox("Flatpak" if which("flatpak") else "Flatpak (nicht installiert)")
-        self.cb_flatpak.setChecked(which("flatpak"))
+        self.cb_flatpak.setChecked(bool(saved.get("flatpak", True)) and which("flatpak"))
         self.cb_flatpak.setEnabled(which("flatpak"))
         for cb in (self.cb_pacman, self.cb_flatpak, self.cb_aur):
             src.body.addWidget(cb)
+        self.aur_cb = QComboBox()                       # welcher AUR-Helper (nur installierte stehen zur Wahl)
+        self.aur_cb.setMinimumHeight(34)
+        for h in installed_aur_helpers():
+            self.aur_cb.addItem(h, h)
+        self.aur_cb.setCurrentIndex(max(0, self.aur_cb.findData(aur_helper(st))))
+        if not installed_aur_helpers():
+            self.aur_cb.addItem("nicht installiert", None)
+        self.aur_cb.setEnabled(bool(installed_aur_helpers()))
+        self.cb_aur.setEnabled(bool(installed_aur_helpers()))
+        src.body.addLayout(Field("AUR-Helper", self.aur_cb))
+        self.aur_cb.currentIndexChanged.connect(lambda _=0: self._aur_helper_changed())
+        for cb in (self.cb_pacman, self.cb_flatpak, self.cb_aur):
+            cb.toggled.connect(lambda _=False: self._sources_changed())
         src.body.addSpacing(8)
         self.btn_update = Button("Update starten", "primary", self.start_update)
         src.body.addWidget(self.btn_update)
@@ -2722,7 +2902,8 @@ class UpdaterTab(Page):
         row.addWidget(info, 1)
         self.lay.addLayout(row)
 
-        lst = Panel("Verfügbare Updates")
+        lst = Panel("Verfügbare Updates", [Button("Spalten …", "ghost", self._columns_menu,
+                                                  "Spalten ein- und ausblenden; per Ziehen an der Überschrift umsortieren")])
         self.table = QTableWidget(0, len(self.COLS))
         self.table.setHorizontalHeaderLabels([c[0].upper() for c in self.COLS])
         self.table.verticalHeader().setVisible(False)
@@ -2735,6 +2916,25 @@ class UpdaterTab(Page):
             self.table.setColumnWidth(i, w)
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setMinimumHeight(200)
+        hh = self.table.horizontalHeader()
+        hh.setSectionsClickable(True)                       # Klick auf eine Spaltenüberschrift sortiert danach
+        hh.setSortIndicatorShown(True)
+        hh.sectionClicked.connect(self._sort_by)
+        self.table.cellClicked.connect(self._cell_clicked)
+        self.table.setMouseTracking(True)
+        hh.setSectionsMovable(True)                         # Überschriften ziehen = Reihenfolge ändern
+        hh.setContextMenuPolicy(Qt.CustomContextMenu)
+        hh.customContextMenuRequested.connect(lambda pos: self._columns_menu(hh.mapToGlobal(pos)))
+        order, self.hidden_cols = clean_columns(st.get("update_columns"), len(self.COLS))
+        for visual, logical in enumerate(order):
+            hh.moveSection(hh.visualIndex(logical), visual)
+        for c in self.hidden_cols:
+            self.table.setColumnHidden(c, True)
+        hh.sectionMoved.connect(lambda *_: self._save_columns())
+        self.sort_col, self.sort_asc = None, True
+        sv = st.get("update_sort")
+        if isinstance(sv, list) and len(sv) == 2 and isinstance(sv[0], int) and sv[0] in self.SORT_KEYS:
+            self.sort_col, self.sort_asc = sv[0], bool(sv[1])
         self.empty_label = Label("Noch nicht geprüft – „Auf Updates prüfen“ klicken.", "Muted")
         lst.body.addWidget(self.empty_label)
         lst.body.addWidget(self.table)
@@ -2791,22 +2991,46 @@ class UpdaterTab(Page):
     def _render(self, light=False):
         """Tabelle, Abzeichen und Hinweise neu aufbauen. light=True (während des Updates, mehrmals pro Sekunde):
         ohne das Einlesen von pacman.log und ohne pacman-Abfrage."""
-        ups = sorted(self.updates, key=lambda u: ({"major": 0, "system": 1}.get(u["kind"], 2), u["name"]))
+        shown = self._enabled_sources()                  # abgewählte Quellen (z. B. AUR) verschwinden aus der Liste
+        ups = [u for u in self.updates if u["source"] in shown]
+        if self.sort_col is None:
+            ups.sort(key=lambda u: ({"major": 0, "system": 1}.get(u["kind"], 2), u["name"]))
+        else:
+            key = self.SORT_KEYS[self.sort_col]
+            ups.sort(key=lambda u: (key(u), u["name"].lower()), reverse=not self.sort_asc)
+        hh = self.table.horizontalHeader()
+        hh.setSortIndicatorShown(self.sort_col is not None)
+        if self.sort_col is not None:
+            hh.setSortIndicator(self.sort_col, Qt.AscendingOrder if self.sort_asc else Qt.DescendingOrder)
         self.table.setRowCount(0)
         danger = QColor(COLORS["danger"])
         warn = QColor(COLORS["warn"])
+        link = QColor(COLORS["info"])
         for u in ups:
             r = self.table.rowCount()
             self.table.insertRow(r)
             hint = {"major": "▲ Major-Version", "system": "▲ System/Kernel"}.get(u["kind"], "")
             if needs_reboot(u["name"]):
                 hint = (hint + " · Neustart") if hint else "Neustart nötig"
-            for c, v in enumerate((u["name"], u["source"], u["old"], u["new"], hint)):
+            date = fmt_date(u.get("ts")) if "ts" in u else "…"          # „…“ = Angaben werden noch geholt
+            who = u.get("who") or ("…" if "ts" not in u else "—")
+            for c, v in enumerate((u["name"], u["source"], u["old"], u["new"], date, who, hint)):
                 it = QTableWidgetItem(v)
-                if u["kind"] == "major" and c in (0, 3, 4):
+                if u["kind"] == "major" and c in (0, 3, 6):
                     it.setForeground(danger)
-                elif u["kind"] == "system" and c in (0, 4):
+                elif u["kind"] == "system" and c in (0, 6):
                     it.setForeground(warn)
+                if c == 5 and u.get("url"):                    # Herausgeber ist ein Link zum Überprüfen
+                    it.setForeground(link)
+                    f = it.font()
+                    f.setUnderline(True)
+                    it.setFont(f)
+                    it.setData(Qt.UserRole, u["url"])
+                    it.setToolTip(tr("Zum Prüfen im Browser öffnen:") + " " + u["url"])
+                if c == 5 and str(u.get("who", "")) == "verwaist":
+                    it.setForeground(warn)                     # AUR-Paket ohne Betreuer: Vorsicht
+                    it.setToolTip(tr("AUR-Paket ohne Betreuer – jeder kann es übernehmen, daher besonders genau "
+                                     "prüfen.") + ("\n" + u["url"] if u.get("url") else ""))
                 self.table.setItem(r, c, it)
 
         n = len(ups)
@@ -2855,6 +3079,113 @@ class UpdaterTab(Page):
             self.load_last_update_times()
             self._keyring = None            # Schlüsselbund-Datum bei Bedarf neu lesen
         self._paint_signature()
+
+    # ---- Quellen, Sortierung, Links ------------------------------------------
+
+    def _enabled_sources(self):
+        out = set()
+        if self.cb_pacman.isChecked():
+            out.add("Pacman")
+        if self.cb_aur.isChecked() and aur_helper():
+            out.add("AUR")
+        if self.cb_flatpak.isChecked() and which("flatpak"):
+            out.add("Flatpak")
+        return out
+
+    def _sources_changed(self):
+        save_settings({"update_sources": {"pacman": self.cb_pacman.isChecked(), "aur": self.cb_aur.isChecked(),
+                                          "flatpak": self.cb_flatpak.isChecked()}})
+        if self.run is None:
+            self._render(light=True)
+
+    def _aur_helper_changed(self):
+        h = self.aur_cb.currentData()
+        if h:
+            save_settings({"aur_helper": h})
+            self.app.set_status(f"AUR-Helper: {h}")
+            if self.run is None:
+                self.check_updates(silent=True)           # anderer Helper kann andere Updates kennen
+
+    def _columns_menu(self, pos=None):
+        """Menü zum Ein-/Ausblenden der Spalten (Knopf „Spalten …“ oder Rechtsklick auf die Überschrift)."""
+        from PySide6.QtGui import QAction, QCursor
+        from PySide6.QtWidgets import QMenu
+        menu = QMenu(self)
+        hh = self.table.horizontalHeader()
+        for logical in [hh.logicalIndex(v) for v in range(hh.count())]:
+            act = QAction(tr(self.COLS[logical][0]), menu)
+            act.setCheckable(True)
+            act.setChecked(logical not in self.hidden_cols)
+            act.setEnabled(logical != 0)                    # „Paket“ bleibt immer sichtbar
+            act.toggled.connect(lambda on, c=logical: self._set_column(c, on))
+            menu.addAction(act)
+        menu.addSeparator()
+        menu.addAction(tr("Standard wiederherstellen")).triggered.connect(self._reset_columns)
+        menu.exec(pos if hasattr(pos, "x") and not isinstance(pos, bool) else QCursor.pos())
+
+    def _set_column(self, col, show):
+        if not show and len(self.hidden_cols) + 1 >= len(self.COLS):
+            return                                          # mindestens eine Spalte bleibt sichtbar
+        (self.hidden_cols.discard if show else self.hidden_cols.add)(col)
+        self.table.setColumnHidden(col, not show)
+        self._save_columns()
+
+    def _save_columns(self):
+        hh = self.table.horizontalHeader()
+        save_settings({"update_columns": {"order": [hh.logicalIndex(v) for v in range(hh.count())],
+                                          "hidden": sorted(self.hidden_cols)}})
+
+    def _reset_columns(self):
+        hh = self.table.horizontalHeader()
+        for visual in range(hh.count()):
+            hh.moveSection(hh.visualIndex(visual), visual)
+        self.hidden_cols = set()
+        for c in range(len(self.COLS)):
+            self.table.setColumnHidden(c, False)
+        self._save_columns()
+
+    def _sort_by(self, col):
+        if col not in self.SORT_KEYS:
+            return
+        self.sort_asc = (not self.sort_asc) if self.sort_col == col else True
+        self.sort_col = col
+        save_settings({"update_sort": [col, self.sort_asc]})
+        self._render(light=True)
+
+    def _cell_clicked(self, row, col):
+        if col != 5:
+            return
+        item = self.table.item(row, col)
+        url = item.data(Qt.UserRole) if item else None
+        if url and re.match(r"^https://[^\s]+$", str(url)):
+            try:
+                subprocess.Popen(["xdg-open", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except Exception:
+                log_caught("UpdaterTab._cell_clicked")
+
+    def _fetch_meta(self):
+        """Erscheinungsdatum und Herausgeber der Updates im Hintergrund holen (Antwort kommt als Zeile für Zeile)."""
+        need = [dict(u) for u in self.updates if "ts" not in u]
+        if not need:
+            return
+
+        def worker():
+            try:
+                meta = fetch_update_meta(need)
+            except Exception:
+                log_caught("UpdaterTab._fetch_meta")
+                meta = {}
+
+            def apply():
+                for u in self.updates:
+                    if "ts" in u:
+                        continue
+                    m = meta.get((u["source"], u["name"]), {})
+                    u["ts"], u["who"], u["url"] = m.get("ts", 0), m.get("who", ""), m.get("url", "")
+                self._save_cache()
+                self._render(light=True)
+            ui(apply)
+        threading.Thread(target=worker, daemon=True).start()
 
     # ---- Signaturprüfung ---------------------------------------------------
 
@@ -3019,22 +3350,23 @@ class UpdaterTab(Page):
                 remotes = [l.strip() for l in r.stdout.splitlines() if l.strip()]
                 fp_parts = []
                 for remote in remotes:
-                    r2 = subprocess.run(["flatpak", "remote-ls", "--updates", "--columns=application,version",
-                                         remote], capture_output=True, text=True)
+                    r2 = subprocess.run(["flatpak", "remote-ls", "--updates",
+                                         "--columns=application,version,branch,arch", remote],
+                                        capture_output=True, text=True)
                     if r2.stdout.strip():
                         fp_parts.append(f"[{remote}]\n{r2.stdout.strip()}")
                         for line in r2.stdout.splitlines():
-                            cols = line.split("\t")
-                            if cols and cols[0].strip():
-                                new = cols[1].strip() if len(cols) > 1 and cols[1].strip() else "—"
-                                found.append(("Flatpak", cols[0].strip(), "—", new))
+                            cols = [c.strip() for c in line.split("\t")] + ["", "", "", ""]
+                            if cols[0]:
+                                found.append(("Flatpak", cols[0], "—", cols[1] or cols[2] or "—",
+                                              {"remote": remote, "branch": cols[2], "arch": cols[3]}))
                 parts.append("== Flatpak ==\n" + ("\n".join(fp_parts) if fp_parts else "Keine Updates verfügbar."))
             else:
                 parts.append("== Flatpak ==\nflatpak nicht installiert.")
 
             text = "\n\n".join(parts)
-            ups = [{"source": s, "name": n, "old": o, "new": nw, "kind": classify_update(n, o, nw)}
-                   for s, n, o, nw in found]
+            ups = [{"source": s, "name": n, "old": o, "new": nw, "kind": classify_update(n, o, nw),
+                    **(rest[0] if rest else {})} for s, n, o, nw, *rest in found]
 
             def show():
                 self.checking = False
@@ -3042,10 +3374,16 @@ class UpdaterTab(Page):
                 self.btn_check.setText("Auf Updates prüfen")
                 if not silent:
                     self.log.set_text(text)
+                known = {(u["source"], u["name"], u["new"]): u for u in self.updates if "ts" in u}
+                for u in ups:                       # schon geholte Angaben zum selben Update nicht noch einmal holen
+                    old = known.get((u["source"], u["name"], u["new"]))
+                    if old:
+                        u.update({k: old.get(k) for k in ("ts", "who", "url")})
                 self.updates = ups
                 self.checked_at = time.time()
                 self._save_cache()
                 self._render()
+                self._fetch_meta()
             ui(show)
 
         threading.Thread(target=worker, daemon=True).start()
@@ -3089,7 +3427,8 @@ class UpdaterTab(Page):
         self.btn_update.setEnabled(False)
         self.btn_update.setText("Läuft …")
         self.btn_cancel.show()
-        self._run_names = {u["name"] for u in self.updates if u["source"] in ("Pacman", "AUR")}
+        chosen = ({"Pacman"} if pacman else set()) | ({"AUR"} if aur else set())
+        self._run_names = {u["name"] for u in self.updates if u["source"] in chosen}
         self._run_total, self._run_done = len([u for u in self.updates if u["name"] in self._run_names]), 0
         self._set_signature("idle")
         self.run_bar.set(0, f"0 / {self._run_total}")
@@ -5510,9 +5849,19 @@ def start_app(cmd):
         log_caught("start_app")
 
 
-def aur_helper():
-    """Installierter AUR-Helper („paru“ bevorzugt, sonst „yay“) oder None."""
-    return next((h for h in ("paru", "yay") if which(h)), None)
+AUR_HELPERS = ("paru", "yay", "pikaur")        # alle drei kennen -Qua, -Syu und -Sua
+
+
+def installed_aur_helpers():
+    return [h for h in AUR_HELPERS if which(h)]
+
+
+def aur_helper(settings=None):
+    """AUR-Helper: der in den Einstellungen gewählte, falls installiert, sonst der erste installierte (paru, yay,
+    pikaur) – oder None."""
+    have = installed_aur_helpers()
+    want = (settings if settings is not None else load_settings()).get("aur_helper")
+    return want if want in have else (have[0] if have else None)
 
 
 def installed_pacman():

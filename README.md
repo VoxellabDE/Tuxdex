@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.9.1--beta-2fb3a3">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.10.0--beta-2fb3a3">
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-2fb3a3">
   <img alt="For Arch Linux" src="https://img.shields.io/badge/for-Arch%20Linux-1793d1">
   <img alt="Python" src="https://img.shields.io/badge/python-3.11%2B-3776ab">
@@ -57,7 +57,7 @@ Tuxdex is a **toolkit**: under **Settings → Modules** you choose which tools a
 
 | Module | What it does |
 |---|---|
-| **Updates** | Checks for updates automatically at startup (pacman, AUR via paru or yay, Flatpak – can be turned off) and shows the count on the tab and at the bottom right · install with one click · **major updates** and kernel/system packages are marked · restart notice · the check result is kept after closing |
+| **Updates** | Checks for updates automatically at startup (pacman, AUR via paru, yay or pikaur – your choice, Flatpak – can be turned off) and shows the count on the tab and at the bottom right · table with **release date** and **publisher/maintainer** (a link to verify it), sortable by clicking a heading, columns can be reordered and hidden · your source selection is remembered · install with one click · **major updates** and kernel/system packages are marked · restart notice · the check result is kept after closing |
 | **Setup** | One-click basics: fonts for Office documents, audio/video codecs, power profiles · set **default apps** · **gaming setup** (Steam, GameMode, MangoHud, Lutris, Heroic, Bottles, Wine, 32-bit support) · **Alternatives for Windows programs**: type "Photoshop", "Office" and so on, install the Linux alternative right away |
 | **Software** | **Popular programs** by category to install directly (Discord, Signal, Thunderbird, OBS, Obsidian, KeePassXC, VS Code …) with progress and "Start" · All packages with icon, version, size, source/location and install date · select with checkboxes and uninstall together · install from pacman, AUR (paru or yay) or Flathub |
 | **Flatpak** | Permissions of every Flatpak app with switches – network, files & folders, devices, sound, display, environment variables, portal permissions · rules for all apps · risky permissions are marked, changes highlighted · set up Flathub, start, update and uninstall apps |

@@ -130,6 +130,8 @@ def test_update_list_shrinks_while_updating(tx, qapp, tmp_path, monkeypatch):
         def set_status(self, text):
             pass
     app = App()
+    monkeypatch.setattr(tx, "SETTINGS_FILE", str(tmp_path / "settings.json"))
+    monkeypatch.setattr(tx, "which", lambda n: n == "flatpak")        # Flatpak „installiert“, damit die Zeile sichtbar ist
     tab = tx.UpdaterTab(app)
     try:
         _pump(qapp, 0.2)
@@ -440,4 +442,133 @@ def test_fans_tab_profile_for_laptops(tx, qapp, tmp_path, monkeypatch):
         assert saved["profile"] == "quiet" and saved["fans"] == [] and tab.fl.validate_config(saved)["profile"] == "quiet"
     finally:
         tab.deleteLater()
+        _pump(qapp, 0.1)
+
+
+def test_updater_sources_sorting_and_links(tx, qapp, tmp_path, monkeypatch):
+    """Quellen-Häkchen und Sortierung werden gespeichert, abgewählte Quellen verschwinden aus der Liste, ein Klick auf
+    „Von“ öffnet den Prüf-Link, und der AUR-Helper ist wählbar."""
+    tx.set_language("de")
+    monkeypatch.setattr(tx, "SETTINGS_FILE", str(tmp_path / "s.json"))
+    monkeypatch.setattr(tx, "UPDATE_CACHE", str(tmp_path / "cache.json"))
+    monkeypatch.setattr(tx, "which", lambda n: n in ("paru", "yay", "flatpak"))
+    opened = []
+    monkeypatch.setattr(tx.subprocess, "Popen", lambda cmd, **k: opened.append(cmd))
+
+    class App:
+        def show_sys_updates(self, n, important):
+            self.n = n
+
+        def set_status(self, text):
+            pass
+    d = lambda y, m, day: tx.datetime(y, m, day).timestamp()
+    ups = [
+        {"source": "Pacman", "name": "screen", "old": "5.0.3-1", "new": "5.0.3-2", "kind": "", "ts": d(2026, 12, 7),
+         "who": "Antonio Rojas", "url": "https://archlinux.org/packages/extra/x86_64/screen/"},
+        {"source": "AUR", "name": "kgamma", "old": "6.7.5-1", "new": "6.7.6-1", "kind": "", "ts": d(2026, 11, 1),
+         "who": "verwaist", "url": "https://aur.archlinux.org/packages/kgamma"},
+        {"source": "Flatpak", "name": "com.discordapp.Discord", "old": "—", "new": "1.0.172", "kind": "",
+         "ts": d(2026, 12, 4), "who": "Discord Inc.", "url": "javascript:alert(1)"},
+        {"source": "AUR", "name": "paru", "old": "2.1.0-2", "new": "2.2.1-1", "kind": ""},      # Angaben noch unterwegs
+    ]
+    app = App()
+    tab = tx.UpdaterTab(app)
+
+    def names():
+        return [tab.table.item(r, 0).text() for r in range(tab.table.rowCount())]
+    try:
+        tab.checked_at = time.time()
+        tab.updates = [dict(u) for u in ups]
+        tab._render()
+        assert sorted(names()) == ["com.discordapp.Discord", "kgamma", "paru", "screen"]
+        assert tab.table.item(names().index("paru"), 4).text() == "…"                 # Datum wird noch geholt
+        assert tab.table.item(names().index("screen"), 4).text() == "07.12.2026"
+
+        tab.cb_aur.setChecked(False)                                                   # AUR abgewählt → aus der Liste
+        assert sorted(names()) == ["com.discordapp.Discord", "screen"] and app.n == 2
+        assert tx.load_settings()["update_sources"] == {"pacman": True, "aur": False, "flatpak": True}
+        tab.cb_aur.setChecked(True)
+
+        tab._sort_by(4)                                                                # nach Erscheinungsdatum, aufsteigend
+        assert names()[0] == "paru" or names()[0] == "kgamma"                          # ohne Datum / ältestes zuerst
+        assert names().index("kgamma") < names().index("com.discordapp.Discord") < names().index("screen")
+        tab._sort_by(4)                                                                # nochmal → absteigend
+        assert names().index("screen") < names().index("com.discordapp.Discord") < names().index("kgamma")
+        tab._sort_by(1)                                                                # nach Quelle
+        assert [tab.table.item(r, 1).text() for r in range(4)] == ["AUR", "AUR", "Flatpak", "Pacman"]
+        assert tx.load_settings()["update_sort"] == [1, True]
+
+        row = names().index("screen")
+        assert tab.table.item(row, 5).data(tx.Qt.UserRole).startswith("https://archlinux.org/")
+        tab._cell_clicked(row, 5)
+        assert opened[-1] == ["xdg-open", "https://archlinux.org/packages/extra/x86_64/screen/"]
+        before = len(opened)
+        tab._cell_clicked(names().index("com.discordapp.Discord"), 5)                  # kein https → nie geöffnet
+        tab._cell_clicked(row, 4)                                                      # andere Spalte → nichts
+        assert len(opened) == before
+
+        assert [tab.aur_cb.itemData(i) for i in range(tab.aur_cb.count())] == ["paru", "yay"]
+        tab.check_updates = lambda silent=False: None
+        tab.aur_cb.setCurrentIndex(1)
+        assert tx.load_settings()["aur_helper"] == "yay" and tx.aur_helper() == "yay"
+    finally:
+        tab.deleteLater()
+        _pump(qapp, 0.1)
+
+    tab2 = tx.UpdaterTab(app)                                                          # neu geöffnet: alles ist noch da
+    try:
+        assert tab2.cb_aur.isChecked() and tab2.aur_cb.currentData() == "yay"
+        assert (tab2.sort_col, tab2.sort_asc) == (1, True)
+        assert tab2.table.horizontalHeader().sortIndicatorSection() == 1
+        tab2.cb_aur.setChecked(False)
+    finally:
+        tab2.deleteLater()
+        _pump(qapp, 0.1)
+    tab3 = tx.UpdaterTab(app)
+    try:
+        assert not tab3.cb_aur.isChecked()                                             # „AUR aus“ bleibt auch nach dem Neustart
+    finally:
+        tab3.deleteLater()
+        _pump(qapp, 0.1)
+
+
+def test_updater_columns_order_and_visibility_are_saved(tx, qapp, tmp_path, monkeypatch):
+    tx.set_language("de")
+    monkeypatch.setattr(tx, "SETTINGS_FILE", str(tmp_path / "s.json"))
+    monkeypatch.setattr(tx, "UPDATE_CACHE", str(tmp_path / "cache.json"))
+
+    class App:
+        def show_sys_updates(self, n, important):
+            pass
+
+        def set_status(self, text):
+            pass
+    tab = tx.UpdaterTab(App())
+    try:
+        hh = tab.table.horizontalHeader()
+        assert not any(tab.table.isColumnHidden(c) for c in range(len(tab.COLS)))
+        tab._set_column(5, False)                                    # „Von“ ausblenden
+        tab._set_column(0, True)
+        assert tab.table.isColumnHidden(5)
+        hh.moveSection(hh.visualIndex(4), 1)                         # „Veröffentlicht“ direkt hinter „Paket“
+        saved = tx.load_settings()["update_columns"]
+        assert saved["hidden"] == [5] and saved["order"][:2] == [0, 4]
+        for c in range(1, len(tab.COLS)):                            # nie alles verstecken
+            tab._set_column(c, False)
+        assert sum(not tab.table.isColumnHidden(c) for c in range(len(tab.COLS))) >= 1
+    finally:
+        tab.deleteLater()
+        _pump(qapp, 0.1)
+    tx.save_settings({"update_columns": {"order": [0, 4, 1, 2, 3, 5, 6], "hidden": [5]}})
+    tab2 = tx.UpdaterTab(App())
+    try:
+        hh2 = tab2.table.horizontalHeader()
+        assert [hh2.logicalIndex(v) for v in range(hh2.count())] == [0, 4, 1, 2, 3, 5, 6]
+        assert tab2.table.isColumnHidden(5) and not tab2.table.isColumnHidden(4)
+        tab2._sort_by(4)                                             # Sortieren und Link-Spalte arbeiten mit festen Spaltennummern
+        tab2._reset_columns()
+        assert [hh2.logicalIndex(v) for v in range(hh2.count())] == list(range(7)) and not tab2.table.isColumnHidden(5)
+        assert tx.load_settings()["update_columns"] == {"order": list(range(7)), "hidden": []}
+    finally:
+        tab2.deleteLater()
         _pump(qapp, 0.1)

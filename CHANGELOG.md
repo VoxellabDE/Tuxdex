@@ -2,6 +2,16 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.10.0
+
+**Updater: more details for every update**
+- New: **Released** column (release date) and **By** column with the publisher – for pacman the package maintainer ("packager"), for the AUR the maintainer, for Flatpak the developer (Flathub). The name is a **link to verify it**: a click opens the package page on archlinux.org, the AUR page or the Flathub page in the browser. AUR packages **without a maintainer** are marked "orphaned" – anyone can take them over, so check them extra carefully. The details are fetched in the background after the check ("…" while missing) and remembered.
+- New: **sorting** by clicking a heading (Package, Source, Installed, New, Released, By, Note) – click again to reverse. The sorting is remembered.
+- New: **reorder and hide columns**: drag headings, "Columns …" or a right-click on the heading to show/hide, "Restore defaults". "Package" always stays visible. Everything is remembered.
+- New: your **source selection** (Pacman / Flatpak / AUR) is saved, and **deselected sources disappear from the list** and from the update count.
+- New: **choose the AUR helper** (paru, yay or pikaur – only installed ones are offered). The choice also applies to Software → install from the AUR.
+- Flatpak: entries without a version now show the branch (e.g. for duplicate runtimes), and source, branch and architecture are used for the lookup.
+
 ## 1.9.1
 
 - New in the **Fans** module: **power and fan profile** for laptops whose fan Linux can't control directly (e.g. many ASUS devices – only the speed is readable there). Tuxdex shows the firmware's profile (`platform_profile`: quiet / balanced / performance, depending on the device) and sets it with a click; the firmware then adjusts fan and performance to it. Optionally it is set again at every start (via the fan service).

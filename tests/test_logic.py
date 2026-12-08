@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Tests der reinen Logik (ohne Oberfläche): Parser, Versionen, Einstellungen, Übersetzungen."""
+import json
 import os
 
 import pytest
@@ -406,3 +407,132 @@ def test_reordered_edges(tx):
     for gap in (1, 2):                                          # direkt vor/hinter sich selbst: nichts ändert sich
         assert tx.reordered(o, "b", gap) == o
     assert o == ["a", "b", "c", "d"]
+
+
+# ---- Update-Angaben: Datum, Herausgeber, Link --------------------------------------
+
+PACMAN_SI = """\
+Repository      : extra
+Name            : screen
+Version         : 5.0.3-2
+Description     : Full-screen window manager
+Architecture    : x86_64
+URL             : https://www.gnu.org/software/screen
+Build Date      : Mon 07 Dec 2026 10:20:15 AM CET
+Packager        : Antonio Rojas <arojas@archlinux.org>
+
+Repository      : cachyos-v3
+Name            : cachy-thing
+Version         : 1-1
+Architecture    : x86_64_v3
+URL             : https://example.org/cachy
+Build Date      : Tue Dec  8 13:00:00 2026
+Packager        : CachyOS Builder <b@cachyos.org>
+
+Repository      : core
+Name            : weird
+Architecture    : any
+URL             : javascript:alert(1)
+Build Date      : kaputt
+Packager        :
+"""
+
+
+def test_parse_pacman_si_and_links(tx):
+    si = tx.parse_pacman_si(PACMAN_SI)
+    assert si["screen"]["who"] == "Antonio Rojas" and si["screen"]["repo"] == "extra"
+    assert tx.datetime.fromtimestamp(si["screen"]["ts"]).strftime("%Y-%m-%d") == "2026-12-07"
+    assert si["weird"]["ts"] == 0 and si["weird"]["who"] == ""
+    assert tx.datetime.fromtimestamp(si["cachy-thing"]["ts"]).strftime("%Y-%m-%d %H") == "2026-12-08 13"   # C-Locale
+    pm = tx.parse_build_date("Mon 07 Dec 2026 01:20:15 PM CET")
+    assert tx.datetime.fromtimestamp(pm).strftime("%Y-%m-%d %H") == "2026-12-07 13"                        # en_US, PM
+    assert tx.datetime.fromtimestamp(tx.parse_build_date("Mon 07 Dec 2026 12:05:00 AM CET")).hour == 0
+    f = tx.pacman_package_url
+    assert f("screen", "extra", "x86_64") == "https://archlinux.org/packages/extra/x86_64/screen/"
+    assert f("cachy-thing", "cachyos-v3", "x86_64_v3", "https://example.org/cachy") == "https://example.org/cachy"
+    assert f("weird", "unbekanntes-repo", "any", "javascript:alert(1)") == ""          # nur http(s) wird zum Link
+    assert f("a/../b", "extra", "x86_64") == ""                                         # keine Pfad-Tricks im Namen
+
+
+def test_parse_aur_info(tx):
+    got = tx.parse_aur_info(json.dumps({"results": [
+        {"Name": "paru", "Maintainer": "Morganamilo", "LastModified": 1796600000},
+        {"Name": "kgamma", "Maintainer": None, "LastModified": 1796000000},
+        {"Name": "../böse", "Maintainer": "x"}]}))
+    assert got["paru"] == {"who": "Morganamilo", "ts": 1796600000, "url": "https://aur.archlinux.org/packages/paru"}
+    assert got["kgamma"]["who"] == "verwaist"                                  # ohne Betreuer ausdrücklich so genannt
+    assert "../böse" not in got
+    assert tx.parse_aur_info("kein json") == {} and tx.parse_aur_info('{"results": 5}') == {}
+
+
+def test_parse_flatpak_date(tx):
+    assert tx.datetime.fromtimestamp(tx.parse_flatpak_date("ID: x\nDate: 2026-12-04 10:00:12 +0000\n")).year == 2026
+    assert tx.parse_flatpak_date("nichts") == 0
+
+
+def test_fetch_update_meta_all_sources(tx):
+    ups = [{"source": "Pacman", "name": "screen"}, {"source": "Pacman", "name": "unbekannt"},
+           {"source": "AUR", "name": "paru"},
+           {"source": "Flatpak", "name": "com.discordapp.Discord", "remote": "flathub", "branch": "stable",
+            "arch": "x86_64"},
+           {"source": "Flatpak", "name": "org.fremd.App", "remote": "eigenes", "branch": "stable"}]
+    calls = []
+
+    def run(cmd, t=30):
+        calls.append(cmd)
+        if cmd[0] == "pacman":
+            return PACMAN_SI
+        return "Date: 2026-12-04 10:00:12 +0000\n"
+
+    def http(url, t=10):
+        calls.append(url)
+        if "aur.archlinux.org" in url:
+            return json.dumps({"results": [{"Name": "paru", "Maintainer": "Morganamilo",
+                                            "LastModified": 1796600000}]}).encode()
+        return json.dumps({"developer_name": "Discord Inc."}).encode()
+    meta = tx.fetch_update_meta(ups, run, http)
+    assert meta[("Pacman", "screen")]["who"] == "Antonio Rojas" and ("Pacman", "unbekannt") not in meta
+    assert meta[("AUR", "paru")]["url"].endswith("/packages/paru")
+    d = meta[("Flatpak", "com.discordapp.Discord")]
+    assert d["who"] == "Discord Inc." and d["url"] == "https://flathub.org/apps/com.discordapp.Discord" and d["ts"] > 0
+    o = meta[("Flatpak", "org.fremd.App")]
+    assert o["who"] == "eigenes" and o["url"] == ""                    # fremde Quelle: nur deren Name, kein erfundener Link
+    assert any(c[:3] == ["flatpak", "remote-info", "flathub"] and c[3] == "com.discordapp.Discord/x86_64/stable"
+               for c in calls if isinstance(c, list))
+    assert tx.fetch_update_meta([], run, http) == {}
+
+
+def test_fetch_update_meta_survives_errors(tx):
+    def http(url, t=10):
+        raise OSError("kein Netz")
+    ups = [{"source": "AUR", "name": "paru"}, {"source": "Flatpak", "name": "a.b.C", "remote": "flathub"}]
+    meta = tx.fetch_update_meta(ups, lambda cmd, t=30: "", http)
+    assert meta[("Flatpak", "a.b.C")]["ts"] == 0 and ("AUR", "paru") not in meta
+
+
+def test_aur_helper_choice(tx, monkeypatch):
+    monkeypatch.setattr(tx, "which", lambda n: n in ("paru", "yay"))
+    assert tx.installed_aur_helpers() == ["paru", "yay"]
+    assert tx.aur_helper({}) == "paru"
+    assert tx.aur_helper({"aur_helper": "yay"}) == "yay"
+    assert tx.aur_helper({"aur_helper": "pikaur"}) == "paru"            # nicht installiert → Standard
+    monkeypatch.setattr(tx, "which", lambda n: False)
+    assert tx.aur_helper({"aur_helper": "yay"}) is None and tx.installed_aur_helpers() == []
+
+
+def test_fmt_date_follows_language(tx):
+    ts = tx.datetime(2026, 12, 4, 12, 0).timestamp()
+    tx.set_language("de")
+    assert tx.fmt_date(ts) == "04.12.2026" and tx.fmt_date(0) == "—"
+    tx.set_language("en")
+    assert tx.fmt_date(ts) == "2026-12-04"
+    tx.set_language("de")
+
+
+def test_clean_columns(tx):
+    assert tx.clean_columns(None, 4) == ([0, 1, 2, 3], set())
+    assert tx.clean_columns({"order": [2, 0, 1, 3], "hidden": [3]}, 4) == ([2, 0, 1, 3], {3})
+    assert tx.clean_columns({"order": [0, 1, 2], "hidden": []}, 4)[0] == [0, 1, 2, 3]            # unvollständig → Standard
+    assert tx.clean_columns({"order": [0, 0, 1, 2], "hidden": []}, 4)[0] == [0, 1, 2, 3]         # doppelt → Standard
+    assert tx.clean_columns({"order": "x", "hidden": "y"}, 4) == ([0, 1, 2, 3], set())
+    assert tx.clean_columns({"order": [0, 1, 2, 3], "hidden": [0, 2, 9, "a", -1]}, 4)[1] == {2}  # „Paket“ nie, Unsinn raus

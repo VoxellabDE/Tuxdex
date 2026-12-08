@@ -2,6 +2,16 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.10.0
+
+**Updater: mehr Angaben zu jedem Update**
+- Neu: Spalte **Veröffentlicht** (Erscheinungsdatum) und Spalte **Von** mit dem Herausgeber – bei pacman der Paketbetreuer („Packager“), beim AUR der Betreuer, bei Flatpak der Entwickler (Flathub). Der Name ist ein **Link zum Überprüfen**: Klick öffnet die Paketseite auf archlinux.org, die AUR-Seite bzw. die Flathub-Seite im Browser. AUR-Pakete **ohne Betreuer** sind als „verwaist“ markiert – das kann jeder übernehmen, deshalb besonders genau prüfen. Die Angaben werden nach der Prüfung im Hintergrund geholt („…“ solange sie fehlen) und gemerkt.
+- Neu: **Sortieren** per Klick auf eine Überschrift (Paket, Quelle, Installiert, Neu, Veröffentlicht, Von, Hinweis) – nochmal klicken kehrt um. Die Sortierung wird gemerkt.
+- Neu: **Spalten umsortieren und ausblenden**: Überschriften ziehen, „Spalten …“ oder Rechtsklick auf die Überschrift zum Ein-/Ausblenden, „Standard wiederherstellen“. „Paket“ bleibt immer sichtbar. Alles wird gemerkt.
+- Neu: Deine **Quellen-Auswahl** (Pacman / Flatpak / AUR) wird gespeichert, und **abgewählte Quellen verschwinden aus der Liste** und aus der Zahl der Updates.
+- Neu: **AUR-Helper wählbar** (paru, yay oder pikaur – es stehen nur installierte zur Auswahl). Die Wahl gilt auch für Software → Installieren aus dem AUR.
+- Flatpak: Bei Einträgen ohne Version steht jetzt der Zweig (z. B. bei doppelten Runtimes), und Quelle, Zweig und Architektur werden für die Abfrage genutzt.
+
 ## 1.9.1
 
 - Neu im Modul **Lüfter**: **Energie- und Lüfterprofil** für Notebooks, deren Lüfter Linux nicht direkt regeln kann (z. B. viele ASUS-Geräte – dort ist nur die Drehzahl lesbar). Tuxdex zeigt das Profil der Firmware (`platform_profile`: leise / ausgewogen / Leistung, je nach Gerät) und setzt es per Klick; die Firmware stimmt dann Lüfter und Leistung darauf ab. Optional wird es bei jedem Start wieder gesetzt (über den Lüfter-Dienst).

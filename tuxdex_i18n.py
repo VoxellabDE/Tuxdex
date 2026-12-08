@@ -8,6 +8,16 @@ Pflege: python3 tools/i18n_extract.py zeigt fehlende und überflüssige Einträg
 
 EN = {
     'ja': 'yes',
+    'Spalten …': 'Columns …',
+    'Spalten ein- und ausblenden; per Ziehen an der Überschrift umsortieren': 'Show and hide columns; drag a heading to reorder',
+    'Standard wiederherstellen': 'Restore defaults',
+    'Veröffentlicht': 'Released',
+    'Von': 'By',
+    'AUR-Helper': 'AUR helper',
+    'AUR-Helper: {}': 'AUR helper: {}',
+    'verwaist': 'orphaned',
+    'AUR-Paket ohne Betreuer – jeder kann es übernehmen, daher besonders genau prüfen.': 'AUR package without a maintainer – anyone can take it over, so check it extra carefully.',
+    'Zum Prüfen im Browser öffnen:': 'Open in the browser to verify:',
     'Profil wird beim Start gesetzt': 'Profile is set at start',
     'Energie- und Lüfterprofil': 'Power and fan profile',
     'Viele Notebooks lassen den Lüfter nicht direkt regeln, aber ein Profil wählen: Die Firmware stimmt dann Lüfter und Leistung darauf ab – „Leise“ gibt einen ruhigeren Lüfter bei weniger Leistung, „Leistung“ kühlt stärker und ist lauter.': 'Many laptops don\'t let you control the fan directly, but you can choose a profile: the firmware then adjusts fan and performance to it – "Quiet" gives a calmer fan at less performance, "Performance" cools harder and is louder.',
