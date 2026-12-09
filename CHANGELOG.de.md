@@ -2,6 +2,12 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.10.1
+
+- Neu: **`tools/setup-signing.sh`** richtet die Paket-Signatur in einem Schritt ein (Schlüssel erzeugen, Fingerabdruck ins Repository, GitHub-Secret setzen). Anleitung in `docs/SIGNING.md`, dort auch, was bestehende Installationen beim ersten signierten Release tun müssen.
+- Behoben (greift erst mit aktiver Signatur): Das signierte Update in Tuxdex prüft die Signatur selbst gegen den fest eingebauten Fingerabdruck und lässt pacman danach nur noch das Paket installieren – vorher hätte pacman die Signatur noch einmal gegen den eigenen Schlüsselbund prüfen wollen und wäre am unbekannten Schlüssel gescheitert.
+- Prüfungen auf GitHub robuster: Läufe nur noch für `main` und `beta` (nicht mehr doppelt für `develop`), Zeitlimit, drei Versuche bei kurzen Spiegelserver-Ausfällen, die Tests starten keine Hintergrund-Prüfungen mehr. Das soll Fehlalarm-Mails vermeiden.
+
 ## 1.10.0
 
 **Updater: mehr Angaben zu jedem Update**

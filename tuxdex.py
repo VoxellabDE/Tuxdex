@@ -727,7 +727,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.10.0"
+APP_VERSION = "1.10.1"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -18767,6 +18767,8 @@ BUILD_DIR = os.path.join(os.path.expanduser("~/.cache"), "tuxdex", "build")
 def load_settings():
     s = {"repo": DEFAULT_REPO, "branch": DEFAULT_BRANCH, "auto_check": True, "ask_on_start": True, "local_dir": "",
          "sys_check_on_start": True, "poll_check": True, "poll_secs": 30}
+    if os.environ.get("TUXDEX_TESTING"):        # Tests: keine Prüfungen im Hintergrund (Netz, Zeitgeber), sonst unruhig
+        s.update(auto_check=False, ask_on_start=False, sys_check_on_start=False, poll_check=False)
     s.update(_load_json(SETTINGS_FILE, {}))
     if s.get("repo", "").lower() == "pyloger/tuxdex":      # Repository ist zu VoxellabDE umgezogen
         s["repo"] = DEFAULT_REPO
@@ -19384,6 +19386,8 @@ class UpdatePanel(QWidget):
                     ok, why = verify_signature(pkg, pkg + ".sig")
                     if not ok:
                         raise ValueError(f"Signaturprüfung fehlgeschlagen – nichts installiert ({why})")
+                    os.remove(pkg + ".sig")      # geprüft (gegen den festen Fingerabdruck); sonst würde pacman -U die
+                    #                              Signatur noch einmal gegen den eigenen Schlüsselbund prüfen wollen
                     ui(lambda: (self.log.append_text(f"Signatur gültig (Schlüssel {SIGNING_KEY_FPR[-16:]})\n"),
                                 self._install_package(pkg)))
                 elif SYSTEM_INSTALL:

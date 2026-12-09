@@ -4,7 +4,7 @@ name: CI
 
 on:
   push:
-    branches: [main, beta, develop]
+    branches: [main, beta]        # develop bekommt immer denselben Stand wie beta – so gibt es keine doppelten Läufe und Mails
   pull_request:
   workflow_call:        # der Release-Workflow ruft diese Prüfungen auf – ohne grüne Tests kein Release
 
@@ -19,9 +19,18 @@ jobs:
   test:
     runs-on: ubuntu-latest
     container: archlinux:base-devel
+    timeout-minutes: 25
     steps:
       - name: Werkzeuge installieren
-        run: pacman -Syu --noconfirm --needed git python-pytest ruff shellcheck
+        # Spiegelserver sind manchmal kurz nicht erreichbar – bis zu dreimal versuchen, statt wegen eines Netzfehlers
+        # einen Fehlalarm per Mail auszulösen
+        run: |
+          ok=0
+          for i in 1 2 3; do
+            pacman -Syu --noconfirm --needed git python-pytest ruff shellcheck && { ok=1; break; }
+            echo "Versuch $i fehlgeschlagen, neuer Versuch in 20 s"; sleep 20
+          done
+          [ "$ok" = 1 ]
 
       - uses: actions/checkout@v4
 
@@ -29,13 +38,18 @@ jobs:
         # genau die Pakete, die auch beim Nutzer installiert werden – fehlt eine Abhängigkeit, fällt es hier auf
         run: |
           source ./PKGBUILD
-          pacman -S --noconfirm --needed "${depends[@]}"
+          ok=0
+          for i in 1 2 3; do
+            pacman -S --noconfirm --needed "${depends[@]}" && { ok=1; break; }
+            echo "Versuch $i fehlgeschlagen, neuer Versuch in 20 s"; pacman -Syu --noconfirm; sleep 20
+          done
+          [ "$ok" = 1 ]
 
       - name: Linter (ruff)
         run: ruff check .
 
-      - name: Installer prüfen (shellcheck)
-        run: shellcheck install.sh
+      - name: Skripte prüfen (shellcheck)
+        run: shellcheck install.sh tools/setup-signing.sh
 
       - name: Version, Badges, Changelogs und Prüfsummen
         run: python tools/release.py check
@@ -43,7 +57,7 @@ jobs:
       - name: Tests (Logik + jedes Modul einmal aufbauen)
         env:
           QT_QPA_PLATFORM: offscreen
-        run: python -m pytest
+        run: python -m pytest -p no:cacheprovider --tb=short -ra
 
       - name: Paket bauen (makepkg prüft die Prüfsummen wie beim Nutzer)
         run: |

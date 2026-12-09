@@ -18,6 +18,7 @@ os.environ["XDG_CONFIG_HOME"] = os.path.join(_HOME, ".config")
 os.environ["XDG_CACHE_HOME"] = os.path.join(_HOME, ".cache")
 os.environ["XDG_DATA_HOME"] = os.path.join(_HOME, ".local", "share")
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
+os.environ["TUXDEX_TESTING"] = "1"        # keine automatischen Prüfungen im Hintergrund
 os.makedirs(os.path.join(_HOME, ".config", "tuxdex"), exist_ok=True)
 # Lüftersteuerung: nachgebauter hwmon-Ordner statt der echten Hardware (und kein Zugriff auf /etc/tuxdex)
 _HW = os.path.join(_HOME, "hwmon")

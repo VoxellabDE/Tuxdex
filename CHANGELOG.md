@@ -2,6 +2,12 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.10.1
+
+- New: **`tools/setup-signing.sh`** sets up package signing in one step (create the key, put the fingerprint into the repository, set the GitHub secret). Instructions in `docs/SIGNING.md`, including what existing installations have to do at the first signed release.
+- Fixed (only matters once signing is active): the signed update in Tuxdex verifies the signature itself against the built-in fingerprint and then lets pacman install just the package – before, pacman would have checked the signature again against its own keyring and failed on the unknown key.
+- More robust checks on GitHub: runs only for `main` and `beta` (no longer twice for `develop`), a time limit, three attempts on short mirror outages, and the tests no longer start background checks. This should avoid false-alarm emails.
+
 ## 1.10.0
 
 **Updater: more details for every update**

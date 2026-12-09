@@ -8,6 +8,32 @@ gültiger Signatur.
 Alles hier macht der Projektinhaber **einmalig auf dem eigenen Rechner**. Der private Schlüssel verlässt den Rechner
 nur als GitHub-Secret und gehört niemals ins Repository.
 
+## Der schnelle Weg: ein Skript
+
+```bash
+tools/setup-signing.sh
+```
+
+Das Skript erledigt die Schritte 1–4 unten in einem Rutsch: Es erzeugt den Schlüssel (in einem Wegwerf-Schlüsselbund),
+legt privaten Schlüssel, öffentlichen Schlüssel und Widerrufszertifikat in `~/tuxdex-signing/` ab (nur für dich lesbar),
+trägt den öffentlichen Schlüssel samt Fingerabdruck ins Repository ein und – wenn die GitHub-CLI (`gh`) angemeldet ist –
+setzt das Secret `PACMAN_GPG_KEY`. Andernfalls zeigt es genau, was du in GitHub eintragen musst.
+
+**Reihenfolge, die zählt:** erst das Secret, dann die Änderung auf `main`. Der Release-Workflow bricht absichtlich ab,
+wenn ein Schlüssel eingetragen, das Secret aber nicht da ist – ein unsigniertes Paket könnte danach niemand mehr
+installieren. Signiert werden nur Releases von `main`; der Beta-Kanal bleibt unsigniert.
+
+### Bestehende Installationen (wichtig)
+
+Wer das Repository früher von Hand mit `SigLevel = Optional TrustAll` eingetragen hat, kennt den neuen Schlüssel noch
+nicht. Sobald Pakete signiert sind, meldet `pacman -Syu` für `[tuxdex]` dann einen unbekannten Schlüssel. Behebung für
+diese Nutzer – entweder den Installer erneut ausführen (er stellt auf Signaturprüfung um und importiert den Schlüssel)
+oder einmal von Hand importieren (Befehle unten, Abschnitt „Was sich für Nutzer ändert“). Das gehört in die
+Release-Notizen der ersten signierten Version. Die Aktualisierung innerhalb von Tuxdex ist davon nicht betroffen: Sie
+prüft die Signatur selbst gegen den fest eingebauten Fingerabdruck.
+
+## Die Schritte einzeln
+
 ## 1. Schlüssel erzeugen
 
 ```bash
