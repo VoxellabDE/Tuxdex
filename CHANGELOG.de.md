@@ -2,6 +2,10 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.11.0
+
+- Neu: **Spiegelserver** – Knopf „Spiegelserver …“ im Updater. Misst Antwortzeit und Tempo aller Server aus `/etc/pacman.d/mirrorlist`, setzt den gewählten an die erste Stelle (die alte Liste wird als `mirrorlist.tuxdex.bak` gesichert) oder sortiert die Liste automatisch (`cachyos-rate-mirrors` oder `reflector`, optional pro Land; bietet die Installation von `reflector` an).
+
 ## 1.10.2
 
 - Neu: **Downloadgröße pro Update** in einer neuen Spalte „Größe“ (sortierbar, ausblendbar). Pacman und Flatpak zeigen die Downloadgröße, der Tooltip auch die installierte Größe; AUR-Pakete werden gebaut und zeigen „—“. Über der Tabelle: Gesamt-Download der angezeigten Quellen.

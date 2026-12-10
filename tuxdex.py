@@ -218,7 +218,7 @@ try:
     from PySide6.QtWidgets import (
         QApplication, QWidget, QFrame, QLabel, QPushButton, QHBoxLayout, QVBoxLayout,
         QGridLayout, QStackedWidget, QPlainTextEdit, QLineEdit, QCheckBox, QComboBox,
-        QListWidget, QListWidgetItem, QAbstractItemView, QTableWidget, QTableWidgetItem,
+        QListWidget, QListWidgetItem, QAbstractItemView, QHeaderView, QTableWidget, QTableWidgetItem,
         QTreeWidget, QTreeWidgetItem, QLayout,
         QSlider, QDialog, QMessageBox, QScrollArea, QSizePolicy, QFileDialog,
     )
@@ -727,7 +727,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.10.2"
+APP_VERSION = "1.11.0"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -2204,6 +2204,191 @@ class PromptDialog(QDialog):
         self.accept()
 
 
+class MirrorDialog(QDialog):
+    """Spiegelserver wählen: messen, einen als ersten Server setzen oder die Liste automatisch sortieren lassen."""
+
+    def __init__(self, parent, log):
+        super().__init__(parent)
+        self.setWindowTitle("Spiegelserver")
+        self.log = log
+        self.run = None
+        self.rows = []
+        self.signals = _MirrorSignals()
+        self.signals.result.connect(self._result)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(28, 24, 28, 20)
+        lay.setSpacing(12)
+        spacer = QWidget()
+        spacer.setFixedSize(640, 0)
+        lay.addWidget(spacer)
+        lay.addWidget(Label("Spiegelserver", "DialogTitle"))
+        lay.addWidget(Label("pacman fragt die Server von oben nach unten ab. Miss die Geschwindigkeit und setze den "
+                            "schnellsten als ersten Server – oder lass die Liste automatisch sortieren.",
+                            "Muted", wrap=True))
+        self.table = QTableWidget(0, 3)
+        self.table.setHorizontalHeaderLabels([tr("Server"), tr("Antwortzeit"), tr("Tempo")])
+        self.table.verticalHeader().setVisible(False)
+        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SingleSelection)
+        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
+        self.table.setMinimumHeight(260)
+        lay.addWidget(self.table)
+        self.note = Label("", "Muted", wrap=True)
+        lay.addWidget(self.note)
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        self.btn_test = Button("Alle messen", "ghost", self.measure)
+        self.btn_use = Button("Als ersten Server verwenden", "primary", self.use_selected)
+        row.addWidget(self.btn_test)
+        row.addWidget(self.btn_use)
+        row.addStretch(1)
+        lay.addLayout(row)
+        auto = QHBoxLayout()
+        auto.setSpacing(8)
+        self.country = LineEdit(placeholder="Land (optional, z. B. Germany)", width=220)
+        self.btn_auto = Button("Automatisch sortieren", "ghost", self.auto_sort)
+        auto.addWidget(self.country)
+        auto.addWidget(self.btn_auto)
+        auto.addStretch(1)
+        auto.addWidget(Button("Schließen", "ghost", self.accept))
+        lay.addLayout(auto)
+        self.load()
+
+    def load(self):
+        self.rows = parse_mirrorlist(_read(MIRRORLIST))
+        self.table.setRowCount(len(self.rows))
+        for i, r in enumerate(self.rows):
+            it = QTableWidgetItem(r["url"] + ("" if r["active"] else "  (" + tr("deaktiviert") + ")"))
+            it.setToolTip(r["url"])
+            self.table.setItem(i, 0, it)
+            self.table.setItem(i, 1, QTableWidgetItem("—"))
+            self.table.setItem(i, 2, QTableWidgetItem("—"))
+        if not self.rows:
+            self.note.setText(tr("Keine Spiegelserver in /etc/pacman.d/mirrorlist gefunden."))
+        self.btn_test.setEnabled(bool(self.rows))
+        self.btn_use.setEnabled(bool(self.rows))
+        if shutil.which("cachyos-rate-mirrors"):
+            self.btn_auto.setToolTip("cachyos-rate-mirrors")
+        elif shutil.which("reflector"):
+            self.btn_auto.setToolTip("reflector")
+        else:
+            self.btn_auto.setToolTip(tr("Installiert dafür zuerst das Paket „reflector“."))
+
+    def measure(self):
+        self.btn_test.setEnabled(False)
+        self.note.setText(tr("Messe …"))
+        urls = [r["url"] for r in self.rows]
+
+        def worker():
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(max_workers=8) as ex:
+                for i, res in enumerate(ex.map(test_mirror, urls)):
+                    self.signals.result.emit(i, res)
+            self.signals.result.emit(-1, {})
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _result(self, i, res):
+        if i < 0:
+            self.btn_test.setEnabled(True)
+            ok = [(self.rows[k].get("rate", 0), k) for k in range(len(self.rows)) if "rate" in self.rows[k]]
+            if ok:
+                best = max(ok)[1]
+                self.table.selectRow(best)
+                self.note.setText(tr("Schnellster Server ist markiert."))
+            else:
+                self.note.setText(tr("Kein Server hat geantwortet – Netzwerk prüfen."))
+            return
+        self.rows[i].update(res)
+        if "error" in res:
+            self.table.item(i, 1).setText(tr("Fehler"))
+            self.table.item(i, 1).setToolTip(res["error"])
+            self.table.item(i, 2).setText("—")
+        else:
+            self.table.item(i, 1).setText(f"{res['latency'] * 1000:.0f} ms")
+            self.table.item(i, 2).setText(fmt_rate(res["rate"]))
+
+    def _busy(self):
+        return self.run is not None
+
+    def _write_list(self, new_text, label):
+        """Neue Liste per sudo schreiben (mit Sicherung der alten)."""
+        tmp = tempfile.NamedTemporaryFile("w", suffix=".mirrorlist", delete=False)
+        tmp.write(new_text)
+        tmp.close()
+
+        def done():
+            self.run = None
+            try:
+                os.unlink(tmp.name)
+            except OSError:
+                pass
+            self.load()
+            self.note.setText(tr("Fertig – Spiegelliste aktualisiert (Sicherung: {f}).").format(f=MIRRORLIST + ".tuxdex.bak"))
+        self.run = run_sequence([
+            {"cmd": ["cp", "-f", MIRRORLIST, MIRRORLIST + ".tuxdex.bak"], "needs_sudo": True,
+             "label": f"sudo cp {MIRRORLIST} {MIRRORLIST}.tuxdex.bak"},
+            {"cmd": ["install", "-m", "644", tmp.name, MIRRORLIST], "needs_sudo": True, "label": label},
+        ], self.log, on_all_done=done)
+
+    def use_selected(self):
+        r = self.table.currentRow()
+        if self._busy() or r < 0 or r >= len(self.rows):
+            self.note.setText(tr("Wähle zuerst einen Server in der Liste."))
+            return
+        url = self.rows[r]["url"]
+        try:
+            new = mirrorlist_with_first(_read(MIRRORLIST), url)
+        except ValueError as e:
+            show_error(self, "Spiegelserver", str(e))
+            return
+        if not ask_confirm(self, "Spiegelserver setzen",
+                           f"{url}\n\n" + tr("wird als erster Server in {f} eingetragen. Die alte Liste wird als "
+                                              "{f}.tuxdex.bak gesichert.").format(f=MIRRORLIST), "Setzen"):
+            return
+        if not self.parent().app.priv.ensure(self):
+            return
+        self._write_list(new, f"sudo install -m 644 <neue Liste> {MIRRORLIST}")
+
+    def auto_sort(self):
+        if self._busy():
+            return
+        cmd = mirror_auto_command(self.country.text())
+        if cmd is None:
+            if not ask_confirm(self, "Spiegelserver",
+                               "Für die automatische Sortierung wird das Paket „reflector“ gebraucht. Jetzt installieren?",
+                               "Installieren"):
+                return
+            if not self.parent().app.priv.ensure(self):
+                return
+            self.run = run_sequence([{"cmd": ["pacman", "-S", "--needed", "--noconfirm", "reflector"],
+                                      "needs_sudo": True, "interactive": True,
+                                      "label": "sudo pacman -S --needed reflector"}], self.log,
+                                    on_all_done=lambda: setattr(self, "run", None) or self.load())
+            return
+        if not ask_confirm(self, "Spiegelserver automatisch sortieren",
+                           tr("Führt aus:") + f"\n{' '.join(cmd)}\n\n"
+                           + tr("Die Liste {f} wird neu geschrieben, die alte als Sicherung behalten.").format(f=MIRRORLIST),
+                           "Ausführen"):
+            return
+        if not self.parent().app.priv.ensure(self):
+            return
+
+        def done():
+            self.run = None
+            self.load()
+            self.note.setText(tr("Fertig – Spiegelliste neu sortiert."))
+        self.run = run_sequence([
+            {"cmd": ["cp", "-f", MIRRORLIST, MIRRORLIST + ".tuxdex.bak"], "needs_sudo": True,
+             "label": f"sudo cp {MIRRORLIST} {MIRRORLIST}.tuxdex.bak"},
+            {"cmd": cmd, "needs_sudo": True, "interactive": True, "label": "sudo " + " ".join(cmd)},
+        ], self.log, on_all_done=done)
+
+
+class _MirrorSignals(QObject):
+    result = Signal(int, dict)
+
+
 def ask_process_prompt(parent, prompt, context):
     """Gibt die Antwort (ohne Zeilenumbruch) zurück oder None = Vorgang abbrechen."""
     if re.search(r"passw|kennwort", prompt, re.I):
@@ -2441,6 +2626,76 @@ def mirror_hosts(limit=10):
         if m and m.group(1) not in hosts:
             hosts.append(m.group(1))
     return hosts[:limit]
+
+
+MIRRORLIST = "/etc/pacman.d/mirrorlist"
+_MIRROR_LINE = re.compile(r"^\s*(#?)\s*Server\s*=\s*(\S+)\s*$")
+_MIRROR_URL = re.compile(r"^https?://[^\s]+\$repo[^\s]*$")
+
+
+def parse_mirrorlist(text):
+    """Spiegelliste lesen → [{url, active}] (aktive Server und auskommentierte `#Server`-Zeilen, ohne Doppelte)."""
+    out, seen = [], set()
+    for line in (text or "").splitlines():
+        m = _MIRROR_LINE.match(line)
+        if not m or not _MIRROR_URL.match(m.group(2)):
+            continue
+        url = m.group(2)
+        if url in seen:
+            continue
+        seen.add(url)
+        out.append({"url": url, "active": not m.group(1)})
+    return out
+
+
+def mirrorlist_with_first(text, url):
+    """Neue Spiegelliste: `url` aktiv und als erster Server (pacman fragt von oben nach unten)."""
+    if not _MIRROR_URL.match(url or ""):
+        raise ValueError("Keine gültige Spiegelserver-Adresse (https://…/$repo/os/$arch erwartet)")
+    lines = [l for l in (text or "").splitlines()
+             if not ((m := _MIRROR_LINE.match(l)) and m.group(2) == url)]
+    for i, l in enumerate(lines):
+        m = _MIRROR_LINE.match(l)
+        if m and not m.group(1):
+            lines.insert(i, f"Server = {url}")
+            break
+    else:
+        lines.append(f"Server = {url}")
+    return "\n".join(lines) + "\n"
+
+
+def mirror_test_url(url):
+    """Adresse einer kleinen Datei (core.db) auf dem Spiegel, an der Latenz und Tempo gemessen werden."""
+    u = url.replace("$repo", "core").replace("$arch_v3", "x86_64_v3").replace("$arch_v4", "x86_64_v4")
+    return u.replace("$arch", "x86_64").rstrip("/") + "/core.db"
+
+
+def test_mirror(url, timeout=6.0, limit=600_000):
+    """Misst einen Spiegel: {latency (s), rate (B/s)} oder {error}. Lädt höchstens `limit` Bytes."""
+    import urllib.request
+    t0 = time.monotonic()
+    try:
+        req = urllib.request.Request(mirror_test_url(url), headers={"User-Agent": "tuxdex"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            first = r.read(1)
+            t1 = time.monotonic()
+            got = len(first) + len(r.read(limit))
+        t2 = time.monotonic()
+    except Exception as e:                                     # noqa: BLE001 – jeder Netzfehler heißt „unbrauchbar“
+        return {"error": str(e)[:80] or type(e).__name__}
+    return {"latency": t1 - t0, "rate": got / max(t2 - t1, 1e-3)}
+
+
+def mirror_auto_command(country=""):
+    """Befehl, der die Spiegelliste automatisch neu sortiert, oder None wenn kein Werkzeug vorhanden ist."""
+    if shutil.which("cachyos-rate-mirrors"):
+        return ["cachyos-rate-mirrors"]
+    if shutil.which("reflector"):
+        cmd = ["reflector", "--latest", "20", "--protocol", "https", "--sort", "rate", "--save", MIRRORLIST]
+        if re.fullmatch(r"[A-Za-z ,]{2,60}", country or ""):
+            cmd[1:1] = ["--country", country.strip()]
+        return cmd
+    return None
 
 
 def fmt_rate(n):
@@ -2857,6 +3112,8 @@ class UpdaterTab(Page):
         src.body.addWidget(self.btn_update)
         self.btn_check = Button("Auf Updates prüfen", "ghost", self.check_updates)
         src.body.addWidget(self.btn_check)
+        src.body.addWidget(Button("Spiegelserver …", "ghost", self.open_mirrors,
+                                  "Schnellsten Spiegelserver messen und wählen – oder automatisch sortieren"))
         self.btn_cancel = Button("Update abbrechen", "danger", self.cancel_update)
         self.btn_cancel.hide()
         src.body.addWidget(self.btn_cancel)
@@ -3263,6 +3520,9 @@ class UpdaterTab(Page):
                                   "label": "sudo pacman -Sy --needed archlinux-keyring"}], self.log, on_all_done=done)
 
     # ---- laufendes Update: erledigte Pakete verschwinden aus der Liste -------
+
+    def open_mirrors(self):
+        MirrorDialog(self, self.log).exec()
 
     def _on_update_line(self, line):
         ev = signature_event(line)

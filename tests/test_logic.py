@@ -545,3 +545,42 @@ def test_clean_columns(tx):
     assert tx.clean_columns({"order": [0, 0, 1, 2], "hidden": []}, 4)[0] == [0, 1, 2, 3]         # doppelt → Standard
     assert tx.clean_columns({"order": "x", "hidden": "y"}, 4) == ([0, 1, 2, 3], set())
     assert tx.clean_columns({"order": [0, 1, 2, 3], "hidden": [0, 2, 9, "a", -1]}, 4)[1] == {2}  # „Paket“ nie, Unsinn raus
+
+
+# ---- Spiegelserver ---------------------------------------------------------------------
+
+MIRRORS = """\
+## Germany
+#Server = https://a.example/$repo/os/$arch
+Server = https://b.example/archlinux/$repo/os/$arch
+Server = https://c.example/$repo/os/$arch
+Server = ftp://x/$repo
+Server = https://ohne-repo.example/
+"""
+
+
+def test_parse_mirrorlist_and_first(tx):
+    got = tx.parse_mirrorlist(MIRRORS)
+    assert [(m["url"], m["active"]) for m in got] == [
+        ("https://a.example/$repo/os/$arch", False), ("https://b.example/archlinux/$repo/os/$arch", True),
+        ("https://c.example/$repo/os/$arch", True)]                       # ftp und Adressen ohne $repo werden ignoriert
+    txt = MIRRORS
+    new = tx.mirrorlist_with_first(txt, "https://c.example/$repo/os/$arch")
+    servers = [l for l in new.splitlines() if l.startswith("Server")]
+    assert servers[0] == "Server = https://c.example/$repo/os/$arch" and servers.count(servers[0]) == 1
+    new = tx.mirrorlist_with_first(txt, "https://a.example/$repo/os/$arch")      # auskommentierter wird aktiv + zuerst
+    assert [l for l in new.splitlines() if l.startswith("Server")][0] == "Server = https://a.example/$repo/os/$arch"
+    assert "#Server = https://a.example" not in new
+    with pytest.raises(ValueError):
+        tx.mirrorlist_with_first(txt, "https://evil.example/\nServer = x")
+    assert tx.mirror_test_url("https://b.example/archlinux/$repo/os/$arch") == "https://b.example/archlinux/core/os/x86_64/core.db"
+    assert tx.mirrorlist_with_first("", "https://a.example/$repo/os/$arch") == "Server = https://a.example/$repo/os/$arch\n"
+
+
+def test_mirror_auto_command(tx, monkeypatch):
+    monkeypatch.setattr(tx.shutil, "which", lambda n: "/usr/bin/" + n if n == "reflector" else None)
+    cmd = tx.mirror_auto_command("Germany")
+    assert cmd[:3] == ["reflector", "--country", "Germany"] and cmd[-1] == tx.MIRRORLIST
+    assert "--country" not in tx.mirror_auto_command("; rm -rf /")                 # Unsinn im Länderfeld wird verworfen
+    monkeypatch.setattr(tx.shutil, "which", lambda n: None)
+    assert tx.mirror_auto_command() is None

@@ -2,6 +2,10 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.11.0
+
+- New: **mirror servers** – button “Mirror servers …” in the updater. Measures response time and speed of all servers in `/etc/pacman.d/mirrorlist`, puts the chosen one first (the old list is backed up as `mirrorlist.tuxdex.bak`) or sorts the list automatically (`cachyos-rate-mirrors` or `reflector`, optionally per country; offers to install `reflector`).
+
 ## 1.10.2
 
 - New: **download size per update** in a new “Size” column (sortable, hideable). Pacman and Flatpak show the download size, the tooltip also the installed size; AUR packages are built locally and show “—”. Above the table: total download of the shown sources.

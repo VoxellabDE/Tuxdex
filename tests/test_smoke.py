@@ -572,3 +572,24 @@ def test_updater_columns_order_and_visibility_are_saved(tx, qapp, tmp_path, monk
     finally:
         tab2.deleteLater()
         _pump(qapp, 0.1)
+
+
+def test_mirror_dialog_lists_and_measures(tx, qapp, tmp_path, monkeypatch):
+    tx.set_language("de")
+    ml = tmp_path / "mirrorlist"
+    ml.write_text("Server = https://a.example/$repo/os/$arch\n#Server = https://b.example/$repo/os/$arch\n")
+    monkeypatch.setattr(tx, "MIRRORLIST", str(ml))
+    monkeypatch.setattr(tx, "test_mirror", lambda u: {"latency": 0.02, "rate": 5e6} if "a." in u else {"error": "x"})
+
+    class Log:
+        pass
+    dlg = tx.MirrorDialog(None, Log())
+    try:
+        assert dlg.table.rowCount() == 2 and "deaktiviert" in dlg.table.item(1, 0).text()
+        dlg.measure()
+        _pump(qapp, 0.6)
+        assert dlg.table.item(0, 1).text() == "20 ms" and dlg.table.item(1, 1).text() == "Fehler"
+        assert dlg.table.currentRow() == 0 and dlg.btn_test.isEnabled()
+    finally:
+        dlg.deleteLater()
+        _pump(qapp, 0.1)
