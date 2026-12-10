@@ -563,12 +563,12 @@ def test_updater_columns_order_and_visibility_are_saved(tx, qapp, tmp_path, monk
     tab2 = tx.UpdaterTab(App())
     try:
         hh2 = tab2.table.horizontalHeader()
-        assert [hh2.logicalIndex(v) for v in range(hh2.count())] == [0, 4, 1, 2, 3, 5, 6]
+        assert [hh2.logicalIndex(v) for v in range(hh2.count())] == [0, 4, 1, 2, 3, 5, 6, 7]
         assert tab2.table.isColumnHidden(5) and not tab2.table.isColumnHidden(4)
         tab2._sort_by(4)                                             # Sortieren und Link-Spalte arbeiten mit festen Spaltennummern
         tab2._reset_columns()
-        assert [hh2.logicalIndex(v) for v in range(hh2.count())] == list(range(7)) and not tab2.table.isColumnHidden(5)
-        assert tx.load_settings()["update_columns"] == {"order": list(range(7)), "hidden": []}
+        assert [hh2.logicalIndex(v) for v in range(hh2.count())] == tab2.DEFAULT_ORDER and not tab2.table.isColumnHidden(5)
+        assert tx.load_settings()["update_columns"] == {"order": tab2.DEFAULT_ORDER, "hidden": []}
     finally:
         tab2.deleteLater()
         _pump(qapp, 0.1)

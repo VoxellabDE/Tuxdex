@@ -8,6 +8,10 @@ Pflege: python3 tools/i18n_extract.py zeigt fehlende und überflüssige Einträg
 
 EN = {
     'ja': 'yes',
+    'Download gesamt': 'Total download',
+    ' + {n} AUR-Pakete (werden gebaut)': ' + {n} AUR packages (built locally)',
+    'Installiert danach': 'Installed afterwards',
+    'AUR-Pakete werden aus dem Quellcode gebaut – keine Downloadgröße bekannt.': 'AUR packages are built from source – no download size known.',
     'Spalten …': 'Columns …',
     'Spalten ein- und ausblenden; per Ziehen an der Überschrift umsortieren': 'Show and hide columns; drag a heading to reorder',
     'Standard wiederherstellen': 'Restore defaults',

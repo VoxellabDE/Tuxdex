@@ -419,6 +419,8 @@ Description     : Full-screen window manager
 Architecture    : x86_64
 URL             : https://www.gnu.org/software/screen
 Build Date      : Mon 07 Dec 2026 10:20:15 AM CET
+Download Size   : 2.00 MiB
+Installed Size  : 10.50 MiB
 Packager        : Antonio Rojas <arojas@archlinux.org>
 
 Repository      : cachyos-v3
@@ -442,6 +444,8 @@ def test_parse_pacman_si_and_links(tx):
     si = tx.parse_pacman_si(PACMAN_SI)
     assert si["screen"]["who"] == "Antonio Rojas" and si["screen"]["repo"] == "extra"
     assert tx.datetime.fromtimestamp(si["screen"]["ts"]).strftime("%Y-%m-%d") == "2026-12-07"
+    assert si["screen"]["dl"] == 2 * 1024 ** 2 and si["screen"]["size"] == int(10.5 * 1024 ** 2)
+    assert si["weird"]["dl"] == 0
     assert si["weird"]["ts"] == 0 and si["weird"]["who"] == ""
     assert tx.datetime.fromtimestamp(si["cachy-thing"]["ts"]).strftime("%Y-%m-%d %H") == "2026-12-08 13"   # C-Locale
     pm = tx.parse_build_date("Mon 07 Dec 2026 01:20:15 PM CET")
@@ -527,6 +531,11 @@ def test_fmt_date_follows_language(tx):
     tx.set_language("en")
     assert tx.fmt_date(ts) == "2026-12-04"
     tx.set_language("de")
+
+
+def test_clean_columns_appends_new_and_custom_default(tx):
+    assert tx.clean_columns({"order": [0, 2, 1], "hidden": []}, 4)[0] == [0, 2, 1, 3]              # neue Spalte hinten
+    assert tx.clean_columns(None, 3, default=[0, 2, 1]) == ([0, 2, 1], set())
 
 
 def test_clean_columns(tx):

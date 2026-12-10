@@ -727,7 +727,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.10.1"
+APP_VERSION = "1.10.2"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -2505,14 +2505,18 @@ OFFICIAL_REPOS = {"core", "extra", "multilib", "core-testing", "extra-testing", 
 _PKG_NAME_RE = re.compile(r"^[\w.+@-]{1,100}$")
 
 
-def clean_columns(saved, count, fixed=(0,)):
+def clean_columns(saved, count, fixed=(0,), default=None):
     """Gespeicherte Spalten-Einstellung {order, hidden} prüfen → (Reihenfolge, versteckte). Alles Ungültige fällt auf
-    die Standardreihenfolge zurück; Spalten in `fixed` (Paket) lassen sich nie verstecken."""
-    default = list(range(count))
+    die Standardreihenfolge zurück; Spalten in `fixed` (Paket) lassen sich nie verstecken. Kamen seit dem Speichern
+    neue Spalten dazu, werden sie hinten angehängt."""
+    default = list(default) if default is not None else list(range(count))
     if not isinstance(saved, dict):
         return default, set()
     order = saved.get("order")
-    if not (isinstance(order, list) and sorted(order) == default and all(isinstance(i, int) for i in order)):
+    if isinstance(order, list) and all(isinstance(i, int) for i in order) and len(order) < count \
+            and sorted(order) == list(range(len(order))):
+        order = order + list(range(len(order), count))
+    if not (isinstance(order, list) and sorted(order) == list(range(count))):
         order = default
     hidden = saved.get("hidden")
     hidden = {i for i in hidden if isinstance(i, int) and 0 <= i < count and i not in fixed} \
@@ -2559,9 +2563,10 @@ def parse_pacman_si(text):
         if not name:
             continue
         ts = parse_build_date(d.get("Build Date", ""))
+        dl, inst = parse_size(d.get("Download Size", "")), parse_size(d.get("Installed Size", ""))
         who = re.sub(r"\s*<[^>]*>", "", d.get("Packager", "")).strip()
         out[name] = {"repo": d.get("Repository", ""), "arch": d.get("Architecture", "x86_64"), "who": who,
-                     "ts": ts, "url": d.get("URL", "")}
+                     "ts": ts, "url": d.get("URL", ""), "dl": dl, "size": inst}
     return out
 
 
@@ -2622,7 +2627,7 @@ def fetch_update_meta(ups, run=None, http=None):
             for n in pac:
                 if n in si:
                     i = si[n]
-                    meta[("Pacman", n)] = {"ts": i["ts"], "who": i["who"],
+                    meta[("Pacman", n)] = {"ts": i["ts"], "who": i["who"], "dl": i["dl"], "size": i["size"],
                                            "url": pacman_package_url(n, i["repo"], i["arch"], i["url"])}
         except Exception:
             log_caught("fetch_update_meta.pacman")
@@ -2790,7 +2795,8 @@ class UpdateMonitor:
 
 class UpdaterTab(Page):
     COLS = [("Paket", 220), ("Quelle", 90), ("Installiert", 130), ("Neu", 130), ("Veröffentlicht", 145),
-            ("Von", 220), ("Hinweis", 150)]
+            ("Von", 220), ("Hinweis", 150), ("Größe", 100)]
+    DEFAULT_ORDER = [0, 1, 2, 3, 7, 4, 5, 6]            # „Größe“ steht standardmäßig hinter „Neu“
     SORT_KEYS = {
         0: lambda u: u["name"].lower(),
         1: lambda u: (u["source"], u["name"].lower()),
@@ -2799,6 +2805,7 @@ class UpdaterTab(Page):
         4: lambda u: u.get("ts") or 0,
         5: lambda u: (u.get("who") or "").lower(),
         6: lambda u: ({"major": 0, "system": 1}.get(u["kind"], 2), u["name"].lower()),
+        7: lambda u: u.get("dl") or 0,
     }
 
     def __init__(self, app):
@@ -2925,7 +2932,7 @@ class UpdaterTab(Page):
         hh.setSectionsMovable(True)                         # Überschriften ziehen = Reihenfolge ändern
         hh.setContextMenuPolicy(Qt.CustomContextMenu)
         hh.customContextMenuRequested.connect(lambda pos: self._columns_menu(hh.mapToGlobal(pos)))
-        order, self.hidden_cols = clean_columns(st.get("update_columns"), len(self.COLS))
+        order, self.hidden_cols = clean_columns(st.get("update_columns"), len(self.COLS), default=self.DEFAULT_ORDER)
         for visual, logical in enumerate(order):
             hh.moveSection(hh.visualIndex(logical), visual)
         for c in self.hidden_cols:
@@ -3014,12 +3021,23 @@ class UpdaterTab(Page):
                 hint = (hint + " · Neustart") if hint else "Neustart nötig"
             date = fmt_date(u.get("ts")) if "ts" in u else "…"          # „…“ = Angaben werden noch geholt
             who = u.get("who") or ("…" if "ts" not in u else "—")
-            for c, v in enumerate((u["name"], u["source"], u["old"], u["new"], date, who, hint)):
+            if u.get("dl"):
+                size = fmt_bytes(u["dl"])
+            else:
+                size = "…" if (u["source"] == "Pacman" and "ts" not in u) else "—"
+            for c, v in enumerate((u["name"], u["source"], u["old"], u["new"], date, who, hint, size)):
                 it = QTableWidgetItem(v)
                 if u["kind"] == "major" and c in (0, 3, 6):
                     it.setForeground(danger)
                 elif u["kind"] == "system" and c in (0, 6):
                     it.setForeground(warn)
+                if c == 7:
+                    it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                    if u.get("dl") and u.get("size"):
+                        it.setToolTip(tr("Download") + f": {fmt_bytes(u['dl'])} · " + tr("Installiert danach")
+                                      + f": {fmt_bytes(u['size'])}")
+                    elif u["source"] == "AUR":
+                        it.setToolTip(tr("AUR-Pakete werden aus dem Quellcode gebaut – keine Downloadgröße bekannt."))
                 if c == 5 and u.get("url"):                    # Herausgeber ist ein Link zum Überprüfen
                     it.setForeground(link)
                     f = it.font()
@@ -3066,6 +3084,11 @@ class UpdaterTab(Page):
         if reboot:
             lines.append(f'<span style="color:{COLORS["muted"]}">Nach dem Update ist ein Neustart nötig '
                          f'({names(reboot)}).</span>')
+        dl_total = sum(u.get("dl") or 0 for u in ups)
+        if dl_total:
+            aur_n = sum(1 for u in shown if u["source"] == "AUR")
+            extra = tr(" + {n} AUR-Pakete (werden gebaut)").format(n=aur_n) if aur_n else ""
+            lines.append(f'<span style="color:{COLORS["muted"]}">' + tr("Download gesamt") + f': {fmt_bytes(dl_total)}{extra}</span>')
         self.major_note.setTextFormat(Qt.RichText)
         self.major_note.setText("<br>".join(lines))
         self.major_note.setVisible(bool(lines))
@@ -3137,8 +3160,8 @@ class UpdaterTab(Page):
 
     def _reset_columns(self):
         hh = self.table.horizontalHeader()
-        for visual in range(hh.count()):
-            hh.moveSection(hh.visualIndex(visual), visual)
+        for visual, logical in enumerate(self.DEFAULT_ORDER):
+            hh.moveSection(hh.visualIndex(logical), visual)
         self.hidden_cols = set()
         for c in range(len(self.COLS)):
             self.table.setColumnHidden(c, False)
@@ -3182,6 +3205,8 @@ class UpdaterTab(Page):
                         continue
                     m = meta.get((u["source"], u["name"]), {})
                     u["ts"], u["who"], u["url"] = m.get("ts", 0), m.get("who", ""), m.get("url", "")
+                    if m.get("dl") and not u.get("dl"):
+                        u["dl"], u["size"] = m["dl"], m.get("size", 0)
                 self._save_cache()
                 self._render(light=True)
             ui(apply)
@@ -3351,15 +3376,17 @@ class UpdaterTab(Page):
                 fp_parts = []
                 for remote in remotes:
                     r2 = subprocess.run(["flatpak", "remote-ls", "--updates",
-                                         "--columns=application,version,branch,arch", remote],
+                                         "--columns=application,version,branch,arch,download-size,installed-size",
+                                         remote],
                                         capture_output=True, text=True)
                     if r2.stdout.strip():
                         fp_parts.append(f"[{remote}]\n{r2.stdout.strip()}")
                         for line in r2.stdout.splitlines():
-                            cols = [c.strip() for c in line.split("\t")] + ["", "", "", ""]
+                            cols = [c.strip() for c in line.split("\t")] + [""] * 6
                             if cols[0]:
                                 found.append(("Flatpak", cols[0], "—", cols[1] or cols[2] or "—",
-                                              {"remote": remote, "branch": cols[2], "arch": cols[3]}))
+                                              {"remote": remote, "branch": cols[2], "arch": cols[3],
+                                               "dl": parse_size(cols[4]), "size": parse_size(cols[5])}))
                 parts.append("== Flatpak ==\n" + ("\n".join(fp_parts) if fp_parts else "Keine Updates verfügbar."))
             else:
                 parts.append("== Flatpak ==\nflatpak nicht installiert.")

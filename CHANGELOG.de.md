@@ -2,6 +2,10 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.10.2
+
+- Neu: **Downloadgröße pro Update** in einer neuen Spalte „Größe“ (sortierbar, ausblendbar). Pacman und Flatpak zeigen die Downloadgröße, der Tooltip auch die installierte Größe; AUR-Pakete werden gebaut und zeigen „—“. Über der Tabelle: Gesamt-Download der angezeigten Quellen.
+
 ## 1.10.1
 
 - Neu: **`tools/setup-signing.sh`** richtet die Paket-Signatur in einem Schritt ein (Schlüssel erzeugen, Fingerabdruck ins Repository, GitHub-Secret setzen). Anleitung in `docs/SIGNING.md`, dort auch, was bestehende Installationen beim ersten signierten Release tun müssen.

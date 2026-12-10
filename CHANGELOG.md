@@ -2,6 +2,10 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.10.2
+
+- New: **download size per update** in a new “Size” column (sortable, hideable). Pacman and Flatpak show the download size, the tooltip also the installed size; AUR packages are built locally and show “—”. Above the table: total download of the shown sources.
+
 ## 1.10.1
 
 - New: **`tools/setup-signing.sh`** sets up package signing in one step (create the key, put the fingerprint into the repository, set the GitHub secret). Instructions in `docs/SIGNING.md`, including what existing installations have to do at the first signed release.
