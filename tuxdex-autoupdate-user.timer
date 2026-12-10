@@ -1,0 +1,10 @@
+[Unit]
+Description=Tuxdex automatic updates (user)
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=15min
+
+[Install]
+WantedBy=timers.target

@@ -727,7 +727,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.11.0"
+APP_VERSION = "1.12.0"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -2385,6 +2385,196 @@ class MirrorDialog(QDialog):
         ], self.log, on_all_done=done)
 
 
+_AUTOUPDATE_LIB = None
+
+
+def autoupdate_lib():
+    """tuxdex_autoupdate.py laden (liegt neben tuxdex.py). None, wenn sie fehlt."""
+    global _AUTOUPDATE_LIB
+    if _AUTOUPDATE_LIB is None:
+        import importlib.util
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tuxdex_autoupdate.py")
+        try:
+            spec = importlib.util.spec_from_file_location("tuxdex_autoupdate", path)
+            _AUTOUPDATE_LIB = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(_AUTOUPDATE_LIB)
+        except Exception:
+            log_caught("autoupdate_lib")
+            _AUTOUPDATE_LIB = False
+    return _AUTOUPDATE_LIB or None
+
+
+AUTOUPDATE_STATES = {"ok": "aktualisiert", "none": "keine Updates", "held": "angehalten", "skipped": "übersprungen",
+                     "error": "Fehler"}
+AUTOUPDATE_SOURCES = {"pacman": "Pacman", "aur": "AUR", "flatpak": "Flatpak"}
+
+
+def autoupdate_status_lines(statuses):
+    """Anzeigezeilen „Pacman: aktualisiert – 3 Pakete aktualisiert (10.12.2026 04:02)“ aus den Status-Dateien."""
+    lines = []
+    for st in statuses:
+        when = datetime.fromtimestamp(st["time"]).strftime("%d.%m.%Y %H:%M") if isinstance(st.get("time"), int) else ""
+        for src, r in (st.get("results") or {}).items():
+            if isinstance(r, dict) and src in AUTOUPDATE_SOURCES:
+                state = tr(AUTOUPDATE_STATES.get(r.get("state"), "?"))
+                held = (": " + ", ".join(map(str, r.get("held", [])[:6]))) if r.get("held") else ""
+                lines.append(f"{AUTOUPDATE_SOURCES[src]}: {state}{held} ({when}) – {r.get('detail', '')}")
+    return lines
+
+
+class AutoUpdateDialog(QDialog):
+    """Automatische Updates pro Quelle (pacman / AUR / Flatpak) über systemd-Timer."""
+
+    WEEKDAY_NAMES = (("Mon", "Montag"), ("Tue", "Dienstag"), ("Wed", "Mittwoch"), ("Thu", "Donnerstag"),
+                     ("Fri", "Freitag"), ("Sat", "Samstag"), ("Sun", "Sonntag"))
+
+    def __init__(self, parent, log):
+        super().__init__(parent)
+        self.au = autoupdate_lib()
+        self.setWindowTitle("Automatische Updates")
+        self.log = log
+        self.run = None
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(28, 24, 28, 20)
+        lay.setSpacing(10)
+        spacer = QWidget()
+        spacer.setFixedSize(600, 0)
+        lay.addWidget(spacer)
+        lay.addWidget(Label("Automatische Updates", "DialogTitle"))
+        self.available = bool(self.au) and os.path.exists(self.au.SYSTEM_UNIT_FILE)
+        if not self.available:
+            lay.addWidget(Label("Automatische Updates brauchen die Tuxdex-Paketinstallation (systemd-Timer). Installiere "
+                                "Tuxdex mit dem Installationsbefehl aus der README als Paket, dann steht die Funktion "
+                                "hier zur Verfügung.", "Muted", wrap=True))
+            lay.addWidget(Button("Schließen", "primary", self.accept))
+            return
+        cfg = self.au.load_config(self.au.USER_CONFIG)
+        lay.addWidget(Label("Welche Quellen dürfen sich selbst aktualisieren?", "Muted", wrap=True))
+        self.cb_pacman = QCheckBox("Pacman (Systempakete, als root)")
+        self.cb_flatpak = QCheckBox("Flatpak (System und Benutzer)" if which("flatpak") else "Flatpak (nicht installiert)")
+        self.cb_aur = QCheckBox("AUR (als Benutzer, braucht sudo ohne Passwort)")
+        self.cb_flatpak.setEnabled(bool(which("flatpak")))
+        self.cb_aur.setEnabled(bool(installed_aur_helpers()))
+        for cb, key in ((self.cb_pacman, "pacman"), (self.cb_flatpak, "flatpak"), (self.cb_aur, "aur")):
+            cb.setChecked(cfg[key] and cb.isEnabled())
+            lay.addWidget(cb)
+        lay.addWidget(Label("AUR-Pakete werden ohne Durchsicht der Build-Skripte gebaut und installiert. Das kann "
+                            "unbemerkt Schadcode einschleusen – nur für Pakete, denen du vertraust.", "Muted", wrap=True))
+        lay.addSpacing(6)
+        self.cb_system = QCheckBox("Kernel und Basis-System nicht automatisch aktualisieren")
+        self.cb_major = QCheckBox("Hauptversions-Sprünge nicht automatisch aktualisieren")
+        self.cb_ac = QCheckBox("Nur am Netzteil (nicht im Akkubetrieb)")
+        for cb, key in ((self.cb_system, "hold_system"), (self.cb_major, "hold_major"), (self.cb_ac, "only_ac")):
+            cb.setChecked(cfg[key])
+            lay.addWidget(cb)
+        lay.addWidget(Label("Gibt es solche Pakete, wird das Update der Quelle ganz ausgelassen (kein Teil-Update) – "
+                            "du bekommst eine Meldung und aktualisierst dann selbst.", "Muted", wrap=True))
+        lay.addSpacing(6)
+        row = QHBoxLayout()
+        row.setSpacing(10)
+        self.freq = QComboBox()
+        self.freq.addItem("Täglich", "daily")
+        self.freq.addItem("Wöchentlich", "weekly")
+        self.freq.setCurrentIndex(self.freq.findData(cfg["frequency"]))
+        self.day = QComboBox()
+        for k, name in self.WEEKDAY_NAMES:
+            self.day.addItem(name, k)
+        self.day.setCurrentIndex(self.day.findData(cfg["weekday"]))
+        self.hour = QComboBox()
+        for h in range(24):
+            self.hour.addItem(f"{h:02d}", h)
+        self.hour.setCurrentIndex(cfg["hour"])
+        self.minute = QComboBox()
+        for m in (0, 15, 30, 45):
+            self.minute.addItem(f"{m:02d}", m)
+        self.minute.setCurrentIndex(min(range(4), key=lambda i: abs(i * 15 - cfg["minute"])))
+        for caption, w in (("Wie oft", self.freq), ("Wochentag", self.day), ("Stunde", self.hour), ("Minute", self.minute)):
+            row.addLayout(Field(caption, w))
+        row.addStretch(1)
+        lay.addLayout(row)
+        self.freq.currentIndexChanged.connect(lambda _=0: self.day.setEnabled(self.freq.currentData() == "weekly"))
+        self.day.setEnabled(cfg["frequency"] == "weekly")
+        lay.addWidget(Label("Verpasste Läufe (Rechner war aus) werden beim nächsten Start nachgeholt.", "Muted", wrap=True))
+        self.status = Label("", "Muted", wrap=True)
+        lay.addWidget(self.status)
+        self.refresh_status()
+        btns = QHBoxLayout()
+        btns.addStretch(1)
+        btns.addWidget(Button("Abbrechen", "ghost", self.reject))
+        self.btn_save = Button("Speichern", "primary", self.save)
+        btns.addWidget(self.btn_save)
+        lay.addLayout(btns)
+
+    def refresh_status(self):
+        lines = autoupdate_status_lines([self.au.load_status(self.au.SYSTEM_STATE),
+                                         self.au.load_status(self.au.USER_STATE)])
+        self.status.setText(tr("Letzte Läufe") + ":\n" + "\n".join(lines) if lines else tr("Noch kein automatischer Lauf."))
+
+    def collect(self):
+        return self.au.validate_config({
+            "pacman": self.cb_pacman.isChecked(), "flatpak": self.cb_flatpak.isChecked(),
+            "aur": self.cb_aur.isChecked(), "aur_helper": aur_helper(load_settings()) or "",
+            "hold_system": self.cb_system.isChecked(), "hold_major": self.cb_major.isChecked(),
+            "only_ac": self.cb_ac.isChecked(), "frequency": self.freq.currentData(), "weekday": self.day.currentData(),
+            "hour": self.hour.currentData(), "minute": self.minute.currentData()})
+
+    def steps_for(self, cfg, tmpdir):
+        """Befehle zum Speichern: Konfiguration, Zeitplan und Timer ein-/ausschalten (System mit sudo, Benutzer ohne)."""
+        au = self.au
+        conf, drop = os.path.join(tmpdir, "autoupdate.json"), os.path.join(tmpdir, "schedule.conf")
+        with open(conf, "w", encoding="utf-8") as f:
+            json.dump(cfg, f, indent=2)
+        with open(drop, "w", encoding="utf-8") as f:
+            f.write(au.timer_dropin(cfg))
+        sys_on = cfg["pacman"] or cfg["flatpak"]
+        user_on = cfg["aur"] or cfg["flatpak"]
+        sdir = "/etc/systemd/system/" + au.SYSTEM_TIMER + ".d"
+        udir = os.path.expanduser("~/.config/systemd/user/" + au.USER_TIMER + ".d")
+        os.makedirs(os.path.dirname(au.USER_CONFIG), exist_ok=True)
+        os.makedirs(udir, exist_ok=True)
+        shutil.copyfile(conf, au.USER_CONFIG)
+        shutil.copyfile(drop, os.path.join(udir, "schedule.conf"))
+        steps = [
+            {"cmd": ["install", "-D", "-m", "644", conf, au.SYSTEM_CONFIG], "needs_sudo": True,
+             "label": f"sudo install -D -m 644 <Einstellungen> {au.SYSTEM_CONFIG}"},
+            {"cmd": ["install", "-D", "-m", "644", drop, sdir + "/schedule.conf"], "needs_sudo": True,
+             "label": f"sudo install -D -m 644 <Zeitplan> {sdir}/schedule.conf"},
+            {"cmd": ["systemctl", "daemon-reload"], "needs_sudo": True, "label": "sudo systemctl daemon-reload"},
+            {"cmd": ["systemctl", "enable" if sys_on else "disable", "--now", au.SYSTEM_TIMER], "needs_sudo": True,
+             "label": f"sudo systemctl {'enable' if sys_on else 'disable'} --now {au.SYSTEM_TIMER}"},
+            {"cmd": ["systemctl", "--user", "daemon-reload"], "label": "systemctl --user daemon-reload"},
+            {"cmd": ["systemctl", "--user", "enable" if user_on else "disable", "--now", au.USER_TIMER],
+             "label": f"systemctl --user {'enable' if user_on else 'disable'} --now {au.USER_TIMER}"},
+        ]
+        return steps
+
+    def save(self):
+        if self.run is not None:
+            return
+        cfg = self.collect()
+        if cfg["aur"] and not ask_confirm(
+                self, "AUR automatisch aktualisieren",
+                "AUR-Pakete werden ohne Durchsicht der Build-Skripte gebaut und mit sudo installiert. Das ist ein "
+                "Sicherheitsrisiko. Trotzdem aktivieren?", "Aktivieren", danger=True):
+            return
+        if not self.parent().app.priv.ensure(self):
+            return
+        tmpdir = tempfile.mkdtemp(prefix="tuxdex-au-")
+        try:
+            steps = self.steps_for(cfg, tmpdir)
+        except OSError as e:
+            show_error(self, "Automatische Updates", str(e))
+            return
+        self.btn_save.setEnabled(False)
+
+        def done():
+            self.run = None
+            shutil.rmtree(tmpdir, ignore_errors=True)
+            self.accept()
+            self.parent().app.set_status("Automatische Updates gespeichert.")
+        self.run = run_sequence(steps, self.log, on_all_done=done)
+
+
 class _MirrorSignals(QObject):
     result = Signal(int, dict)
 
@@ -3112,6 +3302,8 @@ class UpdaterTab(Page):
         src.body.addWidget(self.btn_update)
         self.btn_check = Button("Auf Updates prüfen", "ghost", self.check_updates)
         src.body.addWidget(self.btn_check)
+        src.body.addWidget(Button("Automatische Updates …", "ghost", self.open_autoupdate,
+                                  "Pacman, AUR und Flatpak selbstständig aktualisieren lassen"))
         src.body.addWidget(Button("Spiegelserver …", "ghost", self.open_mirrors,
                                   "Schnellsten Spiegelserver messen und wählen – oder automatisch sortieren"))
         self.btn_cancel = Button("Update abbrechen", "danger", self.cancel_update)
@@ -3520,6 +3712,9 @@ class UpdaterTab(Page):
                                   "label": "sudo pacman -Sy --needed archlinux-keyring"}], self.log, on_all_done=done)
 
     # ---- laufendes Update: erledigte Pakete verschwinden aus der Liste -------
+
+    def open_autoupdate(self):
+        AutoUpdateDialog(self, self.log).exec()
 
     def open_mirrors(self):
         MirrorDialog(self, self.log).exec()
@@ -17569,7 +17764,7 @@ DEFAULT_REPO = "VoxellabDE/Tuxdex"   # GitHub-Repository für Updates (in den Ei
 DEFAULT_BRANCH = "main"
 
 # Dateien, die im selben Ordner wie tuxdex.py liegen müssen (das Paket installiert sie nach /usr/lib/tuxdex)
-SCRIPT_SIBLINGS = ("tuxdex_i18n.py", "tuxdex_fans.py")
+SCRIPT_SIBLINGS = ("tuxdex_i18n.py", "tuxdex_fans.py", "tuxdex_autoupdate.py")
 
 # Signatur der Release-Pakete. Beides setzt `tools/release.py key <datei.asc>` – von Hand nichts eintragen.
 # Solange der Fingerabdruck leer ist, sind die Pakete nicht signiert und Updates laufen wie bisher (Bau aus dem

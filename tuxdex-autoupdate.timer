@@ -1,0 +1,11 @@
+[Unit]
+Description=Tuxdex automatic updates (system)
+
+[Timer]
+# The schedule is overridden by the drop-in that Tuxdex writes (timer.d/schedule.conf)
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=15min
+
+[Install]
+WantedBy=timers.target

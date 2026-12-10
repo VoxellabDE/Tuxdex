@@ -69,7 +69,7 @@ jobs:
         # Jede Datei, die tuxdex.py zur Laufzeit neben sich erwartet, muss im Paket liegen
         run: |
           pkg=$(ls tuxdex-*.pkg.tar.zst | head -n1)
-          for f in usr/lib/tuxdex/tuxdex.py usr/lib/tuxdex/tuxdex_i18n.py usr/lib/tuxdex/tuxdex_fans.py usr/lib/systemd/system/tuxdex-fans.service usr/bin/tuxdex; do
+          for f in usr/lib/tuxdex/tuxdex.py usr/lib/tuxdex/tuxdex_i18n.py usr/lib/tuxdex/tuxdex_fans.py usr/lib/tuxdex/tuxdex_autoupdate.py usr/lib/systemd/system/tuxdex-fans.service usr/lib/systemd/system/tuxdex-autoupdate.service usr/lib/systemd/system/tuxdex-autoupdate.timer usr/lib/systemd/user/tuxdex-autoupdate-user.service usr/lib/systemd/user/tuxdex-autoupdate-user.timer usr/bin/tuxdex; do
             tar --force-local -tf "$pkg" "$f" >/dev/null || { echo "::error::$f fehlt im Paket"; exit 1; }
           done
 

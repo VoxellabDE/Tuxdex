@@ -2,6 +2,10 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.12.0
+
+- New: **automatic updates** (button “Automatic updates …” in the updater). Choose per source whether Pacman, AUR or Flatpak may update itself, plus schedule (daily/weekly, time) via systemd timers (also catches up missed runs). Safety: kernel/base system and major version jumps can be held back – then the whole source is skipped (never a partial update) and the status shows what is held. Only on AC power by default, never while pacman is locked. AUR needs passwordless sudo and is clearly marked as a risk. Last runs are shown in the dialog. Needs the package installation.
+
 ## 1.11.0
 
 - New: **mirror servers** – button “Mirror servers …” in the updater. Measures response time and speed of all servers in `/etc/pacman.d/mirrorlist`, puts the chosen one first (the old list is backed up as `mirrorlist.tuxdex.bak`) or sorts the list automatically (`cachyos-rate-mirrors` or `reflector`, optionally per country; offers to install `reflector`).

@@ -593,3 +593,52 @@ def test_mirror_dialog_lists_and_measures(tx, qapp, tmp_path, monkeypatch):
     finally:
         dlg.deleteLater()
         _pump(qapp, 0.1)
+
+
+def test_autoupdate_dialog_steps_and_status(tx, qapp, tmp_path, monkeypatch):
+    tx.set_language("de")
+    au = tx.autoupdate_lib()
+    assert au is not None
+    for n, v in (("USER_CONFIG", "u/autoupdate.json"), ("USER_STATE", "u/state.json"), ("SYSTEM_STATE", "s/state.json")):
+        monkeypatch.setattr(au, n, str(tmp_path / v))
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    unit = tmp_path / "unit.service"
+    unit.write_text("")
+    monkeypatch.setattr(au, "SYSTEM_UNIT_FILE", str(unit))
+    monkeypatch.setattr(tx, "which", lambda n: "/usr/bin/" + n)
+    au.write_json(au.SYSTEM_STATE, {"time": 1796000000, "mode": "system", "results": {
+        "pacman": {"state": "held", "detail": "Angehalten", "held": ["linux"]}}})
+
+    class Log:
+        pass
+    dlg = tx.AutoUpdateDialog(None, Log())
+    try:
+        assert dlg.available and "linux" in dlg.status.text() and "angehalten" in dlg.status.text()
+        dlg.cb_pacman.setChecked(True)
+        dlg.cb_flatpak.setChecked(False)
+        dlg.cb_aur.setChecked(False)
+        dlg.freq.setCurrentIndex(dlg.freq.findData("weekly"))
+        dlg.day.setCurrentIndex(dlg.day.findData("Wed"))
+        cfg = dlg.collect()
+        assert cfg["pacman"] and cfg["frequency"] == "weekly" and cfg["weekday"] == "Wed" and cfg["only_ac"]
+        steps = dlg.steps_for(cfg, str(tmp_path))
+        text = [" ".join(s["cmd"]) for s in steps]
+        assert any("enable --now tuxdex-autoupdate.timer" in t for t in text)
+        assert any("disable --now tuxdex-autoupdate-user.timer" in t for t in text)             # AUR+Flatpak aus → Benutzer-Timer aus
+        assert [s.get("needs_sudo", False) for s in steps] == [True, True, True, True, False, False]
+        assert "Wed *-*-* 04:00:00" in (tmp_path / "home/.config/systemd/user/tuxdex-autoupdate-user.timer.d/schedule.conf").read_text()
+        assert au.load_config(au.USER_CONFIG)["pacman"] is True
+    finally:
+        dlg.deleteLater()
+        _pump(qapp, 0.1)
+
+
+def test_autoupdate_dialog_without_package_install(tx, qapp, tmp_path, monkeypatch):
+    au = tx.autoupdate_lib()
+    monkeypatch.setattr(au, "SYSTEM_UNIT_FILE", str(tmp_path / "gibt-es-nicht"))
+    dlg = tx.AutoUpdateDialog(None, object())
+    try:
+        assert not dlg.available
+    finally:
+        dlg.deleteLater()
+        _pump(qapp, 0.1)

@@ -1,6 +1,6 @@
 # Maintainer: PyloGER (Voxellab) <contact@voxellab.de>
 pkgname=tuxdex
-pkgver=1.11.0
+pkgver=1.12.0
 epoch=1
 pkgrel=1
 pkgdesc="Graphical system management for Arch Linux: updates, software, backup, Flatpak permissions, disks, storage, task manager, antivirus, security & Mullvad VPN"
@@ -34,7 +34,12 @@ source=(
         tuxdex.py
         tuxdex_i18n.py
         tuxdex_fans.py
+        tuxdex_autoupdate.py
         tuxdex-fans.service
+        tuxdex-autoupdate.service
+        tuxdex-autoupdate.timer
+        tuxdex-autoupdate-user.service
+        tuxdex-autoupdate-user.timer
         tuxdex
         tuxdex.desktop
         tuxdex.svg
@@ -46,10 +51,15 @@ source=(
         tuxdex-256.png
         tuxdex-512.png
         LICENSE)
-sha256sums=('aaed31e727025d381dab2814a25b11d59e9e45c308d8ebbb9e42ae7a789da601'
-            'd6a3330f63a3b59cb80d982adc205dff5af88540b784a889f82ace3c1555d68e'
+sha256sums=('0e9f2ab55b1e6c9d07dc0e4728dad48ef98087e9f84e396580da63c608b802d8'
+            'c9d9c9cd8392811f5ee00da246214e8b5707478dd57373be17e6d8974d5b4f8b'
             'b31eb0aae1dca06b33924d2f3be5d465b3ceccd5e86d0249770c681915641a08'
+            '2ab317ad8951f834986f7382e9cd13ec88905f79e9fa3c282cf7b94065c4500f'
             'd3600ce960ed7e68e49cdfbdcb15bfd9b9b1511286fe65d41d86ca219d815c4d'
+            '0901281961daa8ac0b8a6f6b8def5a7cf93fcc582a1056866e63101e6c2e73a4'
+            '0e3b9b9fd84f69d4e512a27d2eb74b435c41d88c8ccd3871a52e52659c1ddecc'
+            'f78cb7f6fe39506f562f866a0c506545196aa292380841b00ba067588b288a7a'
+            '3c5369f59e8f88c2cbcb21d18b1e2ee10c8f37adb5ae56670c067c0c83ce742b'
             '27c40e4efe990d8cc8e5e3484caab4dfb6c4577e04c9dc1ae903344440f19519'
             'e973c94cf05241e022d98334dce6b69ee2bb01b181b62dffb3fb149d55851eeb'
             '8f26609520915020bbd6da6d90bf3cbf59b8d8eb223072ad53cee0e0d2bdb010'
@@ -66,7 +76,12 @@ package() {
     install -Dm755 tuxdex.py "$pkgdir/usr/lib/$pkgname/tuxdex.py"
     install -Dm644 tuxdex_i18n.py "$pkgdir/usr/lib/$pkgname/tuxdex_i18n.py"
     install -Dm644 tuxdex_fans.py "$pkgdir/usr/lib/$pkgname/tuxdex_fans.py"
+    install -Dm644 tuxdex_autoupdate.py "$pkgdir/usr/lib/$pkgname/tuxdex_autoupdate.py"
     install -Dm644 tuxdex-fans.service "$pkgdir/usr/lib/systemd/system/tuxdex-fans.service"
+    install -Dm644 tuxdex-autoupdate.service "$pkgdir/usr/lib/systemd/system/tuxdex-autoupdate.service"
+    install -Dm644 tuxdex-autoupdate.timer "$pkgdir/usr/lib/systemd/system/tuxdex-autoupdate.timer"
+    install -Dm644 tuxdex-autoupdate-user.service "$pkgdir/usr/lib/systemd/user/tuxdex-autoupdate-user.service"
+    install -Dm644 tuxdex-autoupdate-user.timer "$pkgdir/usr/lib/systemd/user/tuxdex-autoupdate-user.timer"
     install -Dm755 tuxdex "$pkgdir/usr/bin/tuxdex"
     install -Dm644 tuxdex.desktop "$pkgdir/usr/share/applications/tuxdex.desktop"
     install -Dm644 tuxdex.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/tuxdex.svg"

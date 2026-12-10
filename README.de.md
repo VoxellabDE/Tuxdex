@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.11.0--beta-2fb3a3">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.12.0--beta-2fb3a3">
   <img alt="Lizenz" src="https://img.shields.io/badge/lizenz-GPL--3.0-2fb3a3">
   <img alt="Für Arch Linux" src="https://img.shields.io/badge/f%C3%BCr-Arch%20Linux-1793d1">
   <img alt="Python" src="https://img.shields.io/badge/python-3.11%2B-3776ab">
@@ -57,7 +57,7 @@ Tuxdex ist ein **Baukasten**: Unter **Einstellungen → Module** wählst du selb
 
 | Modul | Was es kann |
 |---|---|
-| **Updates** | Prüft beim Start automatisch auf Updates (pacman, AUR über paru, yay oder pikaur – wählbar, Flatpak – abschaltbar) und zeigt die Anzahl am Tab und unten rechts · Tabelle mit **Erscheinungsdatum** und **Herausgeber/Betreuer** (als Link zum Überprüfen), per Klick auf die Überschrift sortierbar, Spalten umsortier- und ausblendbar · deine Quellen-Auswahl wird gemerkt · einspielen per Klick · **Major-Updates** und Kernel/System-Pakete werden markiert · Neustart-Hinweis · Prüfergebnis bleibt nach dem Schließen erhalten |
+| **Updates** | Prüft beim Start automatisch auf Updates (pacman, AUR über paru, yay oder pikaur – wählbar, Flatpak – abschaltbar) und zeigt die Anzahl am Tab und unten rechts · Tabelle mit **Erscheinungsdatum** und **Herausgeber/Betreuer** (als Link zum Überprüfen), per Klick auf die Überschrift sortierbar, Spalten umsortier- und ausblendbar · deine Quellen-Auswahl wird gemerkt · einspielen per Klick · **Major-Updates** und Kernel/System-Pakete werden markiert · Neustart-Hinweis · Prüfergebnis bleibt nach dem Schließen erhalten · **Downloadgröße pro Update** samt Summe · **Spiegelserver**: messen und wählen oder automatisch sortieren · **automatische Updates** pro Quelle (Pacman, AUR, Flatpak) mit Zeitplan – Kernel/System und Hauptversions-Sprünge lassen sich zurückhalten (kein Teil-Update) |
 | **Einrichten** | Basics mit einem Klick: Schriften für Office-Dokumente, Audio-/Video-Codecs, Energieprofile · **Standard-Apps** festlegen · **Spiele-Setup** (Steam, GameMode, MangoHud, Lutris, Heroic, Bottles, Wine, 32-Bit-Unterstützung) · **Ersatz für Windows-Programme**: „Photoshop“, „Office“ & Co. eingeben, Linux-Alternative direkt installieren |
 | **Software** | **Beliebte Programme** nach Kategorie zum direkten Installieren (Discord, Signal, Thunderbird, OBS, Obsidian, KeePassXC, VS Code …) mit Fortschritt und „Starten“ · Alle Pakete mit Icon, Version, Größe, Quelle/Ort und Installationsdatum · per Kästchen auswählen und gemeinsam deinstallieren · installieren aus pacman, AUR (paru oder yay) oder Flathub |
 | **Flatpak** | Rechte jeder Flatpak-App per Schalter – Netzwerk, Dateien & Ordner, Geräte, Ton, Bildschirm, Umgebungsvariablen, Portal-Freigaben · Regeln für alle Apps · riskante Rechte sind markiert, Änderungen hervorgehoben · Flathub einrichten, Apps starten, aktualisieren, deinstallieren |
@@ -283,6 +283,7 @@ Programme aus „Einrichten“ (Steam, Lutris, Schriften, Codecs …) installier
 tuxdex.py              Die Anwendung
 tuxdex_i18n.py         Englischer Sprachkatalog (nur Daten)
 tuxdex_fans.py         Lüftersteuerung: Erkennung, Kurven und Hintergrunddienst
+tuxdex_autoupdate.py   Automatische Updates: Zeitplan, Haltegründe und der Timer-Lauf
 tuxdex-fans.service    systemd-Dienst für die Lüftersteuerung
 tuxdex                 Startskript für /usr/bin
 tuxdex.desktop         Eintrag im Anwendungsmenü

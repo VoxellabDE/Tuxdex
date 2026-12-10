@@ -1,0 +1,9 @@
+[Unit]
+Description=Tuxdex automatic updates (user: AUR and user Flatpaks)
+Documentation=https://github.com/VoxellabDE/Tuxdex
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/lib/tuxdex/tuxdex_autoupdate.py --user
+Nice=19

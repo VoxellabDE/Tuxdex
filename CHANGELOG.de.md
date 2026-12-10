@@ -2,6 +2,10 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.12.0
+
+- Neu: **Automatische Updates** (Knopf „Automatische Updates …“ im Updater). Pro Quelle wählbar, ob Pacman, AUR oder Flatpak sich selbst aktualisieren dürfen, dazu Zeitplan (täglich/wöchentlich, Uhrzeit) über systemd-Timer (verpasste Läufe werden nachgeholt). Sicherheit: Kernel/Basis-System und Hauptversions-Sprünge lassen sich zurückhalten – dann wird die ganze Quelle ausgelassen (nie ein Teil-Update) und der Status zeigt, was angehalten wurde. Standardmäßig nur am Netzteil und nie bei gesperrtem pacman. AUR braucht sudo ohne Passwort und ist deutlich als Risiko markiert. Letzte Läufe zeigt der Dialog an. Braucht die Paketinstallation.
+
 ## 1.11.0
 
 - Neu: **Spiegelserver** – Knopf „Spiegelserver …“ im Updater. Misst Antwortzeit und Tempo aller Server aus `/etc/pacman.d/mirrorlist`, setzt den gewählten an die erste Stelle (die alte Liste wird als `mirrorlist.tuxdex.bak` gesichert) oder sortiert die Liste automatisch (`cachyos-rate-mirrors` oder `reflector`, optional pro Land; bietet die Installation von `reflector` an).
