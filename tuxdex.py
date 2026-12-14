@@ -727,7 +727,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.12.0"
+APP_VERSION = "1.12.1"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -3535,7 +3535,7 @@ class UpdaterTab(Page):
                          f'({names(reboot)}).</span>')
         dl_total = sum(u.get("dl") or 0 for u in ups)
         if dl_total:
-            aur_n = sum(1 for u in shown if u["source"] == "AUR")
+            aur_n = sum(1 for u in ups if u["source"] == "AUR")
             extra = tr(" + {n} AUR-Pakete (werden gebaut)").format(n=aur_n) if aur_n else ""
             lines.append(f'<span style="color:{COLORS["muted"]}">' + tr("Download gesamt") + f': {fmt_bytes(dl_total)}{extra}</span>')
         self.major_note.setTextFormat(Qt.RichText)

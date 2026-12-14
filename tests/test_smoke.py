@@ -464,7 +464,8 @@ def test_updater_sources_sorting_and_links(tx, qapp, tmp_path, monkeypatch):
     d = lambda y, m, day: tx.datetime(y, m, day).timestamp()
     ups = [
         {"source": "Pacman", "name": "screen", "old": "5.0.3-1", "new": "5.0.3-2", "kind": "", "ts": d(2026, 12, 7),
-         "who": "Antonio Rojas", "url": "https://archlinux.org/packages/extra/x86_64/screen/"},
+         "who": "Antonio Rojas", "url": "https://archlinux.org/packages/extra/x86_64/screen/",
+         "dl": 2 * 1024 ** 2, "size": 10 * 1024 ** 2},
         {"source": "AUR", "name": "kgamma", "old": "6.7.5-1", "new": "6.7.6-1", "kind": "", "ts": d(2026, 11, 1),
          "who": "verwaist", "url": "https://aur.archlinux.org/packages/kgamma"},
         {"source": "Flatpak", "name": "com.discordapp.Discord", "old": "—", "new": "1.0.172", "kind": "",
@@ -483,6 +484,8 @@ def test_updater_sources_sorting_and_links(tx, qapp, tmp_path, monkeypatch):
         assert sorted(names()) == ["com.discordapp.Discord", "kgamma", "paru", "screen"]
         assert tab.table.item(names().index("paru"), 4).text() == "…"                 # Datum wird noch geholt
         assert tab.table.item(names().index("screen"), 4).text() == "07.12.2026"
+        assert "Download gesamt: 2.0 MiB" in tab.major_note.text() and "1 AUR" not in tab.major_note.text() \
+            and "AUR-Pakete" in tab.major_note.text()                                   # Summe mit AUR-Hinweis, kein Absturz
 
         tab.cb_aur.setChecked(False)                                                   # AUR abgewählt → aus der Liste
         assert sorted(names()) == ["com.discordapp.Discord", "screen"] and app.n == 2
