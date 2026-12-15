@@ -4,7 +4,7 @@ import org.kde.plasma.configuration
 ConfigModel {
     ConfigCategory {
         name: "Updates"
-        icon: "update-none"
+        icon: "preferences-desktop-notification-bell"
         source: "configGeneral.qml"
     }
 }

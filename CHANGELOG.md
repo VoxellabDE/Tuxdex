@@ -2,6 +2,11 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.15.1
+
+- Changed: the **Tuxdex Updates** widget is now a real bell (own icon, as large as the panel allows, coloured when updates are waiting, red when kernel/system/major updates are among them).
+- Changed: the **Tuxdex FPS** widget always shows a big value on the desktop (“– FPS” plus the reason while no game runs) and has a button **“Set up MangoHud for all games”** that writes the MangoHud settings (log folder, auto-start) for you – afterwards just start games with `mangohud`.
+
 ## 1.15.0
 
 - New: Plasma widget **“Tuxdex Ping”** – latency to a server of your choice (default 1.1.1.1) as a coloured dot and text: green, yellow or red by thresholds you set; also shows packet loss, min/max and jitter in the popup. Only plain host names/IPs are accepted.

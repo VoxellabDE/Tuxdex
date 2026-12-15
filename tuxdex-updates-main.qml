@@ -17,7 +17,7 @@ PlasmoidItem {
     readonly property string summary: u.error ? u.error
         : (count === 0 ? "System is up to date" : count + (count === 1 ? " update available" : " updates available"))
 
-    Plasmoid.icon: count > 0 ? "software-update-available" : "update-none"
+    Plasmoid.icon: "preferences-desktop-notification-bell"
     toolTipMainText: "Tuxdex Updates"
     toolTipSubText: summary
 
@@ -55,22 +55,32 @@ PlasmoidItem {
     }
 
     compactRepresentation: Item {
-        implicitWidth: Kirigami.Units.iconSizes.smallMedium
-        implicitHeight: Kirigami.Units.iconSizes.smallMedium
-        Layout.minimumWidth: Kirigami.Units.iconSizes.small
-        Layout.minimumHeight: Kirigami.Units.iconSizes.small
+        id: compact
+        // As large as the panel allows (a square), never smaller than a normal tray icon
+        readonly property real side: Math.max(height, Kirigami.Units.iconSizes.medium)
+        implicitWidth: side
+        implicitHeight: side
+        Layout.fillHeight: true
+        Layout.minimumWidth: Kirigami.Units.iconSizes.medium
+        Layout.preferredWidth: side
+        Layout.minimumHeight: Kirigami.Units.iconSizes.medium
 
         Kirigami.Icon {
-            anchors.fill: parent
-            source: root.count > 0 ? "software-update-available" : "update-none"
-            active: hover.containsMouse
+            anchors.centerIn: parent
+            width: Math.min(parent.width, parent.height) * 0.92
+            height: width
+            source: Qt.resolvedUrl("bell.svg")
+            isMask: true
+            color: root.count > 0 ? (root.important ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.highlightColor)
+                                  : Kirigami.Theme.textColor
+            opacity: root.count > 0 ? 1.0 : 0.7
         }
         Rectangle {
             visible: Plasmoid.configuration.showBadge && root.count > 0
             anchors.right: parent.right
             anchors.top: parent.top
-            width: Math.max(height, badgeText.implicitWidth + 4)
-            height: Math.max(parent.height * 0.45, 10)
+            width: Math.max(height, badgeText.implicitWidth + 6)
+            height: Math.max(compact.side * 0.42, 12)
             radius: height / 2
             color: root.important ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.highlightColor
             Text {
@@ -78,14 +88,12 @@ PlasmoidItem {
                 anchors.centerIn: parent
                 text: root.count > 99 ? "99+" : root.count
                 color: Kirigami.Theme.highlightedTextColor
-                font.pixelSize: parent.height * 0.7
+                font.pixelSize: parent.height * 0.72
                 font.bold: true
             }
         }
         MouseArea {
-            id: hover
             anchors.fill: parent
-            hoverEnabled: true
             onClicked: root.expanded = !root.expanded
         }
     }

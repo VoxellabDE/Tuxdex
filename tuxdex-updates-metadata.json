@@ -3,7 +3,7 @@
         "Id": "de.voxellab.tuxdex.updates",
         "Name": "Tuxdex Updates",
         "Description": "Update bell for the panel: shows how many updates are waiting and notifies you",
-        "Icon": "update-none",
+        "Icon": "preferences-desktop-notification-bell",
         "Authors": [{"Name": "Tuxdex"}],
         "License": "GPL-3.0-or-later",
         "Category": "System Information",

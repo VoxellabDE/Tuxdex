@@ -124,3 +124,18 @@ def test_fps_from_mangohud_log(mt, tmp_path):
     now = os.path.getmtime(f)
     assert mt.read_fps((str(d),), now=lambda: now + 1)["fps"] == 143
     assert mt.read_fps((str(d),), now=lambda: now + 60)["error"] == "Kein Spiel aktiv"
+
+
+def test_setup_mangohud_is_idempotent_and_keeps_other_settings(mt, tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    conf = tmp_path / ".config/MangoHud/MangoHud.conf"
+    assert mt.setup_mangohud()["ok"]
+    text = conf.read_text()
+    assert "autostart_log=1" in text and f"output_folder={tmp_path}/.cache/tuxdex/mangohud" in text
+    assert (tmp_path / ".cache/tuxdex/mangohud").is_dir()
+    conf.write_text("fps\ngpu_stats\nautostart_log=5\n# output_folder=/alt\n")
+    assert mt.setup_mangohud()["ok"] and mt.setup_mangohud()["ok"]
+    lines = conf.read_text().splitlines()
+    assert lines.count("autostart_log=1") == 1 and "fps" in lines and "gpu_stats" in lines
+    assert "# output_folder=/alt" in lines and sum(l.startswith("output_folder=") for l in lines) == 1
+    assert (tmp_path / ".config/MangoHud/MangoHud.conf.tuxdex.bak").read_text().startswith("fps")

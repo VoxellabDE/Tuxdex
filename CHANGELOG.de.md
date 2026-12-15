@@ -2,6 +2,11 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.15.1
+
+- Geändert: Das Widget **Tuxdex Updates** ist jetzt eine echte Glocke (eigenes Symbol, so groß wie die Leiste es zulässt, farbig bei wartenden Updates, rot bei Kernel/System/Hauptversionen).
+- Geändert: Das Widget **Tuxdex FPS** zeigt auf dem Desktop immer einen großen Wert (solange kein Spiel läuft „– FPS“ mit Grund) und hat den Knopf **„MangoHud für alle Spiele einrichten“**, der die MangoHud-Einstellungen (Log-Ordner, Autostart) für dich schreibt – danach Spiele einfach mit `mangohud` starten.
+
 ## 1.15.0
 
 - Neu: Plasma-Widget **„Tuxdex Ping“** – Latenz zu einem Server deiner Wahl (Standard 1.1.1.1) als farbiger Punkt mit Text: grün, gelb oder rot nach Schwellwerten, die du einstellst; im Popup zusätzlich Paketverlust, Min/Max und Jitter. Es werden nur einfache Hostnamen/IPs akzeptiert.

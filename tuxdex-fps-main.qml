@@ -21,7 +21,7 @@ PlasmoidItem {
     readonly property string valueText: hasValue
         ? f.fps + " FPS" + (Plasmoid.configuration.showFrametime && f.frametime ? "  " + Math.round(f.frametime * 10) / 10 + " ms" : "")
         : "– FPS"
-    readonly property string setupHint: "Steam launch option:\nMANGOHUD_CONFIG=output_folder=$HOME/.cache/tuxdex/mangohud,autostart_log=1,log_interval=500 mangohud %command%"
+    property string setupMessage: ""
 
     toolTipMainText: "Tuxdex FPS"
     toolTipSubText: hasValue ? valueText : (f.error || "measuring …")
@@ -35,6 +35,22 @@ PlasmoidItem {
                 root.f = JSON.parse(data["stdout"])
             } catch (e) {
                 // keep the previous value if one run fails
+            }
+        }
+    }
+
+    // Runs a command (MangoHud setup) – the source is removed again after it has run
+    P5Support.DataSource {
+        id: launcher
+        engine: "executable"
+        function run(cmd) { connectSource(cmd) }
+        onNewData: function (source, data) {
+            disconnectSource(source)
+            try {
+                var r = JSON.parse(data["stdout"])
+                root.setupMessage = r.ok ? "Done – MangoHud now writes a log for every game. Restart the game." : ("Failed: " + r.error)
+            } catch (e) {
+                root.setupMessage = "Failed."
             }
         }
     }
@@ -60,26 +76,44 @@ PlasmoidItem {
     }
 
     fullRepresentation: ColumnLayout {
-        Layout.minimumWidth: Kirigami.Units.gridUnit * 20
+        Layout.minimumWidth: Kirigami.Units.gridUnit * 14
+        Layout.minimumHeight: Kirigami.Units.gridUnit * 6
         spacing: Kirigami.Units.smallSpacing
+
+        // Always visible on the desktop: big value (or "– FPS" while no game runs)
         PlasmaComponents.Label {
             text: root.valueText
-            font.pointSize: Kirigami.Theme.defaultFont.pointSize * 2.2
+            font.pointSize: Kirigami.Theme.defaultFont.pointSize * 2.6
+            font.bold: true
             color: root.statusColor
+            Layout.alignment: Qt.AlignHCenter
         }
         PlasmaComponents.Label {
+            text: root.hasValue ? "Game running" : (root.f.error || "measuring …")
+            opacity: 0.7
+            Layout.alignment: Qt.AlignHCenter
+        }
+        PlasmaComponents.Button {
             visible: !root.hasValue
-            text: (root.f.error || "measuring …") + " – FPS are read from MangoHud logs. Add this launch option to your game:"
+            text: "Set up MangoHud for all games"
+            icon.name: "configure"
+            Layout.alignment: Qt.AlignHCenter
+            onClicked: launcher.run("python3 /usr/lib/tuxdex/tuxdex_metrics.py setup-mangohud")
+        }
+        PlasmaComponents.Label {
+            visible: root.setupMessage !== ""
+            text: root.setupMessage
             wrapMode: Text.WordWrap
             Layout.fillWidth: true
-            opacity: 0.8
+            horizontalAlignment: Text.AlignHCenter
         }
         PlasmaComponents.Label {
             visible: !root.hasValue
-            text: root.setupHint
-            wrapMode: Text.WrapAnywhere
-            font.family: "monospace"
+            text: "Needs the package mangohud. Start games with  mangohud %command%  (Steam) or  mangohud ./game."
+            wrapMode: Text.WordWrap
             Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
+            opacity: 0.7
         }
     }
 }

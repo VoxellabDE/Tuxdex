@@ -262,6 +262,40 @@ def read_fps(dirs=MANGOHUD_DIRS, now=time.time, max_age=6.0):
     return res
 
 
+MANGOHUD_CONF = "~/.config/MangoHud/MangoHud.conf"
+MANGOHUD_WANTED = {"output_folder": "~/.cache/tuxdex/mangohud", "autostart_log": "1", "log_interval": "500"}
+
+
+def setup_mangohud(conf=MANGOHUD_CONF):
+    """Trägt in die MangoHud-Konfiguration ein, dass jedes Spiel ein Log in Tuxdex' Ordner schreibt. Vorhandene
+    Zeilen anderer Einstellungen bleiben; abweichende Werte der eigenen Schlüssel werden ersetzt (Sicherung .bak)."""
+    conf = os.path.expanduser(conf)
+    wanted = dict(MANGOHUD_WANTED)
+    wanted["output_folder"] = os.path.expanduser(wanted["output_folder"])
+    try:
+        old = open(conf, encoding="utf-8").read() if os.path.exists(conf) else ""
+        lines, seen = [], set()
+        for line in old.splitlines():
+            key = line.split("=", 1)[0].strip()
+            if key in wanted and not line.lstrip().startswith("#"):
+                if key not in seen:
+                    lines.append(f"{key}={wanted[key]}")
+                    seen.add(key)
+                continue
+            lines.append(line)
+        lines += [f"{k}={v}" for k, v in wanted.items() if k not in seen]
+        os.makedirs(os.path.dirname(conf), exist_ok=True)
+        os.makedirs(wanted["output_folder"], exist_ok=True)
+        if old and not os.path.exists(conf + ".tuxdex.bak"):
+            with open(conf + ".tuxdex.bak", "w", encoding="utf-8") as f:
+                f.write(old)
+        with open(conf, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+    except OSError as e:
+        return {"ok": False, "error": str(e)[:100]}
+    return {"ok": True, "conf": conf}
+
+
 def _autoupdate():
     """tuxdex_autoupdate.py (liegt daneben) für die Einstufung der Updates laden."""
     import importlib.util
@@ -320,6 +354,9 @@ def main(argv=None):
         return 0
     if argv[:1] == ["ping"]:
         print(json.dumps(ping_host(argv[1] if len(argv) > 1 else "1.1.1.1")))
+        return 0
+    if argv[:1] == ["setup-mangohud"]:
+        print(json.dumps(setup_mangohud()))
         return 0
     if argv[:1] == ["fps"]:
         print(json.dumps(read_fps()))
