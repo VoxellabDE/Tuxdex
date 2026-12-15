@@ -57,16 +57,33 @@ PlasmoidItem {
     }
 
     // Panel: compact labels, e.g. "CPU 12 %  RAM 40 %  GPU 5 %"
-    compactRepresentation: GridLayout {
-        rows: root.vertical ? root.rows.length : 1
-        columns: root.vertical ? 1 : root.rows.length
-        columnSpacing: Kirigami.Units.largeSpacing
-        rowSpacing: Kirigami.Units.smallSpacing
-        Repeater {
-            model: root.rows
-            delegate: PlasmaComponents.Label {
-                text: modelData.label + " " + modelData.text
-                Layout.alignment: Qt.AlignVCenter
+    compactRepresentation: Item {
+        id: compact
+        implicitWidth: grid.implicitWidth
+        implicitHeight: grid.implicitHeight
+        Layout.minimumWidth: grid.implicitWidth
+        Layout.preferredWidth: grid.implicitWidth
+        Layout.minimumHeight: grid.implicitHeight
+        Layout.preferredHeight: grid.implicitHeight
+
+        GridLayout {
+            id: grid
+            anchors.centerIn: parent
+            rows: root.vertical ? Math.max(1, root.rows.length) : 1
+            columns: root.vertical ? 1 : Math.max(1, root.rows.length)
+            columnSpacing: Kirigami.Units.largeSpacing
+            rowSpacing: Kirigami.Units.smallSpacing
+            Repeater {
+                model: root.rows
+                delegate: PlasmaComponents.Label {
+                    text: modelData.label + " " + modelData.text
+                    Layout.alignment: Qt.AlignVCenter
+                }
+            }
+            // Nothing selected or no answer yet: keep a visible placeholder so the widget can be found in edit mode
+            PlasmaComponents.Label {
+                visible: root.rows.length === 0
+                text: "Tuxdex"
             }
         }
         MouseArea {

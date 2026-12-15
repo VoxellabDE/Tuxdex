@@ -2,6 +2,10 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.13.1
+
+- Fixed: the Plasma widget in the panel had no fixed size (and the click area counted as an extra layout cell), so it could be invisible in the panel and in edit mode. It now has a proper size and a placeholder when nothing is shown.
+
 ## 1.13.0
 
 - New: **Plasma widget “Tuxdex Monitor”** for KDE Plasma 6 (Wayland and X11). Shows CPU usage, CPU temperature, RAM, GPU usage/temperature/VRAM (AMD and NVIDIA) and network speed – as a mini widget in the panel (compact labels) or as a desktop/popup widget with bars. Choose the values and the update interval in the widget settings. Installed with the package; add it via right-click on panel or desktop → “Add Widgets” (log out/in or restart `plasmashell` once). FPS is not included: there is no reliable system-wide FPS source (MangoHud/gamescope would be needed).
