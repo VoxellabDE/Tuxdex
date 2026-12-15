@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+    <kcfgfile name=""/>
+    <group name="General">
+        <entry name="host" type="String"><default>1.1.1.1</default></entry>
+        <entry name="interval" type="Int"><default>5</default><min>2</min><max>120</max></entry>
+        <entry name="greenBelow" type="Int"><default>50</default><min>1</min><max>2000</max></entry>
+        <entry name="yellowBelow" type="Int"><default>120</default><min>1</min><max>5000</max></entry>
+        <entry name="showHost" type="Bool"><default>false</default></entry>
+        <entry name="showLoss" type="Bool"><default>true</default></entry>
+    </group>
+</kcfg>

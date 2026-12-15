@@ -69,7 +69,9 @@ def test_collect_is_json_and_handles_missing_hardware(mt, tmp_path):
 
 
 @pytest.mark.parametrize("prefix,plugin_id", [("widget", "de.voxellab.tuxdex.monitor"),
-                                               ("updates", "de.voxellab.tuxdex.updates")])
+                                               ("updates", "de.voxellab.tuxdex.updates"),
+                                               ("ping", "de.voxellab.tuxdex.ping"),
+                                               ("fps", "de.voxellab.tuxdex.fps")])
 def test_widget_files_are_valid_and_packaged(prefix, plugin_id):
     meta = json.load(open(os.path.join(ROOT, f"tuxdex-{prefix}-metadata.json")))
     assert meta["KPlugin"]["Id"] == plugin_id and meta["KPackageStructure"] == "Plasma/Applet"
@@ -85,3 +87,40 @@ def test_widget_files_are_valid_and_packaged(prefix, plugin_id):
     for f in (f"tuxdex-{prefix}-metadata.json", f"tuxdex-{prefix}-main.xml", f"tuxdex-{prefix}-config.qml",
               f"tuxdex-{prefix}-configGeneral.qml", f"tuxdex-{prefix}-main.qml"):
         assert f"        {f}\n" in pkgbuild and f in pkgbuild.split("package()")[1]
+
+
+def test_ping_parse_and_validation(mt):
+    out = ("3 packets transmitted, 3 received, 0% packet loss, time 402ms\n"
+           "rtt min/avg/max/mdev = 11.1/12.2/14.0/1.1 ms\n")
+    assert mt.parse_ping(out) == {"avg": 12.2, "min": 11.1, "max": 14.0, "jitter": 1.1, "loss": 0.0}
+
+    class P:
+        def __init__(self, text):
+            self.stdout = text
+    assert mt.ping_host("example.org", lambda *a, **k: P(out), have=lambda n: "x")["avg"] == 12.2
+    lost = mt.ping_host("example.org", lambda *a, **k: P("3 packets transmitted, 0 received, 100% packet loss\n"),
+                        have=lambda n: "x")
+    assert lost["avg"] is None and lost["loss"] == 100.0 and lost["error"] == "Keine Antwort"
+    for bad in ("a;rm -rf /", "$(id)", "", "-c1", "a b"):                    # nie an die Shell/ping weitergeben
+        called = []
+        assert mt.ping_host(bad, lambda *a, **k: called.append(a), have=lambda n: "x")["error"] == "Ungültiger Host"
+        assert not called
+    assert "iputils" in mt.ping_host("1.1.1.1", have=lambda n: None)["error"]
+
+
+def test_fps_from_mangohud_log(mt, tmp_path):
+    csv = ("os,cpu,gpu,ram,kernel,driver,cpuscheduler\nArch,AMD,AMD,16000000,7.3,mesa,performance\n"
+           "fps,frametime,cpu_load,gpu_load,cpu_temp,gpu_temp,gpu_core_clock,gpu_mem_clock,gpu_vram_used,gpu_power,ram,swap,process_rss,elapsed\n"
+           "59.9,16.7,20,70,50,60,1500,900,2.1,80,8.1,0,2.0,1000\n"
+           "143.2,6.98,21,71,50,60,1500,900,2.1,80,8.1,0,2.0,2000\n")
+    assert mt.parse_mangohud_csv(csv) == {"fps": 143, "frametime": 6.98}
+    assert mt.parse_mangohud_csv("quatsch") is None
+    d = tmp_path / "mh"
+    d.mkdir()
+    assert "Kein MangoHud-Log" in mt.read_fps((str(d),))["error"]
+    f = d / "game_2026.csv"
+    f.write_text(csv)
+    (d / "game_2026_summary.csv").write_text("x")
+    now = os.path.getmtime(f)
+    assert mt.read_fps((str(d),), now=lambda: now + 1)["fps"] == 143
+    assert mt.read_fps((str(d),), now=lambda: now + 60)["error"] == "Kein Spiel aktiv"

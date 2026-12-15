@@ -2,6 +2,11 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.15.0
+
+- Neu: Plasma-Widget **„Tuxdex Ping“** – Latenz zu einem Server deiner Wahl (Standard 1.1.1.1) als farbiger Punkt mit Text: grün, gelb oder rot nach Schwellwerten, die du einstellst; im Popup zusätzlich Paketverlust, Min/Max und Jitter. Es werden nur einfache Hostnamen/IPs akzeptiert.
+- Neu: Plasma-Widget **„Tuxdex FPS“** – Bildrate des laufenden Spiels, grün/gelb/rot nach Schwellwerten. Die FPS kommen aus MangoHud-Logs (eine systemweite FPS-Quelle gibt es nicht); das Widget zeigt die einzurichtende Steam-Startoption (`MANGOHUD_CONFIG=output_folder=…,autostart_log=1,log_interval=500 mangohud %command%`). Bei uns noch nicht mit echtem MangoHud getestet – bitte melden, falls keine Werte erscheinen.
+
 ## 1.14.0
 
 - Neu: zweites Plasma-Widget **„Tuxdex Updates“** – eine Update-Glocke für die Taskleiste mit der Zahl wartender Pacman-Updates als Zähler, Popup-Liste (Kernel/System und Hauptversionen in Rot), Benachrichtigung bei neuen Updates und den Knöpfen „Tuxdex öffnen“ und „Jetzt prüfen“. Einstellungen: Prüfintervall, Benachrichtigung, Zähler, Listenlänge. Nutzt `checkupdates` (Paket `pacman-contrib`) und ändert nichts am System.

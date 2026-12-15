@@ -1,6 +1,6 @@
 # Maintainer: PyloGER (Voxellab) <contact@voxellab.de>
 pkgname=tuxdex
-pkgver=1.14.0
+pkgver=1.15.0
 epoch=1
 pkgrel=1
 pkgdesc="Graphical system management for Arch Linux: updates, software, backup, Flatpak permissions, disks, storage, task manager, antivirus, security & Mullvad VPN"
@@ -51,6 +51,16 @@ source=(
         tuxdex-updates-config.qml
         tuxdex-updates-configGeneral.qml
         tuxdex-updates-main.qml
+        tuxdex-ping-metadata.json
+        tuxdex-ping-main.xml
+        tuxdex-ping-config.qml
+        tuxdex-ping-configGeneral.qml
+        tuxdex-ping-main.qml
+        tuxdex-fps-metadata.json
+        tuxdex-fps-main.xml
+        tuxdex-fps-config.qml
+        tuxdex-fps-configGeneral.qml
+        tuxdex-fps-main.qml
         tuxdex
         tuxdex.desktop
         tuxdex.svg
@@ -62,11 +72,11 @@ source=(
         tuxdex-256.png
         tuxdex-512.png
         LICENSE)
-sha256sums=('850722f81f16cac7b32a0bccc6fe3ec6fc66a9eb9a455ce4080ddc65ee324763'
+sha256sums=('474611f968c99b0cd4db379fa51a29dd05c7dbdbc1c80059b8c0478b4b6b101d'
             'c9d9c9cd8392811f5ee00da246214e8b5707478dd57373be17e6d8974d5b4f8b'
             'b31eb0aae1dca06b33924d2f3be5d465b3ceccd5e86d0249770c681915641a08'
             '2ab317ad8951f834986f7382e9cd13ec88905f79e9fa3c282cf7b94065c4500f'
-            '653af1fb0fce6e2d1f825ea7468b75e76fb1d3a92237cfc325b5e680003f50ca'
+            '04edd4679388b036a62e262c8941c7d2019bd623f702cd35134ea5c74d52240b'
             'd3600ce960ed7e68e49cdfbdcb15bfd9b9b1511286fe65d41d86ca219d815c4d'
             '0901281961daa8ac0b8a6f6b8def5a7cf93fcc582a1056866e63101e6c2e73a4'
             '0e3b9b9fd84f69d4e512a27d2eb74b435c41d88c8ccd3871a52e52659c1ddecc'
@@ -82,6 +92,16 @@ sha256sums=('850722f81f16cac7b32a0bccc6fe3ec6fc66a9eb9a455ce4080ddc65ee324763'
             '5e50b51a7f8b85c150c07fcad2775dc26fdb7610ffb45d9149d2a9fdb22deb14'
             'df6b74dcb35bc16336ddddbe0bcc101744dfd2e7da76fb0a6523122235462088'
             '2803be92cb68e5166d2fb37cf151bb6df92124a527d5e2b7664dc2a5868ff723'
+            '2d73bbb657d63ebf49460871a9ca5cbd4b4b11b7b80f9754177d04004ba0450d'
+            '55e4615da50da20db027d6de9999d7b7636c6d05036000d2c8772a559385f4ed'
+            'a3c177424bd4867e7b207e8d94d8da74d539aad10bee5e0a49be6ac4746e7d7e'
+            '57602033c8ab01f194c204e3ce36751430232132e50f080c27f8a0ebe594ea11'
+            '6cb8ea00431bde89bd8140411fd2d747d758c271aabef83e5715736c5e921b91'
+            'f645e3b3e79cf7194e433128b42b10a50609900403399b44f577d2b5e7e32c37'
+            '80117f84df08de4cfefe9d46ba4f1189c467bf031b6efcc4284969530238906c'
+            'a67852adffe5d12ccd2c9eda437962319560b18e12a3f8352b718ec77d6dcc42'
+            'ca852a81ba24273fc41c8229b37e46d1e4cd247ee53488538f73d3f54372ec5c'
+            '62c9875487ab2ae2cc92a89b947b93b50ac2e5834fc0d06a8bffc84d028b235b'
             '27c40e4efe990d8cc8e5e3484caab4dfb6c4577e04c9dc1ae903344440f19519'
             'e973c94cf05241e022d98334dce6b69ee2bb01b181b62dffb3fb149d55851eeb'
             '8f26609520915020bbd6da6d90bf3cbf59b8d8eb223072ad53cee0e0d2bdb010'
@@ -112,6 +132,18 @@ package() {
     install -Dm644 tuxdex-updates-config.qml "$_u/contents/ui/config.qml"
     install -Dm644 tuxdex-updates-configGeneral.qml "$_u/contents/ui/configGeneral.qml"
     install -Dm644 tuxdex-updates-main.qml "$_u/contents/ui/main.qml"
+    _p="$pkgdir/usr/share/plasma/plasmoids/de.voxellab.tuxdex.ping"
+    install -Dm644 tuxdex-ping-metadata.json "$_p/metadata.json"
+    install -Dm644 tuxdex-ping-main.xml "$_p/contents/config/main.xml"
+    install -Dm644 tuxdex-ping-config.qml "$_p/contents/ui/config.qml"
+    install -Dm644 tuxdex-ping-configGeneral.qml "$_p/contents/ui/configGeneral.qml"
+    install -Dm644 tuxdex-ping-main.qml "$_p/contents/ui/main.qml"
+    _f="$pkgdir/usr/share/plasma/plasmoids/de.voxellab.tuxdex.fps"
+    install -Dm644 tuxdex-fps-metadata.json "$_f/metadata.json"
+    install -Dm644 tuxdex-fps-main.xml "$_f/contents/config/main.xml"
+    install -Dm644 tuxdex-fps-config.qml "$_f/contents/ui/config.qml"
+    install -Dm644 tuxdex-fps-configGeneral.qml "$_f/contents/ui/configGeneral.qml"
+    install -Dm644 tuxdex-fps-main.qml "$_f/contents/ui/main.qml"
     install -Dm644 tuxdex-fans.service "$pkgdir/usr/lib/systemd/system/tuxdex-fans.service"
     install -Dm644 tuxdex-autoupdate.service "$pkgdir/usr/lib/systemd/system/tuxdex-autoupdate.service"
     install -Dm644 tuxdex-autoupdate.timer "$pkgdir/usr/lib/systemd/system/tuxdex-autoupdate.timer"

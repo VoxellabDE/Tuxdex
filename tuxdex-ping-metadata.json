@@ -1,0 +1,19 @@
+{
+    "KPlugin": {
+        "Id": "de.voxellab.tuxdex.ping",
+        "Name": "Tuxdex Ping",
+        "Description": "Latency to a server of your choice \u2013 green, yellow or red",
+        "Icon": "network-wireless",
+        "Authors": [
+            {
+                "Name": "Tuxdex"
+            }
+        ],
+        "License": "GPL-3.0-or-later",
+        "Category": "System Information",
+        "Version": "1.0",
+        "Website": "https://github.com/VoxellabDE/Tuxdex"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

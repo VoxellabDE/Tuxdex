@@ -1,0 +1,19 @@
+{
+    "KPlugin": {
+        "Id": "de.voxellab.tuxdex.fps",
+        "Name": "Tuxdex FPS",
+        "Description": "Frame rate of the running game (via MangoHud) \u2013 green, yellow or red",
+        "Icon": "applications-games",
+        "Authors": [
+            {
+                "Name": "Tuxdex"
+            }
+        ],
+        "License": "GPL-3.0-or-later",
+        "Category": "System Information",
+        "Version": "1.0",
+        "Website": "https://github.com/VoxellabDE/Tuxdex"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

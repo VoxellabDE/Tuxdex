@@ -9,6 +9,7 @@ Nicht verfügbare Werte sind `null`. Alles wird nur gelesen (/proc, /sys, option
 import glob
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -164,6 +165,103 @@ def fan_rpm(sys_root="/sys"):
     return best
 
 
+HOST_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.:-]{0,100}$")
+
+
+def parse_ping(text):
+    """Ausgabe von `ping` → {avg, min, max, jitter, loss} (ms bzw. %); fehlende Werte None."""
+    out = {"avg": None, "min": None, "max": None, "jitter": None, "loss": None}
+    m = re.search(r"([\d.]+)% packet loss", text or "")
+    if m:
+        out["loss"] = float(m.group(1))
+    m = re.search(r"= ([\d.]+)/([\d.]+)/([\d.]+)/([\d.]+) ms", text or "")
+    if m:
+        out["min"], out["avg"], out["max"], out["jitter"] = (float(x) for x in m.groups())
+    return out
+
+
+def ping_host(host, run=subprocess.run, have=shutil.which):
+    """Latenz zu `host` (3 Pakete). Nur Hostnamen/IPs ohne Sonderzeichen werden angepingt."""
+    res = {"time": int(time.time()), "host": host, "avg": None, "min": None, "max": None, "jitter": None,
+           "loss": None, "error": None}
+    if not HOST_RE.match(host or ""):
+        res["error"] = "Ungültiger Host"
+        return res
+    if not have("ping"):
+        res["error"] = "ping fehlt (Paket iputils)"
+        return res
+    try:
+        p = run(["ping", "-n", "-c", "3", "-i", "0.2", "-W", "2", host], capture_output=True, text=True, timeout=10,
+                env={**os.environ, "LC_ALL": "C"})
+    except (OSError, subprocess.SubprocessError):
+        res["loss"] = 100.0
+        res["error"] = "Zeitüberschreitung"
+        return res
+    res.update(parse_ping(p.stdout))
+    if res["avg"] is None:
+        res["loss"] = 100.0 if res["loss"] is None else res["loss"]
+        res["error"] = "Keine Antwort"
+    return res
+
+
+def parse_mangohud_csv(text):
+    """Letzte Messzeile eines MangoHud-Logs → {fps, frametime} oder None."""
+    lines = [l.strip() for l in (text or "").splitlines() if l.strip()]
+    for i, line in enumerate(lines):
+        if line.startswith("fps,"):
+            cols = line.split(",")
+            for row in reversed(lines[i + 1:]):
+                vals = row.split(",")
+                if len(vals) != len(cols):
+                    continue
+                d = dict(zip(cols, vals))
+                fps, ft = _num(d.get("fps", "")), _num(d.get("frametime", ""))
+                if fps is not None:
+                    return {"fps": round(fps), "frametime": ft}
+            return None
+    return None
+
+
+MANGOHUD_DIRS = ("~/.cache/tuxdex/mangohud", "/tmp/MangoHud")
+
+
+def read_fps(dirs=MANGOHUD_DIRS, now=time.time, max_age=6.0):
+    """FPS des laufenden Spiels aus dem neuesten MangoHud-Log (nur wenn er gerade noch beschrieben wird)."""
+    res = {"time": int(now()), "fps": None, "frametime": None, "error": None}
+    files = []
+    for d in dirs:
+        for f in glob.glob(os.path.join(os.path.expanduser(d), "*.csv")):
+            if not f.endswith("_summary.csv"):
+                try:
+                    files.append((os.path.getmtime(f), f))
+                except OSError:
+                    pass
+    if not files:
+        res["error"] = "Kein MangoHud-Log gefunden"
+        return res
+    mtime, newest = max(files)
+    if now() - mtime > max_age:
+        res["error"] = "Kein Spiel aktiv"
+        return res
+    try:
+        with open(newest, "rb") as f:
+            f.seek(0, os.SEEK_END)
+            f.seek(max(0, f.tell() - 65536))
+            tail = f.read().decode("utf-8", "replace")
+            f.seek(0)
+            head = f.read(4096).decode("utf-8", "replace")
+    except OSError:
+        res["error"] = "Log nicht lesbar"
+        return res
+    header = next((l for l in head.splitlines() if l.startswith("fps,")), "")
+    got = parse_mangohud_csv(header + "\n" + "\n".join(tail.splitlines()[1:]))
+    if got:
+        res.update(got)
+    else:
+        res["error"] = "Noch keine Messwerte"
+    return res
+
+
 def _autoupdate():
     """tuxdex_autoupdate.py (liegt daneben) für die Einstufung der Updates laden."""
     import importlib.util
@@ -219,6 +317,12 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] == ["updates"]:
         print(json.dumps(check_updates()))
+        return 0
+    if argv[:1] == ["ping"]:
+        print(json.dumps(ping_host(argv[1] if len(argv) > 1 else "1.1.1.1")))
+        return 0
+    if argv[:1] == ["fps"]:
+        print(json.dumps(read_fps()))
         return 0
     sample = 0.3
     if argv[:1] == ["--sample"] and len(argv) > 1:
