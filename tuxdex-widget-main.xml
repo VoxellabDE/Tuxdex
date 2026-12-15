@@ -11,6 +11,12 @@
         <entry name="showGpuTemp" type="Bool"><default>false</default></entry>
         <entry name="showVram" type="Bool"><default>false</default></entry>
         <entry name="showNet" type="Bool"><default>false</default></entry>
+        <entry name="showBattery" type="Bool"><default>false</default></entry>
+        <entry name="showFan" type="Bool"><default>false</default></entry>
+        <entry name="showLabels" type="Bool"><default>true</default></entry>
+        <entry name="showBars" type="Bool"><default>true</default></entry>
+        <entry name="warnAbove" type="Int"><default>85</default><min>0</min><max>100</max></entry>
+        <entry name="fontScale" type="Int"><default>100</default><min>50</min><max>250</max></entry>
         <entry name="interval" type="Int"><default>2</default><min>1</min><max>60</max></entry>
     </group>
 </kcfg>

@@ -2,11 +2,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Tuxdex – Messwerte für das Plasma-Widget (ohne Qt, nur Standardbibliothek).
 
-Gibt eine JSON-Zeile mit CPU, RAM, GPU und Netzwerk aus: `python3 tuxdex_metrics.py [--sample SEKUNDEN]`.
+Gibt eine JSON-Zeile mit CPU, RAM, GPU und Netzwerk aus: `python3 tuxdex_metrics.py [--sample SEKUNDEN]`;
+`python3 tuxdex_metrics.py updates` gibt die ausstehenden Pacman-Updates aus (für das Updates-Widget).
 Nicht verfügbare Werte sind `null`. Alles wird nur gelesen (/proc, /sys, optional `nvidia-smi`).
 """
 import glob
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -143,6 +145,63 @@ def net_bytes(proc="/proc"):
     return rx, tx
 
 
+def battery(sys_root="/sys"):
+    """Erster Akku: {percent, charging} oder None."""
+    for d in sorted(glob.glob(f"{sys_root}/class/power_supply/BAT*")):
+        cap = _num(_read(f"{d}/capacity"))
+        if cap is not None:
+            return {"percent": cap, "charging": _read(f"{d}/status") in ("Charging", "Full")}
+    return None
+
+
+def fan_rpm(sys_root="/sys"):
+    """Höchste Lüfterdrehzahl aller hwmon-Geräte (U/min) oder None."""
+    best = None
+    for f in glob.glob(f"{sys_root}/class/hwmon/hwmon*/fan*_input"):
+        v = _num(_read(f))
+        if v is not None and (best is None or v > best):
+            best = int(v)
+    return best
+
+
+def _autoupdate():
+    """tuxdex_autoupdate.py (liegt daneben) für die Einstufung der Updates laden."""
+    import importlib.util
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tuxdex_autoupdate.py")
+    spec = importlib.util.spec_from_file_location("tuxdex_autoupdate", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def check_updates(run=subprocess.run, have=shutil.which, limit=40):
+    """Ausstehende Pacman-Updates über `checkupdates` (ändert nichts am System):
+    {time, count, kernel, major, items[{name, old, new, kind}], error}."""
+    out = {"time": int(time.time()), "count": 0, "kernel": [], "major": [], "items": [], "error": None}
+    if not have("checkupdates"):
+        out["error"] = "checkupdates fehlt (Paket pacman-contrib)"
+        return out
+    try:
+        p = run(["checkupdates"], capture_output=True, text=True, timeout=180, env={**os.environ, "LC_ALL": "C"})
+    except (OSError, subprocess.SubprocessError) as e:
+        out["error"] = str(e)[:100]
+        return out
+    if p.returncode not in (0, 2):
+        out["error"] = (p.stderr or p.stdout or "Fehler").strip()[-100:]
+        return out
+    au = _autoupdate()
+    for name, old, new in au.parse_update_list(p.stdout):
+        kind = au.classify_update(name, old, new)
+        out["count"] += 1
+        if kind == "system":
+            out["kernel"].append(name)
+        elif kind == "major":
+            out["major"].append(name)
+        if len(out["items"]) < limit:
+            out["items"].append({"name": name, "old": old, "new": new, "kind": kind})
+    return out
+
+
 def collect(sample=0.3, proc="/proc", sys_root="/sys", sleep=time.sleep, nvidia=nvidia_gpu):
     c0, n0 = cpu_times(proc), net_bytes(proc)
     sleep(sample)
@@ -152,12 +211,15 @@ def collect(sample=0.3, proc="/proc", sys_root="/sys", sleep=time.sleep, nvidia=
     return {"time": int(time.time()),
             "cpu": {"percent": cpu_percent(c0, c1), "temp": cpu_temperature(sys_root)},
             "memory": memory(proc),
-            "gpu": gpu,
+            "gpu": gpu, "battery": battery(sys_root), "fan": fan_rpm(sys_root),
             "net": {"down": round(max(0, n1[0] - n0[0]) / secs), "up": round(max(0, n1[1] - n0[1]) / secs)}}
 
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["updates"]:
+        print(json.dumps(check_updates()))
+        return 0
     sample = 0.3
     if argv[:1] == ["--sample"] and len(argv) > 1:
         v = _num(argv[1])

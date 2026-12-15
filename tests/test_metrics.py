@@ -68,18 +68,20 @@ def test_collect_is_json_and_handles_missing_hardware(mt, tmp_path):
     json.dumps(out)                                                     # muss serialisierbar sein
 
 
-def test_widget_files_are_valid_and_packaged():
-    meta = json.load(open(os.path.join(ROOT, "tuxdex-widget-metadata.json")))
-    assert meta["KPlugin"]["Id"] == "de.voxellab.tuxdex.monitor" and meta["KPackageStructure"] == "Plasma/Applet"
+@pytest.mark.parametrize("prefix,plugin_id", [("widget", "de.voxellab.tuxdex.monitor"),
+                                               ("updates", "de.voxellab.tuxdex.updates")])
+def test_widget_files_are_valid_and_packaged(prefix, plugin_id):
+    meta = json.load(open(os.path.join(ROOT, f"tuxdex-{prefix}-metadata.json")))
+    assert meta["KPlugin"]["Id"] == plugin_id and meta["KPackageStructure"] == "Plasma/Applet"
     import xml.dom.minidom
-    dom = xml.dom.minidom.parse(os.path.join(ROOT, "tuxdex-widget-main.xml"))
+    dom = xml.dom.minidom.parse(os.path.join(ROOT, f"tuxdex-{prefix}-main.xml"))
     entries = {e.getAttribute("name") for e in dom.getElementsByTagName("entry")}
-    qml = open(os.path.join(ROOT, "tuxdex-widget-main.qml"), encoding="utf-8").read()
-    cfg = open(os.path.join(ROOT, "tuxdex-widget-configGeneral.qml"), encoding="utf-8").read()
+    qml = open(os.path.join(ROOT, f"tuxdex-{prefix}-main.qml"), encoding="utf-8").read()
+    cfg = open(os.path.join(ROOT, f"tuxdex-{prefix}-configGeneral.qml"), encoding="utf-8").read()
     for name in entries:                                                # jede Einstellung wird gelesen und angeboten
         assert name in qml or name == "interval", name
         assert f"cfg_{name}" in cfg, name
     pkgbuild = open(os.path.join(ROOT, "PKGBUILD"), encoding="utf-8").read()
-    for f in ("tuxdex-widget-metadata.json", "tuxdex-widget-main.xml", "tuxdex-widget-config.qml",
-              "tuxdex-widget-configGeneral.qml", "tuxdex-widget-main.qml"):
+    for f in (f"tuxdex-{prefix}-metadata.json", f"tuxdex-{prefix}-main.xml", f"tuxdex-{prefix}-config.qml",
+              f"tuxdex-{prefix}-configGeneral.qml", f"tuxdex-{prefix}-main.qml"):
         assert f"        {f}\n" in pkgbuild and f in pkgbuild.split("package()")[1]

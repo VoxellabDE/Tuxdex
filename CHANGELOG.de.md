@@ -2,6 +2,11 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.14.0
+
+- Neu: zweites Plasma-Widget **„Tuxdex Updates“** – eine Update-Glocke für die Taskleiste mit der Zahl wartender Pacman-Updates als Zähler, Popup-Liste (Kernel/System und Hauptversionen in Rot), Benachrichtigung bei neuen Updates und den Knöpfen „Tuxdex öffnen“ und „Jetzt prüfen“. Einstellungen: Prüfintervall, Benachrichtigung, Zähler, Listenlänge. Nutzt `checkupdates` (Paket `pacman-contrib`) und ändert nichts am System.
+- Neu im Widget **Tuxdex Monitor**: Akku und Lüfterdrehzahl, Namen an/aus, Balken an/aus, rote Hervorhebung ab einem Schwellwert, Textgröße.
+
 ## 1.13.1
 
 - Behoben: Das Plasma-Widget in der Taskleiste hatte keine feste Größe (und die Klickfläche zählte als zusätzliche Layout-Zelle), deshalb konnte es in der Leiste und im Bearbeitungsmodus unsichtbar sein. Jetzt hat es eine richtige Größe und einen Platzhalter, wenn nichts angezeigt wird.

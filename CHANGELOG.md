@@ -2,6 +2,11 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.14.0
+
+- New: second Plasma widget **“Tuxdex Updates”** – an update bell for the panel with the number of waiting Pacman updates as a badge, a popup list (kernel/system and major updates in red), a notification when new updates arrive, and buttons “Open Tuxdex” and “Check now”. Settings: check interval, notifications, badge, list length. Uses `checkupdates` (package `pacman-contrib`), changes nothing on the system.
+- New in the **Tuxdex Monitor** widget: battery and fan speed, names on/off, bars on/off, red highlight above a threshold, text size.
+
 ## 1.13.1
 
 - Fixed: the Plasma widget in the panel had no fixed size (and the click area counted as an extra layout cell), so it could be invisible in the panel and in edit mode. It now has a proper size and a placeholder when nothing is shown.

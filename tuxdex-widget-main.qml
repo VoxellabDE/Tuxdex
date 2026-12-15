@@ -18,6 +18,10 @@ PlasmoidItem {
     toolTipMainText: "Tuxdex Monitor"
     toolTipSubText: rows.map(function (r) { return r.label + ": " + r.text }).join("\n")
 
+    function warn(row) {
+        var limit = Plasmoid.configuration.warnAbove
+        return limit > 0 && row.value !== null && row.value !== undefined && row.value >= limit
+    }
     function pct(v) { return (v === null || v === undefined) ? "–" : Math.round(v) + " %" }
     function deg(v) { return (v === null || v === undefined) ? "–" : Math.round(v) + " °C" }
     function rate(b) {
@@ -39,6 +43,12 @@ PlasmoidItem {
                 ? gpu.vram_used_gb + " / " + gpu.vram_total_gb + " GB" : "–"
             r.push({label: "VRAM", text: t, value: gpu && gpu.vram_total_gb ? 100 * gpu.vram_used_gb / gpu.vram_total_gb : null})
         }
+        if (c.showBattery) {
+            var b = m.battery
+            r.push({label: "Battery", text: b ? Math.round(b.percent) + " %" + (b.charging ? " ⚡" : "") : "–",
+                    value: b ? 100 - b.percent : null, plain: true})
+        }
+        if (c.showFan) r.push({label: "Fan", text: (m.fan === null || m.fan === undefined) ? "–" : m.fan + " rpm", value: null})
         if (c.showNet) r.push({label: "Net", text: "↓ " + rate(net.down) + "  ↑ " + rate(net.up), value: null})
         return r
     }
@@ -76,7 +86,9 @@ PlasmoidItem {
             Repeater {
                 model: root.rows
                 delegate: PlasmaComponents.Label {
-                    text: modelData.label + " " + modelData.text
+                    text: (Plasmoid.configuration.showLabels ? modelData.label + " " : "") + modelData.text
+                    font.pointSize: Kirigami.Theme.defaultFont.pointSize * Plasmoid.configuration.fontScale / 100
+                    color: root.warn(modelData) ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.textColor
                     Layout.alignment: Qt.AlignVCenter
                 }
             }
@@ -103,15 +115,25 @@ PlasmoidItem {
                 spacing: 0
                 RowLayout {
                     Layout.fillWidth: true
-                    PlasmaComponents.Label { text: modelData.label; Layout.fillWidth: true }
-                    PlasmaComponents.Label { text: modelData.text; font.bold: true }
+                    PlasmaComponents.Label {
+                        text: modelData.label
+                        font.pointSize: Kirigami.Theme.defaultFont.pointSize * Plasmoid.configuration.fontScale / 100
+                        Layout.fillWidth: true
+                    }
+                    PlasmaComponents.Label {
+                        text: modelData.text
+                        font.bold: true
+                        font.pointSize: Kirigami.Theme.defaultFont.pointSize * Plasmoid.configuration.fontScale / 100
+                        color: root.warn(modelData) ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.textColor
+                    }
                 }
                 PlasmaComponents.ProgressBar {
                     Layout.fillWidth: true
                     from: 0
                     to: 100
                     value: modelData.value === null || modelData.value === undefined ? 0 : modelData.value
-                    visible: modelData.value !== null && modelData.value !== undefined && modelData.label.indexOf("°C") < 0
+                    visible: Plasmoid.configuration.showBars && modelData.value !== null && modelData.value !== undefined
+                             && modelData.label.indexOf("°C") < 0
                 }
             }
         }
