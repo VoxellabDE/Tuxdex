@@ -727,7 +727,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.12.1"
+APP_VERSION = "1.13.0"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -17764,7 +17764,7 @@ DEFAULT_REPO = "VoxellabDE/Tuxdex"   # GitHub-Repository für Updates (in den Ei
 DEFAULT_BRANCH = "main"
 
 # Dateien, die im selben Ordner wie tuxdex.py liegen müssen (das Paket installiert sie nach /usr/lib/tuxdex)
-SCRIPT_SIBLINGS = ("tuxdex_i18n.py", "tuxdex_fans.py", "tuxdex_autoupdate.py")
+SCRIPT_SIBLINGS = ("tuxdex_i18n.py", "tuxdex_fans.py", "tuxdex_autoupdate.py", "tuxdex_metrics.py")
 
 # Signatur der Release-Pakete. Beides setzt `tools/release.py key <datei.asc>` – von Hand nichts eintragen.
 # Solange der Fingerabdruck leer ist, sind die Pakete nicht signiert und Updates laufen wie bisher (Bau aus dem

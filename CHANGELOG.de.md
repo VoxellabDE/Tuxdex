@@ -2,6 +2,10 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.13.0
+
+- Neu: **Plasma-Widget „Tuxdex Monitor“** für KDE Plasma 6 (Wayland und X11). Zeigt CPU-Auslastung, CPU-Temperatur, RAM, GPU-Auslastung/-Temperatur/VRAM (AMD und NVIDIA) und Netzwerk-Tempo – als Mini-Widget in der Taskleiste (kompakte Beschriftung) oder als Desktop-/Popup-Widget mit Balken. Werte und Aktualisierungsintervall stellst du in den Widget-Einstellungen ein. Kommt mit dem Paket; hinzufügen per Rechtsklick auf Leiste oder Desktop → „Miniprogramme hinzufügen“ (einmal ab-/anmelden oder `plasmashell` neu starten). FPS ist nicht enthalten: Es gibt keine zuverlässige systemweite FPS-Quelle (dafür wären MangoHud/gamescope nötig).
+
 ## 1.12.1
 
 - Behoben: Tuxdex stürzte beim Start ab („string indices must be integers“), sobald ein Update eine Downloadgröße hatte – die neue Gesamt-Download-Zeile im Updater benutzte eine übrig gebliebene Variable. Ein Test deckt den Fall jetzt ab.

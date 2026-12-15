@@ -1,6 +1,6 @@
 # Maintainer: PyloGER (Voxellab) <contact@voxellab.de>
 pkgname=tuxdex
-pkgver=1.12.1
+pkgver=1.13.0
 epoch=1
 pkgrel=1
 pkgdesc="Graphical system management for Arch Linux: updates, software, backup, Flatpak permissions, disks, storage, task manager, antivirus, security & Mullvad VPN"
@@ -35,11 +35,17 @@ source=(
         tuxdex_i18n.py
         tuxdex_fans.py
         tuxdex_autoupdate.py
+        tuxdex_metrics.py
         tuxdex-fans.service
         tuxdex-autoupdate.service
         tuxdex-autoupdate.timer
         tuxdex-autoupdate-user.service
         tuxdex-autoupdate-user.timer
+        tuxdex-widget-metadata.json
+        tuxdex-widget-main.xml
+        tuxdex-widget-config.qml
+        tuxdex-widget-configGeneral.qml
+        tuxdex-widget-main.qml
         tuxdex
         tuxdex.desktop
         tuxdex.svg
@@ -51,15 +57,21 @@ source=(
         tuxdex-256.png
         tuxdex-512.png
         LICENSE)
-sha256sums=('3e8e6e8a0c1c86a033bd766a8b2fc6c45f2f16af732b1f80f80a8848851052a3'
+sha256sums=('9edcbe3a79df4fb620511a5b6cb6c63ba720ec15be9bbe67d2457cac2aa9098a'
             'c9d9c9cd8392811f5ee00da246214e8b5707478dd57373be17e6d8974d5b4f8b'
             'b31eb0aae1dca06b33924d2f3be5d465b3ceccd5e86d0249770c681915641a08'
             '2ab317ad8951f834986f7382e9cd13ec88905f79e9fa3c282cf7b94065c4500f'
+            '01a0b3873bc16d062e2bd8dfa73d5436ae18dfa17a3dfa68d62b1c1ac6ac1f41'
             'd3600ce960ed7e68e49cdfbdcb15bfd9b9b1511286fe65d41d86ca219d815c4d'
             '0901281961daa8ac0b8a6f6b8def5a7cf93fcc582a1056866e63101e6c2e73a4'
             '0e3b9b9fd84f69d4e512a27d2eb74b435c41d88c8ccd3871a52e52659c1ddecc'
             'f78cb7f6fe39506f562f866a0c506545196aa292380841b00ba067588b288a7a'
             '3c5369f59e8f88c2cbcb21d18b1e2ee10c8f37adb5ae56670c067c0c83ce742b'
+            '973ebaad20cd79c7acd986e6b928898a49d65969d72ab817c1cf29265d55149a'
+            '7a6e2edf9226e3f7e5608fdbbe7135aae95c11787aaec7cfd9de09010716e09a'
+            '233cc2a9ccb74514c8b62c81fec6396222a0f24a6b0e5abd8059ed18ba7b7df7'
+            '81d71011227939a60fa782d643b1d1dc56fb34cdc418276345560bf5de45c636'
+            'cd5455636db3ec7b0f1e223c3773536678279d5c55f8505415f54fca59ec1060'
             '27c40e4efe990d8cc8e5e3484caab4dfb6c4577e04c9dc1ae903344440f19519'
             'e973c94cf05241e022d98334dce6b69ee2bb01b181b62dffb3fb149d55851eeb'
             '8f26609520915020bbd6da6d90bf3cbf59b8d8eb223072ad53cee0e0d2bdb010'
@@ -77,6 +89,13 @@ package() {
     install -Dm644 tuxdex_i18n.py "$pkgdir/usr/lib/$pkgname/tuxdex_i18n.py"
     install -Dm644 tuxdex_fans.py "$pkgdir/usr/lib/$pkgname/tuxdex_fans.py"
     install -Dm644 tuxdex_autoupdate.py "$pkgdir/usr/lib/$pkgname/tuxdex_autoupdate.py"
+    install -Dm644 tuxdex_metrics.py "$pkgdir/usr/lib/$pkgname/tuxdex_metrics.py"
+    _w="$pkgdir/usr/share/plasma/plasmoids/de.voxellab.tuxdex.monitor"
+    install -Dm644 tuxdex-widget-metadata.json "$_w/metadata.json"
+    install -Dm644 tuxdex-widget-main.xml "$_w/contents/config/main.xml"
+    install -Dm644 tuxdex-widget-config.qml "$_w/contents/ui/config.qml"
+    install -Dm644 tuxdex-widget-configGeneral.qml "$_w/contents/ui/configGeneral.qml"
+    install -Dm644 tuxdex-widget-main.qml "$_w/contents/ui/main.qml"
     install -Dm644 tuxdex-fans.service "$pkgdir/usr/lib/systemd/system/tuxdex-fans.service"
     install -Dm644 tuxdex-autoupdate.service "$pkgdir/usr/lib/systemd/system/tuxdex-autoupdate.service"
     install -Dm644 tuxdex-autoupdate.timer "$pkgdir/usr/lib/systemd/system/tuxdex-autoupdate.timer"
