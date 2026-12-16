@@ -2,6 +2,12 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.24.0
+
+- Geändert (Plasma-Widget „Tuxdex Updates“): neuer **Ring** in der Leiste – ein dicker Ring mit dunkler Mitte und der Zahl darin, in Bögen wie in der App geteilt: **Kernel/System gelb, Hauptversions-Sprünge rot, alles andere türkis** (wichtige Bögen haben eine Mindestlänge, damit ein einzelner Kernel unter vielen Updates sichtbar bleibt).
+- Neu: **Hover-Karte** – Hovern über dem Ring öffnet statt des Standard-Tooltips eine Karte im Tuxdex-Stil: Überschrift, Chips (Kernel/System, Major, normal, Neustart nötig, Quelle), Verteilungsbalken, Paketliste, Zeit der letzten Prüfung und die Knöpfe „Open Tuxdex“ / „Check now“.
+- Neu: **Toast bei neuen Updates** – statt der Standard-Systemmeldung öffnet das Widget einen Toast im Tuxdex-Stil am Symbol: Ring, Überschrift („Kernel update included“ …), die ersten Pakete und die Knöpfe „Open selection“, „Arch news“, „Later“. Er schließt nach 9 s, wichtige Updates bleiben stehen, bis du sie wegklickst. Die Standard-Benachrichtigung ist jetzt optional (Widget-Einstellungen).
+
 ## 1.23.1
 
 - Neu: **Sortierung der Module** (Einstellungen → Module): „Eigene Reihenfolge“ (Ziehen wie bisher) oder „Alphabetisch“. Gilt für die Seitenleiste und die Dashboard-Kacheln; deine eigene Reihenfolge bleibt gespeichert und kommt beim Zurückschalten wieder.

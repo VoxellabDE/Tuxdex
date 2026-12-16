@@ -2,6 +2,12 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.24.0
+
+- Changed (Plasma widget “Tuxdex Updates”): new **ring** in the panel – a thick ring with a dark centre and the number inside, split into arcs like in the app: **kernel/system yellow, major jumps red, everything else teal** (important arcs get a minimum length so a single kernel among many updates stays visible).
+- New: **hover card** – hovering the ring opens a Tuxdex-style card instead of the standard tooltip: headline, chips (kernel/system, major, normal, reboot needed, source), a distribution bar, the package list, last check time and the buttons “Open Tuxdex” / “Check now”.
+- New: **toast for new updates** – instead of the standard system notification the widget pops up a Tuxdex-style toast from the icon: ring, headline (“Kernel update included” …), the first packages and buttons “Open selection”, “Arch news”, “Later”. It closes after 9 s, important updates stay until you dismiss them. The standard notification is now optional (widget settings).
+
 ## 1.23.1
 
 - New: **module sorting** (Settings → Modules): choose “Custom order” (drag & drop as before) or “Alphabetical”. It applies to the sidebar and the dashboard tiles; your custom order stays saved and returns when you switch back.
