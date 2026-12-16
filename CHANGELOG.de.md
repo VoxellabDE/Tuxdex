@@ -2,6 +2,12 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.25.0
+
+- Neu: **Ersteinrichtung** in Seiten zum Weiterklicken: Willkommen (Tuxdex wird durch dein Feedback und die Ideen der Community vorangetrieben, mit Link), **Profil** – Minimal, Normal, Experte oder Personalisiert (jedes Modul selbst wählen) –, **Woher kommst du** (Windows / neu bei Linux / erfahren; Windows-Umsteiger werden gleich gefragt, ob sie ihre Daten importieren wollen, und landen danach in „Windows-Daten“), **Wofür nutzt du den PC** (Gamer, Entwickler, Büro, Medien, Admin) und danach **Vorschläge** passender Programme, die in einem Rutsch installiert werden (pacman + Flatpak, nicht vorhandene Pakete werden übersprungen, nichts ohne Bestätigung).
+- Neu: **Einstellungen → Profil und Konfiguration**: jederzeit zwischen Minimal, Normal, Experte und Personalisiert wechseln (wer ein Modul von Hand ändert, ist „Personalisiert“) und den Einrichtungsassistenten erneut öffnen.
+- Neu: **Die ganze Tuxdex-Konfiguration exportieren / importieren** mit einer Kästchen-Liste, was dabei sein soll (Module und Reihenfolge, Sprache, Updater, automatische Updates, Backup, Stromverbrauch). Importe werden geprüft; die Update-Quelle und die Beta-Zustimmung werden nie exportiert oder importiert.
+
 ## 1.24.3
 
 - Geändert (Plasma-Widget „Tuxdex Updates“): Hover-Karte und Toast nutzen jetzt wirklich das besprochene Design – eine dunkle, abgerundete Karte in der Tuxdex-Palette mit farbigem Kopf-Abzeichen, großer Überschrift, Chips, Verteilungsbalken, Monospace-Paketliste mit Trennlinien und Knöpfen im Tuxdex-Stil (vorher wurden nur schlichte Plasma-Bedienelemente gezeichnet). Die Farben sind die der App: normal türkis, Kernel/System gelb, Major rot.

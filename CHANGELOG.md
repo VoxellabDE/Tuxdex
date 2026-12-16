@@ -2,6 +2,12 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.25.0
+
+- New: **first-run setup** in pages you click through: welcome (Tuxdex is driven by your feedback and the community's ideas, with a link), **profile** – Minimal, Normal, Expert or Custom (pick every module yourself) –, **where you come from** (Windows / new to Linux / experienced; Windows users are asked right away whether to import their data and land in “Windows data” afterwards), **what you use the PC for** (gamer, developer, office, media, admin) and then **suggestions** of matching programs that are installed in one go (pacman + Flatpak, packages that do not exist are skipped, nothing without confirmation).
+- New: **Settings → Profile and configuration**: switch between Minimal, Normal, Expert and Custom at any time (changing a module by hand makes you “Custom”) and re-run the setup assistant.
+- New: **export / import the whole Tuxdex configuration** with a checkbox list of what to include (modules and order, language, updater, automatic updates, backup, power). Imports are validated; the update source and the beta consent are never exported or imported.
+
 ## 1.24.3
 
 - Changed (Plasma widget “Tuxdex Updates”): the hover card and the toast now really use the agreed design – a dark rounded card in the Tuxdex palette with a coloured header badge, big headline, chips, a distribution bar, a monospace package list with separators and Tuxdex-style buttons (before, only plain Plasma controls were drawn). Colours are the app's: normal teal, kernel/system yellow, major red.

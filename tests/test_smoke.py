@@ -1147,3 +1147,118 @@ def test_module_sort_alphabetical_or_custom(tx, qapp, monkeypatch, tmp_path):
         win.close()
         win.deleteLater()
         _pump(qapp, 0.1)
+
+
+def test_profiles_wizard_and_settings_switch(tx, qapp, monkeypatch, tmp_path):
+    tx.set_language("de")
+    monkeypatch.setattr(tx, "SETTINGS_FILE", str(tmp_path / "s.json"))
+    mini, normal, expert = (tx.profile_modules(p) for p in ("minimal", "normal", "expert"))
+    assert mini["update"] and mini["software"] and not mini["network"] and not mini["kernel"]
+    assert normal["network"] and normal["flatpak"] and not normal["kernel"] and not normal["users"]
+    assert all(expert.values())                                           # Experte: wirklich alles
+    assert sum(mini.values()) < sum(normal.values()) < sum(expert.values())
+    # Willkommensdialog: Seiten zum Weiterklicken
+    dlg = tx.SetupWizard(None)
+    assert dlg.page == dlg.WELCOME and dlg.b_back.isHidden() and "Schritt 1 von 5" in dlg.steps.text()
+    assert dlg.radios["normal"].isChecked()
+    dlg._next()                                                          # → Profil
+    assert dlg.page == dlg.PROFILE and not dlg.b_back.isHidden()
+    dlg.radios["expert"].setChecked(True)
+    assert dlg.current_choice() == ("expert", expert)
+    dlg._next()                                                          # Experte überspringt die Modulseite → Herkunft
+    assert dlg.page == dlg.ORIGIN and dlg.import_box.isHidden()
+    dlg.origin_radios["windows"].setChecked(True)
+    assert not dlg.import_box.isHidden()                                 # „Daten importieren?“ nur bei Windows-Umsteigern
+    dlg._back()
+    assert dlg.page == dlg.PROFILE
+    dlg.radios["custom"].setChecked(True)
+    assert dlg.mod_checks["kernel"].isChecked() is True                  # übernimmt die letzte Wahl
+    dlg._next()                                                          # → Module (nur bei Personalisiert)
+    assert dlg.page == dlg.MODULES and "Schritt 3 von 6" in dlg.steps.text()
+    dlg.mod_checks["kernel"].setChecked(False)
+    dlg.mod_checks["update"].setChecked(False)                           # Updates lässt sich nicht abwählen (deaktiviert)
+    dlg._next()
+    assert dlg.page == dlg.ORIGIN
+    dlg._next()                                                          # → Nutzung
+    assert dlg.page == dlg.USES
+    dlg.use_checks["gamer"].setChecked(True)
+    dlg.use_checks["dev"].setChecked(True)
+    dlg._next()                                                          # → Vorschläge (nur mit gewählter Nutzung)
+    assert dlg.page == dlg.SUGGEST and dlg.sug_checks
+    names = {(k, n) for k, n, _cb in dlg.sug_checks}
+    assert ("flatpak", "com.valvesoftware.Steam") in names and ("pacman", "git") in names
+    assert not any(n == "libreoffice-fresh" for _k, n in names)         # Büro wurde nicht gewählt
+    for k, n, cb in dlg.sug_checks:
+        if n == "com.discordapp.Discord":
+            cb.setChecked(False)
+    dlg._next()
+    assert dlg.page == dlg.DONE and "Programme werden gleich" in dlg.summary2.text() and "Windows-Daten" in dlg.summary2.text()
+    dlg._next()                                                          # „Fertig“
+    assert dlg.profile == "custom" and not dlg.modules["kernel"] and dlg.modules["update"] and dlg.modules["swap"]
+    assert dlg.uses == ["gamer", "dev"] and dlg.origin == "windows" and dlg.import_windows is True
+    assert "com.valvesoftware.Steam" in dlg.install["flatpak"] and "com.discordapp.Discord" not in dlg.install["flatpak"]
+    assert "git" in dlg.install["pacman"]
+    skip = tx.SetupWizard(None)
+    skip._skip()
+    assert skip.profile == "normal" and skip.modules == normal and skip.install == {"pacman": [], "flatpak": []}
+    dlg.deleteLater()
+    skip.deleteLater()
+    win = tx.MainWindow()
+    try:
+        win.show()
+        _pump(qapp, 0.3)
+        sp = win.settings_page
+        keys = [m[0] for m in tx.MODULES]
+        sp.profile_seg.btns[0].click()                                    # Minimal
+        _pump(qapp, 0.1)
+        assert tx.load_settings()["profile"] == "minimal" and not tx.module_enabled("network")
+        assert "network" not in win.dash.tiles and not win.tabs[keys.index("network")].isVisibleTo(win)
+        sp.profile_seg.btns[2].click()                                    # Experte
+        _pump(qapp, 0.1)
+        assert all(tx.module_enabled(k) for k in keys) and "kernel" in win.dash.tiles and tx.current_profile() == "expert"
+        sp._toggle_module("kernel")                                       # von Hand geändert → Personalisiert
+        _pump(qapp, 0.1)
+        assert tx.current_profile() == "custom" and sp.profile_seg.btns[3].isChecked()
+        sp.profile_seg.btns[1].click()                                    # Normal
+        _pump(qapp, 0.1)
+        assert tx.current_profile() == "normal" and not tx.module_enabled("kernel") and sp.profile_seg.btns[1].isChecked()
+    finally:
+        win.close()
+        win.deleteLater()
+        _pump(qapp, 0.1)
+
+
+def test_install_selection_filters_unknown_packages(tx, qapp, monkeypatch):
+    tx.set_language("de")
+    monkeypatch.setattr(tx, "_cmd_out", lambda cmd, timeout=4: "Name: x" if cmd[-1] in ("git", "gamemode") else "")
+    monkeypatch.setattr(tx, "which", lambda n: "/usr/bin/" + n)
+    asked, ran = [], []
+    monkeypatch.setattr(tx, "ask_confirm", lambda *a, **k: asked.append(a[2]) or True)
+    infos = []
+    monkeypatch.setattr(tx, "show_info", lambda *a, **k: infos.append(a[2]))
+    monkeypatch.setattr(tx, "run_sequence", lambda steps, log, on_all_done=None: ran.append([s["cmd"] for s in steps]) or object())
+
+    class Priv:
+        def ensure(self, w):
+            return True
+
+    class App:
+        priv = Priv()
+
+        def set_status(self, t):
+            pass
+
+        def show_sys_updates(self, n, i):
+            pass
+    tab = tx.SetupTab(App())
+    try:
+        tab._install_selection_go(["git", "gamemode"], ["com.valvesoftware.Steam", "net.lutris.Lutris"], ["gibtsnicht"])
+        assert "gibtsnicht" in asked[-1] and "com.valvesoftware.Steam" in asked[-1]
+        assert ran[-1][0] == ["pacman", "-S", "--needed", "--", "git", "gamemode"]
+        assert ["flatpak", "install", "-y", "--noninteractive", "flathub", "net.lutris.Lutris"] in ran[-1]
+        n = len(ran)
+        tab._install_selection_go([], [], ["x"])                          # nichts da → Hinweis, kein Lauf
+        assert len(ran) == n and infos
+    finally:
+        tab.deleteLater()
+        _pump(qapp, 0.1)

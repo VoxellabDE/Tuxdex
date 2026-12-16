@@ -223,7 +223,7 @@ try:
         QGridLayout, QStackedWidget, QPlainTextEdit, QLineEdit, QCheckBox, QComboBox,
         QListWidget, QListWidgetItem, QAbstractItemView, QHeaderView, QTableWidget, QTableWidgetItem,
         QTreeWidget, QTreeWidgetItem, QLayout,
-        QSlider, QDialog, QMessageBox, QScrollArea, QSizePolicy, QFileDialog,
+        QSlider, QDialog, QMessageBox, QScrollArea, QSizePolicy, QFileDialog, QRadioButton, QButtonGroup,
     )
 except Exception as e:
     log_caught("Modul")
@@ -739,7 +739,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.24.3"
+APP_VERSION = "1.25.0"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -7192,6 +7192,38 @@ class SetupTab(Page):
             self.refresh()
             self.app.set_status("Fertig.")
         run_sequence(steps, self.log, on_all_done=all_done)
+
+    def install_selection(self, pac, fp):
+        """Vorschläge aus der Ersteinrichtung installieren: pacman in einem Rutsch, Flatpaks einzeln (ein Fehler bricht
+        die anderen nicht ab). Was es nicht (mehr) gibt, wird vorher aussortiert."""
+        def pacman_has(name):
+            return bool(_cmd_out(["pacman", "-Si", name]).strip() or _cmd_out(["pacman", "-Sg", name]).strip())
+
+        def work():
+            known = [p for p in pac if re.fullmatch(r"[A-Za-z0-9@._+-]+", p) and pacman_has(p)]
+            apps = [a for a in fp if re.fullmatch(r"[A-Za-z0-9._-]+", a)] if which("flatpak") else []
+            ui(lambda: self._install_selection_go(known, apps, [p for p in pac if p not in known]))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _install_selection_go(self, pac, fp, missing):
+        if not pac and not fp:
+            show_info(self, "Vorschläge installieren", "Es gibt nichts zu installieren (Pakete nicht gefunden oder "
+                      "Flatpak fehlt).")
+            return
+        lines = ([f"pacman: {', '.join(pac)}"] if pac else []) + ([f"Flatpak: {', '.join(fp)}"] if fp else [])
+        if missing:
+            lines.append(tr("Nicht gefunden (übersprungen): {m}").format(m=", ".join(missing)))
+        if not ask_confirm(self, "Vorschläge installieren", tr("Installieren?") + "\n\n" + "\n".join(lines),
+                           "Installieren") or not self.app.priv.ensure(self):
+            return
+        steps = []
+        if pac:
+            steps.append({"cmd": ["pacman", "-S", "--needed", "--"] + pac, "needs_sudo": True, "interactive": True,
+                          "label": "sudo pacman -S --needed " + " ".join(pac)})
+        for app in fp:
+            steps.append({"cmd": ["flatpak", "install", "-y", "--noninteractive", "flathub", app], "needs_sudo": False,
+                          "label": f"flatpak install flathub {app}"})
+        self._run(steps)
 
     def install_basic(self, key):
         _, title, _, pkgs = next(b for b in BASICS if b[0] == key)
@@ -22556,6 +22588,589 @@ class ModuleList(QWidget):
         p.end()
 
 
+# ---- Profile (Ersteinrichtung) und Konfiguration exportieren / importieren ---------------------------------
+
+PROFILE_MINIMAL = ("update", "setup", "drivers", "printer", "software", "backup", "diagnose")
+PROFILE_NORMAL = PROFILE_MINIMAL + ("network", "flatpak", "storage", "tasks", "windows")
+PROFILES = (("minimal", "Minimal", "Nur das Nötigste für den Alltag: Updates, Einrichten, Treiber, Drucker, Software, "
+                                   "Backup und Diagnose."),
+            ("normal", "Normal", "Minimal plus Netzwerk, Flatpak, Speicher, Taskmanager und Windows-Daten – ohne "
+                                 "Experten-Werkzeuge."),
+            ("expert", "Experte", "Alle Module – auch Kernel, Swap, Wiederherstellung, Sicherheit, Lüfter, "
+                                  "Datenträger, Flash-Stick, Antivirus und Benutzer."),
+            ("custom", "Personalisiert", "Du wählst jedes Modul selbst aus."))
+
+
+def profile_modules(profile):
+    """{Modul: an/aus} für ein Profil. Updates ist immer dabei; unbekannte Profile entsprechen „Normal“."""
+    keys = [m[0] for m in MODULES]
+    on = set(keys) if profile == "expert" else set(PROFILE_MINIMAL if profile == "minimal" else PROFILE_NORMAL)
+    return {k: (k in on or k in MODULES_CORE) for k in keys}
+
+
+def current_profile(settings=None):
+    """Aktives Profil: das gespeicherte – oder „personalisiert“, wenn die Modulauswahl davon abweicht."""
+    st = settings if settings is not None else load_settings()
+    prof = st.get("profile")
+    if prof in ("minimal", "normal", "expert"):
+        mods = {m[0]: module_enabled(m[0], st) for m in MODULES}
+        return prof if mods == profile_modules(prof) else "custom"
+    return "custom" if prof == "custom" else "normal"
+
+
+# Wofür wird der Rechner genutzt? → passende Programme zum direkten Installieren. ("pacman", Paket, Beschreibung)
+# oder ("flatpak", Flathub-Kennung, Beschreibung). Alles, was es nicht (mehr) gibt, wird vor der Installation aussortiert.
+USE_CASES = (
+    ("gamer", "Gamer", "Spiele, Launcher und Leistungs-Werkzeuge", (
+        ("flatpak", "com.valvesoftware.Steam", "Steam"), ("flatpak", "net.lutris.Lutris", "Lutris – Spiele aus anderen Quellen"),
+        ("flatpak", "com.heroicgameslauncher.hgl", "Heroic – Epic- und GOG-Spiele"),
+        ("flatpak", "com.discordapp.Discord", "Discord"), ("pacman", "gamemode", "GameMode – mehr Leistung beim Spielen"),
+        ("pacman", "mangohud", "MangoHud – FPS-Anzeige im Spiel"))),
+    ("dev", "Entwickler", "Git, Compiler, Editor", (
+        ("pacman", "git", "Git"), ("pacman", "base-devel", "Compiler und Bauwerkzeuge"),
+        ("pacman", "code", "Visual Studio Code (Code - OSS)"), ("pacman", "github-cli", "GitHub-Kommandozeile"),
+        ("pacman", "neovim", "Neovim"))),
+    ("office", "Büro & Alltag", "Office, Mail, Passwörter", (
+        ("pacman", "libreoffice-fresh", "LibreOffice"), ("pacman", "thunderbird", "Thunderbird – E-Mail"),
+        ("pacman", "keepassxc", "KeePassXC – Passwortverwaltung"), ("flatpak", "org.signal.Signal", "Signal"))),
+    ("media", "Medien & Kreatives", "Video, Foto, Audio, Streaming", (
+        ("flatpak", "org.videolan.VLC", "VLC – Videoplayer"), ("pacman", "obs-studio", "OBS Studio – Aufnahme und Streaming"),
+        ("pacman", "gimp", "GIMP – Bildbearbeitung"), ("pacman", "kdenlive", "Kdenlive – Videoschnitt"),
+        ("pacman", "audacity", "Audacity – Audio"))),
+    ("admin", "Admin & Server", "Überwachung, Netzwerk, Terminal", (
+        ("pacman", "htop", "htop"), ("pacman", "btop", "btop"), ("pacman", "tmux", "tmux"),
+        ("pacman", "nmap", "nmap – Netzwerk-Scanner"), ("pacman", "wireshark-qt", "Wireshark"))),
+)
+
+
+def suggestions_for(uses):
+    """Vorschlagsliste ohne Doppelte für die gewählten Nutzungsarten: [(Art, Name, Beschreibung, Nutzungsart)]."""
+    out, seen = [], set()
+    for key, _t, _d, items in USE_CASES:
+        if key not in uses:
+            continue
+        for kind, name, desc in items:
+            if (kind, name) not in seen:
+                seen.add((kind, name))
+                out.append((kind, name, desc, key))
+    return out
+
+
+CONFIG_FORMAT = "tuxdex-config"
+CONFIG_SECTIONS = (
+    ("modules", "Module und Reihenfolge", "Aktive Module, ihre Reihenfolge, Sortierung und das Profil"),
+    ("language", "Sprache", "Deutsch oder English"),
+    ("updater", "Updater", "Quellen, Spalten, Sortierung, AUR-Helper und Prüf-Einstellungen"),
+    ("autoupdate", "Automatische Updates", "Quellen, Haltegründe und Zeitplan (der Timer wird erst beim Speichern im "
+                                           "Dialog aktiv)"),
+    ("backup", "Backup", "Quellen, Ausschlüsse, Ziele, Modus und Zeitplan (ohne Verlauf)"),
+    ("power", "Stromverbrauch", "Strompreis, Grundlast und der kWh-Zähler"),
+)
+# Nie exportiert und nie importiert: Update-Quelle (repo/branch/local_dir – eine fremde Datei dürfte sonst festlegen,
+# woher root-Code kommt) und die Beta-Zustimmung (gilt je Rechner).
+
+
+def _bool(v):
+    return v if isinstance(v, bool) else None
+
+
+def _clean_config_section(sid, data):
+    """Prüft einen Abschnitt aus einer (fremden) Konfigurationsdatei und gibt nur Bekanntes in gültiger Form zurück."""
+    if not isinstance(data, dict):
+        return None
+    out = {}
+    if sid == "modules":
+        keys = [m[0] for m in MODULES]
+        if isinstance(data.get("modules"), dict):
+            mods = {k: v for k, v in data["modules"].items() if k in keys and isinstance(v, bool)}
+            if mods:
+                mods.update({k: True for k in MODULES_CORE})
+                out["modules"] = mods
+        if isinstance(data.get("module_order"), list):
+            order = [k for k in data["module_order"] if k in keys]
+            out["module_order"] = list(dict.fromkeys(order))
+        if data.get("module_sort") in ("alpha", "custom"):
+            out["module_sort"] = data["module_sort"]
+        if data.get("profile") in ("minimal", "normal", "expert", "custom"):
+            out["profile"] = data["profile"]
+    elif sid == "language":
+        if data.get("lang") in ("de", "en"):
+            out["lang"] = data["lang"]
+    elif sid == "updater":
+        src = data.get("update_sources")
+        if isinstance(src, dict):
+            out["update_sources"] = {k: src[k] for k in ("pacman", "aur", "flatpak") if isinstance(src.get(k), bool)}
+        cols = data.get("update_columns")
+        if isinstance(cols, dict):
+            order, hidden = clean_columns(cols, len(UpdaterTab.COLS), default=UpdaterTab.DEFAULT_ORDER)
+            out["update_columns"] = {"order": order, "hidden": sorted(hidden)}
+        srt = data.get("update_sort")
+        if isinstance(srt, list) and len(srt) == 2 and isinstance(srt[0], int) and not isinstance(srt[0], bool) \
+                and srt[0] in UpdaterTab.SORT_KEYS and isinstance(srt[1], bool):
+            out["update_sort"] = [srt[0], srt[1]]
+        if data.get("aur_helper") in AUR_HELPERS:
+            out["aur_helper"] = data["aur_helper"]
+        for k in ("auto_check", "ask_on_start", "sys_check_on_start", "poll_check", "snap_before_update"):
+            if _bool(data.get(k)) is not None:
+                out[k] = data[k]
+        ps = data.get("poll_secs")
+        if isinstance(ps, int) and not isinstance(ps, bool) and 5 <= ps <= 3600:
+            out["poll_secs"] = ps
+    elif sid == "autoupdate":
+        au = autoupdate_lib()
+        out = au.validate_config(data) if au else {}
+    elif sid == "backup":
+        for k, default in BACKUP_DEFAULTS.items():
+            if k == "history" or k not in data:
+                continue
+            v = data[k]
+            if isinstance(default, list):
+                if isinstance(v, list) and len(v) <= 200 and all(isinstance(x, str) and len(x) <= 400 for x in v):
+                    out[k] = v
+            elif isinstance(default, bool):
+                if isinstance(v, bool):
+                    out[k] = v
+            elif isinstance(default, int):
+                if isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 10000:
+                    out[k] = v
+            elif isinstance(v, str) and len(v) <= 200:
+                out[k] = v
+    elif sid == "power":
+        price, base = data.get("power_price"), data.get("power_base")
+        if isinstance(price, (int, float)) and not isinstance(price, bool) and 0 <= price <= 10:
+            out["power_price"] = float(price)
+        if base is None and "power_base" in data:
+            out["power_base"] = None
+        elif isinstance(base, (int, float)) and not isinstance(base, bool) and 0 <= base <= 2000:
+            out["power_base"] = float(base)
+        if isinstance(data.get("power_log"), dict):
+            out["power_log"] = PowerMeter(data["power_log"]).trimmed()
+    return out or None
+
+
+def export_config(section_ids):
+    """Konfiguration der gewählten Abschnitte als Dict (bereit für json.dump)."""
+    st = load_settings()
+    ids = set(section_ids)
+    sections = {}
+    if "modules" in ids:
+        sections["modules"] = {"modules": {m[0]: module_enabled(m[0], st) for m in MODULES},
+                               "module_order": module_order({**st, "module_sort": "custom"}),
+                               "module_sort": st.get("module_sort", "custom"), "profile": st.get("profile", "custom")}
+    if "language" in ids:
+        sections["language"] = {"lang": st.get("lang", LANG)}
+    if "updater" in ids:
+        keys = ("update_sources", "update_columns", "update_sort", "aur_helper", "auto_check", "ask_on_start",
+                "sys_check_on_start", "poll_check", "poll_secs", "snap_before_update")
+        sections["updater"] = {k: st[k] for k in keys if k in st}
+    if "autoupdate" in ids and autoupdate_lib():
+        au = autoupdate_lib()
+        sections["autoupdate"] = au.load_config(au.USER_CONFIG)
+    if "backup" in ids:
+        sections["backup"] = {k: v for k, v in backup_load().items() if k != "history"}
+    if "power" in ids:
+        sections["power"] = {"power_price": st.get("power_price", 0.35), "power_base": st.get("power_base"),
+                             "power_log": PowerMeter(st.get("power_log")).trimmed()}
+    return {"format": CONFIG_FORMAT, "version": 1, "app": APP_VERSION,
+            "created": datetime.now().isoformat(timespec="seconds"), "sections": sections}
+
+
+def read_config_file(path):
+    """Konfigurationsdatei lesen und prüfen → ({Abschnitt: geprüfte Daten}, Fehlertext oder "")."""
+    try:
+        if os.path.getsize(path) > 2_000_000:
+            return {}, "Die Datei ist zu groß für eine Tuxdex-Konfiguration."
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError) as e:
+        return {}, f"Die Datei lässt sich nicht lesen ({e})."
+    if not isinstance(data, dict) or data.get("format") != CONFIG_FORMAT or not isinstance(data.get("sections"), dict):
+        return {}, "Das ist keine Tuxdex-Konfigurationsdatei."
+    known = {sid for sid, _t, _d in CONFIG_SECTIONS}
+    sections = {}
+    for sid, raw in data["sections"].items():
+        clean = _clean_config_section(sid, raw) if sid in known else None
+        if clean:
+            sections[sid] = clean
+    return sections, "" if sections else "In der Datei steht nichts, was Tuxdex übernehmen kann."
+
+
+def apply_config(sections, selected):
+    """Gewählte, geprüfte Abschnitte anwenden. Gibt die Namen der übernommenen Abschnitte zurück."""
+    done = []
+    titles = {sid: t for sid, t, _d in CONFIG_SECTIONS}
+    for sid in selected:
+        data = sections.get(sid)
+        if not data:
+            continue
+        if sid == "modules":
+            save_settings(data, force=("modules", "module_order", "module_sort"))
+        elif sid in ("language", "updater", "power"):
+            save_settings(data)
+        elif sid == "autoupdate":
+            au = autoupdate_lib()
+            if not au or not au.write_json(au.USER_CONFIG, data):
+                continue
+        elif sid == "backup":
+            cfg = backup_load()
+            cfg.update(data)
+            backup_save(cfg)
+        done.append(titles[sid])
+    return done
+
+
+class ConfigChoiceDialog(QDialog):
+    """Liste mit Kästchen untereinander: Was soll exportiert / importiert werden?"""
+
+    def __init__(self, parent, title, intro, items, confirm):
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        self.boxes = {}
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(28, 24, 28, 20)
+        lay.setSpacing(10)
+        spacer = QWidget()
+        spacer.setFixedSize(520, 0)
+        lay.addWidget(spacer)
+        lay.addWidget(Label(title, "DialogTitle"))
+        lay.addWidget(Label(intro, "Muted", wrap=True))
+        for sid, label, desc in items:
+            cb = QCheckBox(label)
+            cb.setChecked(True)
+            lay.addWidget(cb)
+            hint = Label(desc, "Hint", wrap=True)
+            hint.setContentsMargins(26, 0, 0, 4)
+            lay.addWidget(hint)
+            self.boxes[sid] = cb
+        row = QHBoxLayout()
+        row.addWidget(Button("Alle", "ghost", lambda: self._all(True)))
+        row.addWidget(Button("Keine", "ghost", lambda: self._all(False)))
+        row.addStretch(1)
+        row.addWidget(Button("Abbrechen", "ghost", self.reject))
+        row.addWidget(Button(confirm, "primary", self.accept))
+        lay.addLayout(row)
+
+    def _all(self, on):
+        for cb in self.boxes.values():
+            cb.setChecked(on)
+
+    def selected(self):
+        return [sid for sid, cb in self.boxes.items() if cb.isChecked()]
+
+
+class SetupWizard(QDialog):
+    """Einrichtung in Seiten zum Weiterklicken: Willkommen (Feedback & Community) → Profil → (Module) → Fertig."""
+    WELCOME, PROFILE, MODULES, ORIGIN, USES, SUGGEST, DONE = range(7)
+
+    def __init__(self, parent, current="normal"):
+        super().__init__(parent)
+        self.setWindowTitle("Tuxdex einrichten")
+        self.profile, self.modules = None, None
+        self.uses, self.install = [], {"pacman": [], "flatpak": []}
+        self.origin, self.import_windows = "new", False
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(28, 24, 28, 20)
+        lay.setSpacing(12)
+        spacer = QWidget()
+        spacer.setFixedSize(620, 0)
+        lay.addWidget(spacer)
+        self.steps = Label("", "Hint")
+        lay.addWidget(self.steps)
+        self.pages = QStackedWidget()
+        lay.addWidget(self.pages, 1)
+
+        # 1 · Willkommen
+        w = QWidget()
+        wl = QVBoxLayout(w)
+        wl.setContentsMargins(0, 0, 0, 0)
+        wl.setSpacing(10)
+        wl.addWidget(Label("Willkommen bei Tuxdex", "DialogTitle"))
+        wl.addWidget(Label("Tuxdex ist ein Werkzeugkasten für dein Arch-System – Updates, Treiber, Drucker, Netzwerk, "
+                           "Backup und vieles mehr an einem Ort.", "Muted", wrap=True))
+        fb = QFrame()
+        fb.setObjectName("Panel")
+        fl = QVBoxLayout(fb)
+        fl.setContentsMargins(16, 12, 16, 12)
+        fl.setSpacing(6)
+        fl.addWidget(Label("Tuxdex lebt von deinem Feedback", "Value"))
+        fl.addWidget(Label("Tuxdex ist in der Beta und wird durch Rückmeldungen und die Ideen der Community "
+                           "vorangetrieben: Fehler melden, Funktionen vorschlagen, Übersetzungen verbessern – jede "
+                           "Rückmeldung zählt. Den Feedback-Knopf findest du oben im Fenster, den Link auch hier.",
+                           "Hint", wrap=True))
+        row = QHBoxLayout()
+        row.addWidget(Button("Feedback & Ideen (GitHub)", "primary", open_feedback))
+        row.addStretch(1)
+        fl.addLayout(row)
+        wl.addWidget(fb)
+        wl.addStretch(1)
+        self.pages.addWidget(w)
+
+        # 2 · Profil
+        pg = QWidget()
+        pl = QVBoxLayout(pg)
+        pl.setContentsMargins(0, 0, 0, 0)
+        pl.setSpacing(8)
+        pl.addWidget(Label("Wie viel soll Tuxdex zeigen?", "DialogTitle"))
+        pl.addWidget(Label("Das Profil legt fest, welche Module du siehst. Du kannst es jederzeit unter Einstellungen → "
+                           "Profil ändern.", "Muted", wrap=True))
+        self.radios = {}
+        self.group = QButtonGroup(self)                      # die Auswahlknöpfe liegen in getrennten Karten
+        for key, title, desc in PROFILES:
+            card = QFrame()
+            card.setObjectName("Panel")
+            card.setCursor(Qt.PointingHandCursor)
+            cl = QVBoxLayout(card)
+            cl.setContentsMargins(14, 10, 14, 10)
+            cl.setSpacing(2)
+            rb = QRadioButton(title)
+            rb.setStyleSheet("font-weight:600;")
+            rb.toggled.connect(lambda on, k=key: on and self._chosen(k))
+            self.radios[key] = rb
+            self.group.addButton(rb)
+            cl.addWidget(rb)
+            hint = Label(desc, "Hint", wrap=True)
+            hint.setContentsMargins(26, 0, 0, 0)
+            cl.addWidget(hint)
+            card.mousePressEvent = lambda e, r=rb: r.setChecked(True)
+            pl.addWidget(card)
+        pl.addStretch(1)
+        self.pages.addWidget(pg)
+
+        # 3 · Module (nur bei „Personalisiert“)
+        mg = QWidget()
+        ml = QVBoxLayout(mg)
+        ml.setContentsMargins(0, 0, 0, 0)
+        ml.setSpacing(8)
+        ml.addWidget(Label("Welche Module willst du?", "DialogTitle"))
+        ml.addWidget(Label("Hake an, was Tuxdex zeigen soll. „Updates“ ist immer dabei.", "Muted", wrap=True))
+        self.mod_checks = {}
+        inner = QWidget()
+        il = QVBoxLayout(inner)
+        il.setContentsMargins(0, 0, 0, 0)
+        il.setSpacing(4)
+        info = {m[0]: m for m in MODULES}
+        for key in [m[0] for m in MODULES]:
+            cb = QCheckBox(f"{tr(info[key][1])} – {tr(MODULE_INFO.get(key, ''))}")
+            if key in MODULES_CORE:
+                cb.setChecked(True)
+                cb.setEnabled(False)
+            self.mod_checks[key] = cb
+            il.addWidget(cb)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setMinimumHeight(300)
+        scroll.setWidget(inner)
+        ml.addWidget(scroll, 1)
+        self.pages.addWidget(mg)
+
+        # 4 · Woher kommst du?
+        og = QWidget()
+        ol = QVBoxLayout(og)
+        ol.setContentsMargins(0, 0, 0, 0)
+        ol.setSpacing(8)
+        ol.addWidget(Label("Woher kommst du?", "DialogTitle"))
+        ol.addWidget(Label("Davon hängt ab, was Tuxdex dir als Erstes anbietet.", "Muted", wrap=True))
+        self.origin_radios = {}
+        self.origin_group = QButtonGroup(self)
+        for key, text in (("windows", "Ich komme von Windows"), ("new", "Ich fange ganz neu an"),
+                          ("linux", "Ich nutze schon länger Linux")):
+            rb = QRadioButton(tr(text))
+            rb.toggled.connect(lambda on, k=key: on and self._origin_chosen(k))
+            self.origin_radios[key] = rb
+            self.origin_group.addButton(rb)
+            ol.addWidget(rb)
+        self.import_box = QFrame()
+        self.import_box.setObjectName("Panel")
+        il2 = QVBoxLayout(self.import_box)
+        il2.setContentsMargins(16, 12, 16, 12)
+        il2.setSpacing(6)
+        il2.addWidget(Label("Daten von Windows übernehmen?", "Value"))
+        il2.addWidget(Label("Tuxdex hängt dein Windows-Laufwerk nur lesend ein und kopiert Dokumente, Bilder, Videos … zu "
+                            "dir. Du kannst das auch später im Modul „Windows-Daten“ machen.", "Hint", wrap=True))
+        self.import_cb = QCheckBox(tr("Ja, gleich nach dem Einrichten Daten importieren"))
+        self.import_cb.setChecked(True)
+        il2.addWidget(self.import_cb)
+        ol.addWidget(self.import_box)
+        ol.addStretch(1)
+        self.origin_radios["new"].setChecked(True)
+        self.import_box.hide()
+        self.pages.addWidget(og)
+
+        # 5 · Wofür nutzt du den Rechner?
+        ug = QWidget()
+        ul = QVBoxLayout(ug)
+        ul.setContentsMargins(0, 0, 0, 0)
+        ul.setSpacing(8)
+        ul.addWidget(Label("Wofür nutzt du deinen Rechner?", "DialogTitle"))
+        ul.addWidget(Label("Wähle alles, was passt – Tuxdex schlägt dir dann passende Programme vor, die du gleich mit einem "
+                           "Klick installieren kannst. Nichts wird ohne deine Bestätigung installiert.", "Muted", wrap=True))
+        self.use_checks = {}
+        for key, title, desc, _items in USE_CASES:
+            cb = QCheckBox(f"{tr(title)} – {tr(desc)}")
+            self.use_checks[key] = cb
+            ul.addWidget(cb)
+        ul.addStretch(1)
+        self.pages.addWidget(ug)
+
+        # 6 · Vorschläge
+        sg = QWidget()
+        sl = QVBoxLayout(sg)
+        sl.setContentsMargins(0, 0, 0, 0)
+        sl.setSpacing(8)
+        sl.addWidget(Label("Das passt zu dir", "DialogTitle"))
+        sl.addWidget(Label("Abgehakt wird nach dem Einrichten installiert (Passwort nötig). Nimm raus, was du nicht "
+                           "willst.", "Muted", wrap=True))
+        self.sug_checks = []
+        self.sug_box = QVBoxLayout()
+        self.sug_box.setSpacing(3)
+        sug_inner = QWidget()
+        sug_inner.setLayout(self.sug_box)
+        sug_scroll = QScrollArea()
+        sug_scroll.setWidgetResizable(True)
+        sug_scroll.setFrameShape(QFrame.NoFrame)
+        sug_scroll.setMinimumHeight(300)
+        sug_scroll.setWidget(sug_inner)
+        sl.addWidget(sug_scroll, 1)
+        self.pages.addWidget(sg)
+
+        # 7 · Fertig
+        dg = QWidget()
+        dl = QVBoxLayout(dg)
+        dl.setContentsMargins(0, 0, 0, 0)
+        dl.setSpacing(10)
+        dl.addWidget(Label("Fertig – los geht’s", "DialogTitle"))
+        self.summary = Label("", "Value", wrap=True)
+        dl.addWidget(self.summary)
+        self.summary2 = Label("", "Hint", wrap=True)
+        dl.addWidget(self.summary2)
+        dl.addWidget(Label("Was dir fehlt oder nicht gefällt, sag es uns: Mit deinem Feedback und den Ideen der "
+                           "Community wird Tuxdex besser. Der Feedback-Knopf oben im Fenster führt direkt zu GitHub.",
+                           "Hint", wrap=True))
+        r2 = QHBoxLayout()
+        r2.addWidget(Button("Feedback & Ideen (GitHub)", "ghost", open_feedback))
+        r2.addStretch(1)
+        dl.addLayout(r2)
+        dl.addStretch(1)
+        self.pages.addWidget(dg)
+
+        btns = QHBoxLayout()
+        self.b_skip = Button("Überspringen", "ghost", self._skip)
+        self.b_back = Button("Zurück", "ghost", self._back)
+        self.b_next = Button("Weiter", "primary", self._next)
+        btns.addWidget(self.b_skip)
+        btns.addStretch(1)
+        btns.addWidget(self.b_back)
+        btns.addWidget(self.b_next)
+        lay.addLayout(btns)
+        self.radios[current if current in self.radios else "normal"].setChecked(True)
+        self._show(self.WELCOME)
+
+    # -- Ablauf --
+    def _chosen(self, key):
+        if key != "custom":
+            self._fill(profile_modules(key))
+        elif not any(c.isChecked() for k, c in self.mod_checks.items() if k not in MODULES_CORE):
+            self._fill(profile_modules("normal"))           # Ausgangspunkt für „Personalisiert“
+
+    def _origin_chosen(self, key):
+        self.import_box.setVisible(key == "windows")
+
+    def _fill(self, mods):
+        for k, cb in self.mod_checks.items():
+            cb.setChecked(bool(mods.get(k)))
+
+    def _profile_key(self):
+        return next(k for k, r in self.radios.items() if r.isChecked())
+
+    def current_choice(self):
+        key = self._profile_key()
+        if key == "custom":
+            mods = {k: cb.isChecked() or k in MODULES_CORE for k, cb in self.mod_checks.items()}
+        else:
+            mods = profile_modules(key)
+        return key, mods
+
+    def _selected_uses(self):
+        return [k for k, cb in self.use_checks.items() if cb.isChecked()]
+
+    def _order(self):
+        """Seiten in der Reihenfolge, wie sie jetzt gezeigt werden (Module nur bei „Personalisiert“, Vorschläge nur
+        wenn eine Nutzungsart gewählt ist)."""
+        order = [self.WELCOME, self.PROFILE]
+        if self._profile_key() == "custom":
+            order.append(self.MODULES)
+        order += [self.ORIGIN, self.USES]
+        if self._selected_uses():
+            order.append(self.SUGGEST)
+        return order + [self.DONE]
+
+    def _build_suggestions(self):
+        clear_layout(self.sug_box)
+        self.sug_checks = []
+        last = None
+        titles = {k: t for k, t, _d, _i in USE_CASES}
+        for kind, name, desc, use in suggestions_for(self._selected_uses()):
+            if use != last:
+                self.sug_box.addWidget(Label(tr(titles[use]).upper(), "FieldLabel"))
+                last = use
+            cb = QCheckBox(tr(desc) + ("  (Flatpak)" if kind == "flatpak" else ""))
+            cb.setChecked(True)
+            cb.setToolTip(name)
+            self.sug_box.addWidget(cb)
+            self.sug_checks.append((kind, name, cb))
+        self.sug_box.addStretch(1)
+
+    def _show(self, page):
+        self.page = page
+        names = {self.WELCOME: "Willkommen", self.PROFILE: "Profil", self.MODULES: "Module", self.ORIGIN: "Herkunft",
+                 self.USES: "Nutzung", self.SUGGEST: "Vorschläge", self.DONE: "Fertig"}
+        if page == self.SUGGEST:
+            self._build_suggestions()
+        order = self._order()
+        self.pages.setCurrentIndex(page)
+        self.steps.setText(tr("Schritt {n} von {m}").format(n=order.index(page) + 1, m=len(order)) + " · "
+                           + tr(names[page]))
+        self.b_back.setVisible(page != self.WELCOME)
+        self.b_next.setText(tr("Fertig") if page == self.DONE else tr("Weiter"))
+        self.b_skip.setVisible(page != self.DONE)
+        if page == self.DONE:
+            key, mods = self.current_choice()
+            title = next(t for k, t, _d in PROFILES if k == key)
+            self.summary.setText(tr("Profil: {p} · {n} von {m} Modulen aktiv").format(
+                p=tr(title), n=sum(1 for v in mods.values() if v), m=len(mods)))
+            n = sum(1 for _k, _n, cb in self.sug_checks if cb.isChecked()) if self._selected_uses() else 0
+            extra = []
+            if n:
+                extra.append(tr("{n} Programme werden gleich zum Installieren vorgeschlagen.").format(n=n))
+            if self.origin_radios["windows"].isChecked() and self.import_cb.isChecked():
+                extra.append(tr("Danach öffnet Tuxdex das Modul „Windows-Daten“, um deine Daten zu übernehmen."))
+            self.summary2.setText("\n".join(extra))
+
+    def _next(self):
+        order = self._order()
+        if self.page == self.DONE:
+            self.profile, self.modules = self.current_choice()
+            self.uses = self._selected_uses()
+            self.origin = next(k for k, r in self.origin_radios.items() if r.isChecked())
+            self.import_windows = self.origin == "windows" and self.import_cb.isChecked()
+            self.install = {"pacman": [], "flatpak": []}
+            for kind, name, cb in self.sug_checks:
+                if cb.isChecked() and self.uses:
+                    self.install[kind].append(name)
+            self.accept()
+            return
+        self._show(order[order.index(self.page) + 1])
+
+    def _back(self):
+        order = self._order()
+        self._show(order[max(0, order.index(self.page) - 1)])
+
+    def _skip(self):
+        self.profile, self.modules = "normal", profile_modules("normal")
+        self.accept()
+
+
 class SettingsPage(Page):
     def _lang_changed(self, idx=0):
         code = ("de", "en")[idx]
@@ -22565,6 +23180,110 @@ class SettingsPage(Page):
         self.update_panel.settings["lang"] = code
         if code != LANG:
             self.app.switch_language(code)       # baut das Fenster neu auf – kein Neustart nötig
+
+    def _profile_panel(self):
+        p = Panel("Profil und Konfiguration")
+        p.body.addWidget(Label("Das Profil legt fest, welche Module Tuxdex zeigt: Minimal (nur das Nötigste), Normal, "
+                               "Experte (alles) oder Personalisiert (deine eigene Auswahl unten bei „Module“). Du kannst "
+                               "jederzeit wechseln; wer ein Modul von Hand ein- oder ausblendet, ist automatisch "
+                               "„Personalisiert“.", "Hint", wrap=True))
+        self.profile_seg = Segmented([t for _k, t, _d in PROFILES], self._profile_changed)
+        self.profile_seg.set([k for k, _t, _d in PROFILES].index(current_profile()))
+        row = QHBoxLayout()
+        row.addWidget(Label("Profil".upper(), "FieldLabel"))
+        row.addWidget(self.profile_seg)
+        row.addStretch(1)
+        p.body.addLayout(row)
+        self.profile_note = Label("", "Muted", wrap=True)
+        p.body.addWidget(self.profile_note)
+        self._paint_profile_note()
+        brow = QHBoxLayout()
+        brow.setSpacing(8)
+        brow.addWidget(Button("Konfiguration exportieren …", "ghost", self.export_config_dialog,
+                              "Einstellungen in eine Datei sichern – du wählst, was hineinkommt"))
+        brow.addWidget(Button("Konfiguration importieren …", "ghost", self.import_config_dialog,
+                              "Einstellungen aus einer Datei übernehmen – du wählst, was übernommen wird"))
+        brow.addWidget(Button("Einrichtungsassistent …", "ghost", self.run_wizard))
+        brow.addStretch(1)
+        p.body.addLayout(brow)
+        p.body.addWidget(Label("Nicht exportiert werden die Update-Quelle (Repository) und die Beta-Zustimmung – beides "
+                               "gilt nur für diesen Rechner.", "Hint", wrap=True))
+        return p
+
+    def _paint_profile_note(self):
+        prof = current_profile()
+        self.profile_note.setText(next(tr(d) for k, _t, d in PROFILES if k == prof))
+
+    def _profile_changed(self, idx):
+        key = PROFILES[idx][0]
+        if key == "custom":                               # eigene Auswahl behalten, nur das Profil umstellen
+            save_settings({"profile": "custom"})
+        else:
+            self.app.apply_profile(key, profile_modules(key))
+        self._paint_profile_note()
+        self.app.set_status(tr("Profil: {p}").format(p=tr(PROFILES[idx][1])))
+
+    def refresh_modules(self):
+        """Nach einem Profilwechsel oder Import: Knöpfe, Profilanzeige und Sortierung neu zeichnen."""
+        for key in self.mod_buttons:
+            self._paint_module_button(key, module_enabled(key))
+        self.sort_seg.set(1 if load_settings().get("module_sort") == "alpha" else 0)
+        self._paint_sort(load_settings().get("module_sort") == "alpha")
+        self.mod_list.place(module_order())
+        self._sync_profile_ui()
+
+    def _sync_profile_ui(self):
+        self.profile_seg.set([k for k, _t, _d in PROFILES].index(current_profile()))
+        self._paint_profile_note()
+
+    def run_wizard(self):
+        dlg = SetupWizard(self, current_profile())
+        dlg.exec()
+        if dlg.profile:
+            self.app.apply_profile(dlg.profile, dlg.modules)
+
+    def export_config_dialog(self):
+        items = [(sid, tr(t), tr(d)) for sid, t, d in CONFIG_SECTIONS]
+        dlg = ConfigChoiceDialog(self, "Konfiguration exportieren", "Was soll in die Datei? Kästchen abwählen, was du "
+                                 "nicht mitnehmen willst.", items, "Exportieren …")
+        if not dlg.exec() or not dlg.selected():
+            return
+        name = f"tuxdex-config-{datetime.now():%Y%m%d}.json"
+        path, _ = QFileDialog.getSaveFileName(self, tr("Konfiguration speichern"),
+                                              os.path.join(os.path.expanduser("~"), name), "JSON (*.json)")
+        if not path:
+            return
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(export_config(dlg.selected()), f, indent=2, ensure_ascii=False)
+        except OSError as e:
+            show_error(self, "Exportieren", str(e))
+            return
+        self.app.set_status(tr("Konfiguration exportiert: {p}").format(p=path))
+
+    def import_config_dialog(self):
+        path, _ = QFileDialog.getOpenFileName(self, tr("Konfiguration öffnen"), os.path.expanduser("~"), "JSON (*.json)")
+        if not path:
+            return
+        sections, err = read_config_file(path)
+        if err:
+            show_error(self, "Importieren", tr(err))
+            return
+        items = [(sid, tr(t), tr(d)) for sid, t, d in CONFIG_SECTIONS if sid in sections]
+        dlg = ConfigChoiceDialog(self, "Konfiguration importieren", "Das steht in der Datei. Kästchen abwählen, was du "
+                                 "nicht übernehmen willst – vorhandene Werte werden ersetzt.", items, "Importieren")
+        if not dlg.exec() or not dlg.selected():
+            return
+        done = apply_config(sections, dlg.selected())
+        self.app.apply_profile(current_profile(), {m[0]: module_enabled(m[0]) for m in MODULES}) \
+            if "modules" in dlg.selected() else None
+        self.refresh_modules()
+        if "autoupdate" in dlg.selected():
+            show_info(self, "Automatische Updates", "Die Einstellungen sind übernommen. Damit der Zeitplan (systemd-Timer) "
+                      "aktiv wird, öffne im Modul Updates „Automatische Updates …“ und klicke auf „Speichern“.")
+        self.app.set_status(tr("Importiert: {s}").format(s=", ".join(tr(x) for x in done)))
+        if "language" in dlg.selected() and sections.get("language", {}).get("lang") not in (None, LANG):
+            self.app.switch_language(sections["language"]["lang"])
 
     def _modules_panel(self):
         p = self.mod_panel = Panel("Module")
@@ -22657,6 +23376,7 @@ class SettingsPage(Page):
         on = not module_enabled(key)
         self.app.set_module(key, on)
         self._paint_module_button(key, on)
+        self._sync_profile_ui()
         name = dict((m[0], m[1]) for m in MODULES)[key]
         self.app.set_status(f"Modul „{name}“ hinzugefügt." if on else f"Modul „{name}“ ausgeblendet.")
 
@@ -22703,6 +23423,7 @@ class SettingsPage(Page):
                                  "Benutzername wird durch ~ ersetzt. Bei einem Fehlerbericht hilft es, die letzten "
                                  "Zeilen mitzuschicken.", "Hint", wrap=True))
         self.lay.addWidget(langp)
+        self.lay.addWidget(self._profile_panel())
         self.lay.addWidget(self._modules_panel())
         self.lay.addWidget(dbg)
 
@@ -23312,6 +24033,7 @@ class MainWindow(QWidget):
         mods = dict(st.get("modules", {}))
         mods[key] = bool(on)
         st["modules"] = mods
+        st["profile"] = "custom"                              # von Hand geändert → „Personalisiert“
         save_settings(st, force=("modules",))
         i = [m[0] for m in MODULES].index(key)
         self.tabs[i].setVisible(bool(on))
@@ -23319,6 +24041,34 @@ class MainWindow(QWidget):
             self.dash.rebuild()
         if not on and self._last_tab == i:
             self._last_tab = 0
+
+    def apply_profile(self, profile, mods):
+        """Profil und Modulauswahl speichern und sofort übernehmen (Seitenleiste, Dashboard, Einstellungen)."""
+        save_settings({"modules": dict(mods), "profile": profile, "setup_done": True}, force=("modules",))
+        for i, (key, _l, _c) in enumerate(MODULES):
+            self.tabs[i].setVisible(module_enabled(key))
+        self.dash.rebuild()
+        if not module_enabled(MODULES[self._last_tab][0]):
+            self._last_tab = self.first_tab_index()
+        self.settings_page.refresh_modules()
+
+    def run_first_setup(self):
+        """Willkommensdialog bei der ersten Benutzung: Profil wählen."""
+        dlg = SetupWizard(self)
+        dlg.exec()
+        if dlg.profile:
+            mods = dict(dlg.modules)
+            if dlg.import_windows:
+                mods["windows"] = True                          # das Modul wird für den Import gebraucht
+            self.apply_profile(dlg.profile, mods)
+            save_settings({"uses": list(dlg.uses), "origin": dlg.origin})
+            if dlg.install["pacman"] or dlg.install["flatpak"]:
+                self.open_module("setup")                       # Installation läuft dort mit Ausgabe und Rückfragen
+                self.pages["setup"].install_selection(dlg.install["pacman"], dlg.install["flatpak"])
+            if dlg.import_windows:
+                self.open_module("windows")                     # die Installation läuft im Hintergrund weiter
+        else:
+            save_settings({"setup_done": True})
 
     def open_module(self, key):
         """Springt in ein Modul (auch aus einem anderen heraus)."""
@@ -23394,6 +24144,9 @@ def main():
     global _INVOKER
     if "--backup" in sys.argv:
         return run_backup_cli()
+    # Erste Benutzung: weder Einstellungsdatei noch eigener Starter (den legt Tuxdex erst beim ersten Start an)
+    first_run = (not os.path.exists(SETTINGS_FILE)
+                 and not os.path.exists(os.path.expanduser("~/.local/share/applications/tuxdex.desktop")))
     init_language()
     install_log_hooks()
     log_event("Start\n" + report_summary())
@@ -23413,6 +24166,8 @@ def main():
     win.setFocusPolicy(Qt.ClickFocus)
     win.show()
     win.setFocus()
+    if first_run and not os.environ.get("TUXDEX_TESTING"):
+        QTimer.singleShot(500, win.run_first_setup)          # Profil wählen: Minimal / Normal / Experte / Personalisiert
     return app.exec()
 
 

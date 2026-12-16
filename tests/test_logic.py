@@ -870,3 +870,60 @@ def test_plasma_restart_possible_needs_kde_and_widgets(tx, monkeypatch):
     monkeypatch.setenv("XDG_CURRENT_DESKTOP", "KDE")
     monkeypatch.setattr(tx.glob, "glob", lambda p: [])
     assert tx.plasma_restart_possible() is False
+
+
+# ---- Konfiguration exportieren / importieren ------------------------------------------------
+
+def test_config_export_import_roundtrip_and_validation(tx, tmp_path, monkeypatch):
+    monkeypatch.setattr(tx, "SETTINGS_FILE", str(tmp_path / "s.json"))
+    monkeypatch.setattr(tx, "BACKUP_FILE", str(tmp_path / "backup.json"))
+    au = tx.autoupdate_lib()
+    monkeypatch.setattr(au, "USER_CONFIG", str(tmp_path / "au.json"))
+    tx.save_settings({"modules": {"kernel": True, "network": False}, "module_order": ["backup", "software"],
+                      "module_sort": "alpha", "profile": "custom", "lang": "en", "aur_helper": "yay",
+                      "update_sources": {"pacman": True, "aur": False, "flatpak": True}, "power_price": 0.42,
+                      "repo": "böse/repo", "branch": "evil", "alpha_accepted": "2026"},
+                     force=("modules", "module_order", "module_sort"))
+    tx.backup_save({**tx.backup_load(), "keep": 3, "history": [{"x": 1}], "targets": ["/mnt/usb"]})
+    data = tx.export_config(["modules", "updater", "backup", "power", "language"])
+    assert set(data["sections"]) == {"modules", "updater", "backup", "power", "language"}
+    assert data["sections"]["modules"]["module_sort"] == "alpha" and "history" not in data["sections"]["backup"]
+    text = json.dumps(data)
+    assert "böse" not in text and "evil" not in text and "alpha_accepted" not in text          # nie exportiert
+    f = tmp_path / "cfg.json"
+    f.write_text(text)
+    # auf „frischem“ Rechner importieren
+    monkeypatch.setattr(tx, "SETTINGS_FILE", str(tmp_path / "neu.json"))
+    sections, err = tx.read_config_file(str(f))
+    assert err == "" and set(sections) == {"modules", "updater", "backup", "power", "language"}
+    done = tx.apply_config(sections, ["updater", "power"])                                     # nur gewählte Abschnitte
+    assert set(done) == {"Updater", "Stromverbrauch"}
+    st = tx.load_settings()
+    assert st["aur_helper"] == "yay" and st["power_price"] == 0.42 and "module_sort" not in st and "lang" not in st
+    tx.apply_config(sections, ["modules"])
+    assert tx.load_settings()["module_sort"] == "alpha" and tx.load_settings()["modules"]["kernel"] is True
+    assert tx.backup_load()["keep"] == 3
+
+
+def test_config_import_rejects_garbage_and_sanitizes(tx, tmp_path):
+    for content in ("kein json", "[]", '{"format": "andere"}', json.dumps({"format": "tuxdex-config", "sections": {}})):
+        f = tmp_path / "x.json"
+        f.write_text(content)
+        sections, err = tx.read_config_file(str(f))
+        assert sections == {} and err
+    evil = {"format": "tuxdex-config", "version": 1, "sections": {
+        "updater": {"aur_helper": "rm -rf /", "poll_secs": 1, "auto_check": "ja", "repo": "x/y", "update_sort": [99, True],
+                    "update_sources": {"pacman": "yes", "aur": True}},
+        "modules": {"modules": {"kernel": "ja", "gibtsnicht": True, "swap": True}, "module_order": ["kernel", "x", "kernel"],
+                    "module_sort": "zufall", "profile": "root"},
+        "backup": {"keep": "viele", "targets": ["/ok", 5], "mode": "snapshot", "history": [1]},
+        "unbekannt": {"a": 1}, "autoupdate": {"pacman": "ja", "hour": 99}}}
+    f = tmp_path / "e.json"
+    f.write_text(json.dumps(evil))
+    sections, err = tx.read_config_file(str(f))
+    assert err == ""
+    assert sections["updater"] == {"update_sources": {"aur": True}}                            # alles Ungültige fällt weg
+    assert sections["modules"]["modules"] == {"swap": True, "update": True} and sections["modules"]["module_order"] == ["kernel"]
+    assert "module_sort" not in sections["modules"] and "profile" not in sections["modules"]
+    assert sections["backup"] == {"mode": "snapshot"} and "unbekannt" not in sections
+    assert sections["autoupdate"]["pacman"] is False and sections["autoupdate"]["hour"] == 4
