@@ -2,6 +2,10 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.21.0
+
+- Neu: **Tuxdex-Seiten zum Drucken** (Treiber → Drucker verwalten → „Seite drucken“): eine gestaltete **Tuxdex-Testseite** (Farbbalken CMYK/RGB, Verläufe, 21 Graustufen, Linien- und Rastertest, Schriftgrößen-Leiter, Sonderzeichen, Eckmarken, dazu Drucker- und Systeminfos), ein **Netzwerkbericht** (Schnittstellen, IPs, Gateway, DNS, Routen, offene Ports) und ein **Systembericht** (Hardware, Laufwerke, Pakete). Drucken oder als PDF-Vorschau öffnen. Die Testseite läuft durch den PDF-Filter (ghostscript) und hilft so auch bei der Ursachensuche für weiße Seiten – neuer Knopf „2b · Tuxdex-Testseite“ bei „Drucker reparieren“.
+
 ## 1.20.2
 
 - Behoben (Drucker reparieren): Die Protokoll-Auswertung versteht jetzt deutsche Meldungen und erkennt „Drucker beschäftigt / nicht erreichbar“ als Verbindungsproblem (mit Rat: hängende Aufträge abbrechen, Drucker aus- und einschalten, Verbindung prüfen) – und ignoriert harmloses Rauschen (colord, Abos, „Treiber veraltet“), statt es zu markieren.

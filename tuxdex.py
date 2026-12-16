@@ -732,7 +732,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.20.2"
+APP_VERSION = "1.21.0"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -7579,6 +7579,264 @@ def printer_add_cmd(name, uri, driver):
     return ["lpadmin", "-p", name, "-E", "-v", uri, "-m", driver]
 
 
+# ---- Druckseiten: Testseite, Netzwerk- und Systembericht (PDF) -----------------------------
+
+REPORT_KINDS = (("test", "Tuxdex-Testseite"), ("network", "Netzwerkbericht"), ("system", "Systembericht"))
+TUX_ASCII = (r"    .--.      ", r"   |o_o |     ", r"   |:_/ |     ", r"  //   \\ \\    ", r" (|     | )   ",
+             r"/'\\_   _/`\\   ", r"\\___)=(___/   ")
+
+
+def report_system_info():
+    """Nerdige Systemdaten als [(Name, Wert)] – nur lesend, ohne Administrator-Rechte."""
+    osr = dict(l.split("=", 1) for l in _read("/etc/os-release").splitlines() if "=" in l)
+    cpu = next((l.split(":", 1)[1].strip() for l in _read("/proc/cpuinfo").splitlines() if l.startswith("model name")), "?")
+    threads = len([l for l in _read("/proc/cpuinfo").splitlines() if l.startswith("processor")])
+    mem = {l.split(":")[0]: int(l.split()[1]) for l in _read("/proc/meminfo").splitlines() if l.split()[1:2]
+           and l.split()[1].isdigit()}
+    up = float((_read("/proc/uptime").split() or ["0"])[0])
+    rows = [("Host", socket_hostname()), ("System", osr.get("PRETTY_NAME", "Linux").strip('"')),
+            ("Kernel", os.uname().release), ("Desktop", os.environ.get("XDG_CURRENT_DESKTOP", "?") + " / "
+                                              + os.environ.get("XDG_SESSION_TYPE", "?")),
+            ("CPU", f"{cpu} ({threads} Threads)"),
+            ("RAM", f"{mem.get('MemTotal', 0) / 1048576:.1f} GiB, frei {mem.get('MemAvailable', 0) / 1048576:.1f} GiB"),
+            ("Laufzeit", f"{int(up // 86400)} d {int(up % 86400 // 3600)} h {int(up % 3600 // 60)} min")]
+    try:
+        for g in gpus():
+            rows.append(("GPU", g["name"][:60]))
+    except Exception:
+        pass
+    try:
+        from PySide6 import __version__ as pyside_v
+    except Exception:
+        pyside_v = "?"
+    rows.append(("Tuxdex", f"{APP_VERSION}   ·   Python {sys.version.split()[0]}   ·   PySide6 {pyside_v}"))
+    return rows
+
+
+def socket_hostname():
+    import socket
+    return socket.gethostname()
+
+
+def report_network_info():
+    """(Schnittstellen[{name, kind, state, ipv4, ipv6, mac}], Gateway, DNS[], Routen[Text], Ports[(proto, adr, port, proz)])"""
+    ifaces, gw, dns = net_interfaces()
+    routes = _cmd_out(["ip", "route"]).splitlines()[:8]
+    try:
+        ports = listening_ports()
+    except Exception:
+        ports = []
+    return ifaces, gw, dns, routes, ports
+
+
+def render_report_pdf(path, kind, printer="", paper="A4", sysinfo=None, netinfo=None, now=None):
+    """Schreibt eine Druckseite als PDF: kind = 'test' | 'network' | 'system'. Gibt den Pfad zurück."""
+    from PySide6.QtGui import QPdfWriter, QPageSize, QLinearGradient, QBrush
+    from PySide6.QtCore import QMarginsF, QPointF, QRectF
+    now = now or datetime.now()
+    sizes = {"A4": QPageSize.A4, "A3": QPageSize.A3, "A5": QPageSize.A5, "Letter": QPageSize.Letter,
+             "Legal": QPageSize.Legal}
+    w = QPdfWriter(path)
+    w.setPageSize(QPageSize(sizes.get(paper, QPageSize.A4)))
+    w.setPageMargins(QMarginsF(0, 0, 0, 0))
+    w.setResolution(300)
+    w.setTitle("Tuxdex – " + dict(REPORT_KINDS).get(kind, kind))
+    w.setCreator(f"Tuxdex {APP_VERSION}")
+    P = QPainter(w)
+    P.setRenderHint(QPainter.Antialiasing)
+    mm = lambda v: int(v * 300 / 25.4)                                      # noqa: E731
+    W, H, M = w.width(), w.height(), mm(14)
+    ink, muted, accent = QColor("#1b2328"), QColor("#66757c"), QColor("#16897b")
+    mono, sans = FONTS["mono"], FONTS["sans"]
+    state = {"y": 0}
+
+    def font(size, bold=False, family=None):
+        f = QFont(family or sans, 1)
+        f.setPointSizeF(size)
+        f.setBold(bold)
+        P.setFont(f)
+        return P.fontMetrics()
+
+    def ensure(h):
+        if state["y"] + h > H - mm(16):
+            footer()
+            w.newPage()
+            state["y"] = M
+            header_small()
+
+    def text_at(x, y, t, size=9, bold=False, color=ink, family=None):
+        P.setPen(color)
+        fm = font(size, bold, family)
+        P.drawText(x, y + fm.ascent(), t)
+        return fm.height()
+
+    def footer():
+        P.setPen(QPen(muted, 2))
+        P.drawLine(M, H - mm(12), W - M, H - mm(12))
+        text_at(M, H - mm(10.5), f"Tuxdex {APP_VERSION}  ·  {now:%Y-%m-%d %H:%M:%S}  ·  github.com/VoxellabDE/Tuxdex", 7, color=muted)
+
+    def header_small():
+        text_at(M, state["y"], "TUXDEX · " + tr(dict(REPORT_KINDS).get(kind, kind)), 9, True, accent)
+        state["y"] += mm(8)
+
+    def heading(t):
+        ensure(mm(14))
+        state["y"] += mm(1.5)
+        P.setPen(Qt.NoPen)
+        P.setBrush(accent)
+        P.drawRect(M, state["y"], mm(2.2), mm(5))
+        text_at(M + mm(4.5), state["y"], tr(t).upper(), 9.5, True, ink)
+        state["y"] += mm(7)
+
+    def kv(rows, key_w=mm(32), size=8.5):
+        for k, v in rows:
+            ensure(mm(5.5))
+            text_at(M, state["y"], tr(str(k)) if k else "", size, True, muted)
+            text_at(M + key_w, state["y"], str(v), size, False, ink, mono)
+            state["y"] += mm(5)
+
+    def table(head, rows, widths, size=8):
+        ensure(mm(10))
+        x = M
+        for t, wd in zip(head, widths):
+            text_at(x, state["y"], tr(t).upper(), 7, True, muted)
+            x += wd
+        state["y"] += mm(4.5)
+        P.setPen(QPen(QColor("#c5ced2"), 2))
+        P.drawLine(M, state["y"], W - M, state["y"])
+        state["y"] += mm(1.5)
+        for r in rows:
+            ensure(mm(5.5))
+            x = M
+            for t, wd in zip(r, widths):
+                text_at(x, state["y"], str(t), size, False, ink, mono)
+                x += wd
+            state["y"] += mm(4.8)
+
+    # ---- Kopf ----
+    P.setPen(Qt.NoPen)
+    grad = QLinearGradient(QPointF(0, 0), QPointF(W, 0))
+    grad.setColorAt(0, QColor("#0e1113"))
+    grad.setColorAt(1, QColor("#16423c"))
+    P.setBrush(QBrush(grad))
+    P.drawRect(0, 0, W, mm(34))
+    text_at(M, mm(8), "TUXDEX", 30, True, QColor("#4fcfbf"), mono)
+    title = {"test": "Printer test page", "network": "Network report", "system": "System report"}.get(kind, kind)
+    text_at(M + mm(1), mm(22), f"{title}  ·  {now:%A, %d %B %Y  %H:%M}", 10, False, QColor("#e6edf0"), mono)
+    text_at(M + mm(1), mm(27.5), f"{socket_hostname()}  ·  Tuxdex {APP_VERSION}" + (f"  ·  → {printer}" if printer else ""),
+            8, False, QColor("#9aa9b0"), mono)
+    for i, line in enumerate(TUX_ASCII):
+        text_at(W - M - mm(46), mm(3.5) + i * mm(4), line, 7.5, True, QColor("#e6edf0"), mono)
+    state["y"] = mm(40)
+
+    sysinfo = sysinfo if sysinfo is not None else report_system_info()
+    if kind == "test":
+        heading("Farben (CMYK + RGB)")
+        patches = (("C", "#00aeef"), ("M", "#ec008c"), ("Y", "#fff200"), ("K", "#231f20"), ("R", "#ed1c24"),
+                   ("G", "#00a651"), ("B", "#2e3192"))
+        pw = (W - 2 * M) // len(patches)
+        for i, (lbl, col) in enumerate(patches):
+            P.setPen(Qt.NoPen)
+            P.setBrush(QColor(col))
+            P.drawRect(M + i * pw, state["y"], pw - mm(2), mm(10))
+            text_at(M + i * pw + mm(1), state["y"] + mm(11), f"{lbl} {col}", 7, False, muted, mono)
+        state["y"] += mm(16)
+        heading("Verläufe und Graustufen")
+        for col in ("#00aeef", "#ec008c", "#fff200", "#231f20"):
+            g = QLinearGradient(QPointF(M, 0), QPointF(W - M, 0))
+            g.setColorAt(0, QColor("#ffffff"))
+            g.setColorAt(1, QColor(col))
+            P.setPen(Qt.NoPen)
+            P.setBrush(QBrush(g))
+            P.drawRect(M, state["y"], W - 2 * M, mm(3.5))
+            state["y"] += mm(4.3)
+        n = 21
+        sw = (W - 2 * M) // n
+        for i in range(n):
+            v = int(255 - i * 255 / (n - 1))
+            P.setBrush(QColor(v, v, v))
+            P.setPen(QPen(QColor("#c5ced2"), 1))
+            P.drawRect(M + i * sw, state["y"], sw, mm(7))
+        state["y"] += mm(9)
+        text_at(M, state["y"], "0 %  ·  Alle 21 Stufen sollten unterscheidbar sein – sonst ist der Toner/die Tinte schwach.", 7,
+                False, muted)
+        state["y"] += mm(6)
+        heading("Raster, Linien und Schrift")
+        top = state["y"]
+        P.setPen(QPen(ink, 1))
+        for i in range(0, 28):                                              # feine Linien (Auflösung / Düsen)
+            P.drawLine(M, top + i * 9, M + mm(48), top + i * 9)
+        P.setPen(QPen(ink, 2))
+        for i in range(0, 12):
+            P.drawLine(M + mm(52) + i * mm(3), top, M + mm(52) + i * mm(3), top + mm(17))
+        P.setPen(QPen(QColor("#c5ced2"), 1))
+        for gx in range(0, 11):                                             # 5-mm-Raster
+            P.drawLine(M + mm(92) + gx * mm(5), top, M + mm(92) + gx * mm(5), top + mm(25))
+        for gy in range(0, 6):
+            P.drawLine(M + mm(92), top + gy * mm(5), M + mm(142), top + gy * mm(5))
+        P.setPen(QPen(accent, 3))
+        P.setBrush(Qt.NoBrush)
+        P.drawEllipse(QRectF(M + mm(104), top + mm(2.5), mm(20), mm(20)))
+        yy = top + mm(19)
+        for size in (5, 6, 7, 8, 9, 10, 12):
+            fm = font(size, False, sans)
+            P.setPen(ink)
+            P.drawText(M + mm(52), yy + fm.ascent(), f"{size} pt  Tuxdex prints the quick brown fox 0123456789")
+            yy += fm.height()
+        state["y"] = max(yy, top + mm(27)) + mm(2)
+        heading("Zeichen")
+        kv([("Umlaute", "äöüÄÖÜß  €  µ  ©  ®  ™  §  ±  °"), ("Griechisch", "αβγδεζηθ  ΩΣΔΠ  ∑ ∫ √ ∞ ≈ ≠ ≤ ≥"),
+            ("Box-Zeichen", "┌─┬─┐ │ │ │ ├─┼─┤ └─┴─┘  ▁▂▃▄▅▆▇█"), ("Ligaturen", "fi fl ffi -> => != === <= >= :: |>")])
+        heading("Drucker")
+        info = [("Name", printer or "–")]
+        if printer:
+            uris = parse_lpstat_v(_lp_out(["lpstat", "-v", printer]))
+            info.append(("Adresse", uris.get(printer, "–")))
+        info.append(("Papier", f"{paper} · 300 dpi · PDF (QPdfWriter, Schrift eingebettet)"))
+        kv(info)
+        heading("System")
+        kv(sysinfo, size=8)
+        # Passmarken in den Ecken (druckbarer Bereich)
+        P.setPen(QPen(ink, 2))
+        for (cx, cy) in ((mm(5), mm(5)), (W - mm(5), mm(5)), (mm(5), H - mm(5)), (W - mm(5), H - mm(5))):
+            P.drawLine(cx - mm(3), cy, cx + mm(3), cy)
+            P.drawLine(cx, cy - mm(3), cx, cy + mm(3))
+        ensure(mm(10))
+        text_at(M, state["y"] + mm(2), "Wenn du alle Farben, Linien und diesen Text lesen kannst, funktioniert der "
+                "Druckweg (PDF → Filter → Treiber).", 8, True, accent)
+    elif kind == "network":
+        ifaces, gw, dns, routes, ports = netinfo if netinfo is not None else report_network_info()
+        heading("Schnittstellen")
+        table(("Name", "Art", "Status", "IPv4", "MAC"),
+              [(i["name"], i["kind"], i.get("state", ""), ", ".join(i["ipv4"]) or "–", i.get("mac", "")) for i in ifaces],
+              (mm(26), mm(26), mm(22), mm(48), mm(50)))
+        v6 = [(i["name"], ", ".join(i["ipv6"][:2])) for i in ifaces if i["ipv6"]]
+        if v6:
+            heading("IPv6")
+            kv(v6, mm(26), 8)
+        heading("Gateway und DNS")
+        kv([("Gateway", gw or "–"), ("DNS", ", ".join(dns) or "–")])
+        heading("Routen")
+        kv([("", r) for r in routes] or [("", "–")], 0, 8)
+        heading("Offene Ports (erreichbar)")
+        table(("Proto", "Adresse", "Port", "Prozess"), [(a, b, c, d) for a, b, c, d in ports[:30]] or [("–", "", "", "")],
+              (mm(20), mm(50), mm(24), mm(60)))
+        heading("Gerät")
+        kv(sysinfo[:3])
+    else:
+        heading("Hardware und System")
+        kv(sysinfo)
+        heading("Datenträger")
+        lsblk = _cmd_out(["lsblk", "-o", "NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT", "-e", "7"]).splitlines()
+        kv([("", l) for l in lsblk[:24]], 0, 7.5)
+        heading("Pakete")
+        pk = _cmd_out(["pacman", "-Qq"]).split()
+        kv([("Installiert", f"{len(pk)} Pakete"), ("Explizit", f"{len(_cmd_out(['pacman', '-Qqe']).split())} Pakete")])
+    footer()
+    P.end()
+    return path
+
+
 class PrinterAddDialog(QDialog):
     """Drucker hinzufügen: im Netzwerk/per USB suchen oder die Adresse eintippen, Treiber wählen."""
 
@@ -7732,6 +7990,19 @@ class DriversTab(Page):
         paper.addWidget(Button("Setzen", "ghost", self.pm_set_paper))
         paper.addStretch(1)
         pm.body.addLayout(paper)
+        rep_row = QHBoxLayout()
+        rep_row.setSpacing(8)
+        self.pm_report_cb = QComboBox()
+        self.pm_report_cb.setMinimumHeight(38)
+        for kind, label in REPORT_KINDS:
+            self.pm_report_cb.addItem(tr(label), kind)
+        rep_row.addWidget(Label("Seite drucken".upper(), "FieldLabel"))
+        rep_row.addWidget(self.pm_report_cb)
+        rep_row.addWidget(Button("Drucken", "primary", lambda: self.pm_report(False),
+                                 "Druckt die gewählte Tuxdex-Seite auf dem markierten Drucker"))
+        rep_row.addWidget(Button("Vorschau", "ghost", lambda: self.pm_report(True), "Öffnet die Seite als PDF"))
+        rep_row.addStretch(1)
+        pm.body.addLayout(rep_row)
         self.lay.addWidget(pm)
         self.pm_printers, self.pm_default_name = [], ""
         self.pm_refresh()
@@ -7809,6 +8080,39 @@ class DriversTab(Page):
                              danger=True):
             self._pm_run(["lpadmin", "-x", n], True, tr("Drucker entfernt."))
 
+    def pm_report(self, preview, kind=None):
+        """Tuxdex-Seite (Testseite, Netzwerk- oder Systembericht) als PDF erzeugen und drucken oder anzeigen."""
+        kind = kind or self.pm_report_cb.currentData()
+        name = self.pm_selected() or (self.pf_printer.currentText() if self.pf_printer.isEnabled() else "")
+        if not preview and not name:
+            show_info(self, "Drucker", "Es ist noch kein Drucker eingerichtet. Füge ihn zuerst mit „Drucker "
+                      "hinzufügen …“ hinzu – oder nutze „Vorschau“.")
+            return
+        folder = os.path.join(os.path.expanduser("~/.cache/tuxdex"), "reports")
+        os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, f"tuxdex-{kind}-{datetime.now():%Y%m%d-%H%M%S}.pdf")
+        try:
+            render_report_pdf(path, kind, printer=name or "", paper=self.pm_paper.currentData() or "A4")
+        except Exception as e:
+            log_caught("DriversTab.pm_report")
+            show_error(self, "Drucken", str(e))
+            return
+        if preview:
+            try:
+                subprocess.Popen(["xdg-open", path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                 start_new_session=True)
+            except OSError as e:
+                show_error(self, "Vorschau", str(e))
+            return
+        self.pf_advice.setText(tr("Sende „{k}“ an „{n}“ …").format(k=tr(dict(REPORT_KINDS)[kind]), n=name))
+
+        def got(rc, out, err):
+            msg = (tr("Gesendet ({o}).").format(o=out.strip() or "lp") if rc == 0 else
+                   tr("Drucken fehlgeschlagen: {e}").format(e=(err or out).strip()[:200] or rc))
+            self.pf_advice.setText(msg)
+            self.app.set_status(msg)
+        run_capture_async(["lp", "-d", name, "-o", f"media={self.pm_paper.currentData() or 'A4'}", path], got)
+
     def pm_set_paper(self):
         n = self.pm_selected()
         size = self.pm_paper.currentData()
@@ -7831,6 +8135,9 @@ class DriversTab(Page):
                              "Liest das CUPS-Fehlerprotokoll (braucht Administrator-Rechte)"))
         row.addWidget(Button("2 · Testseite drucken", "ghost", self.pf_test_page,
                              "Kommt sie an, liegt es am PDF-Filter; bleibt sie leer, am Treiber oder der Warteschlange"))
+        row.addWidget(Button("2b · Tuxdex-Testseite (PDF)", "ghost", lambda: self.pm_report(False, "test"),
+                             "Geht – anders als die CUPS-Testseite – durch den PDF-Filter (ghostscript): genau dort "
+                             "scheitert es bei weißen Seiten oft"))
         row.addWidget(Button("3 · Treiberlos neu anlegen", "ghost", self.pf_recreate,
                              "Neue Warteschlange mit IPP-Everywhere – umgeht alte PPD-Treiber"))
         row.addStretch(1)

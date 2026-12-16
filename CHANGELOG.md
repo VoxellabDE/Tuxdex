@@ -2,6 +2,10 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.21.0
+
+- New: **Tuxdex pages to print** (Drivers → Manage printers → “Print page”): a designed **Tuxdex test page** (colour bars CMYK/RGB, gradients, 21 gray steps, line and grid test, text-size ladder, special characters, corner marks, plus printer and system info), a **network report** (interfaces, IPs, gateway, DNS, routes, open ports) and a **system report** (hardware, drives, packages). Print or open as PDF preview. The test page goes through the PDF filter (ghostscript), so it also helps to find the cause of blank pages – new button “2b · Tuxdex test page” in “Repair printer”.
+
 ## 1.20.2
 
 - Fixed (Repair printer): the log analysis now understands German messages and recognises “printer busy / not reachable” as a connection problem (with advice: cancel stuck jobs, power-cycle the printer, check the connection) – and ignores harmless noise (colord, subscriptions, “drivers are deprecated”) instead of flagging it.

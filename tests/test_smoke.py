@@ -943,3 +943,46 @@ def test_printer_fix_buttons_show_results(tx, qapp, monkeypatch):
     finally:
         tab.deleteLater()
         _pump(qapp, 0.1)
+
+
+def test_report_pdfs_render_and_print(tx, qapp, tmp_path, monkeypatch):
+    tx.set_language("de")
+    net = ([{"name": "wlan0", "kind": "WLAN", "state": "UP", "ipv4": ["192.168.1.5/24"], "ipv6": ["fe80::1/64"],
+             "mac": "aa:bb:cc:dd:ee:ff"}], "192.168.1.1", ["1.1.1.1"], ["default via 192.168.1.1"],
+           [("tcp", "0.0.0.0", 631, "cupsd")])
+    sysinfo = [("Host", "testhost"), ("System", "Arch Linux")] * 12            # lang genug für eine zweite Seite
+    for kind in ("test", "network", "system"):
+        out = tx.render_report_pdf(str(tmp_path / f"{kind}.pdf"), kind, printer="HP", sysinfo=sysinfo,
+                                   netinfo=net if kind == "network" else None)
+        data = open(out, "rb").read()
+        assert data.startswith(b"%PDF") and len(data) > 5000
+    for paper in ("A5", "Letter"):
+        tx.render_report_pdf(str(tmp_path / f"{paper}.pdf"), "test", paper=paper, sysinfo=sysinfo[:3])
+    # Drucken über die Oberfläche
+    monkeypatch.setattr(tx, "hardware_facts", lambda: {"pci": [], "usb": [], "pac": set(), "kernel": "linux",
+                                                       "rfkill": {}, "bt_if": []})
+    monkeypatch.setattr(tx, "_lp_out", lambda cmd: "HP\n" if cmd[:2] == ["lpstat", "-e"] else "")
+    monkeypatch.setattr(tx.os.path, "expanduser", lambda p: str(tmp_path / "home") if p == "~/.cache/tuxdex" else p)
+    sent = []
+    monkeypatch.setattr(tx, "run_capture_async", lambda args, cb, needs_sudo=False, timeout=60: (sent.append(args), cb(0, "request id is HP-1", "")))
+    opened = []
+    monkeypatch.setattr(tx.subprocess, "Popen", lambda cmd, **k: opened.append(cmd))
+
+    class App:
+        def set_status(self, t):
+            pass
+
+        def show_sys_updates(self, n, i):
+            pass
+    tab = tx.DriversTab(App())
+    try:
+        _pump(qapp, 0.6)
+        tab.pm_report(False, "test")
+        assert sent and sent[-1][:3] == ["lp", "-d", "HP"] and sent[-1][-1].endswith(".pdf") and "HP-1" in tab.pf_advice.text()
+        assert os.path.getsize(sent[-1][-1]) > 5000
+        tab.pm_report_cb.setCurrentIndex(1)
+        tab.pm_report(True)
+        assert opened and opened[-1][0] == "xdg-open" and "network" in opened[-1][1]
+    finally:
+        tab.deleteLater()
+        _pump(qapp, 0.1)
