@@ -30,12 +30,15 @@ PlasmoidItem {
     property bool compactHovered: false
     property bool popupHovered: false
 
+    readonly property bool answered: (u.time || 0) > 0               // false until the first check has finished
+
     readonly property string headline: u.error ? u.error
-        : (count === 0 ? "System is up to date"
+        : (!answered ? "Checking for updates \u2026"
+           : count === 0 ? "System is up to date"
            : count + (count === 1 ? " update" : " updates")
              + (nKernel > 0 ? " · kernel included" : (nMajor > 0 ? " · major included" : "")))
 
-    Plasmoid.icon: "software-update-available"
+    Plasmoid.icon: "system-software-update"
     // No standard tooltip: hovering opens our own card (see hoverTimer) instead
     toolTipMainText: ""
     toolTipSubText: ""
@@ -59,7 +62,7 @@ PlasmoidItem {
         if (Plasmoid.configuration.systemNotification) {
             var title = info.kernel > 0 ? "Kernel update included - reboot needed"
                       : (info.major > 0 ? "Major update included" : info.count + " updates available")
-            launcher.run("notify-send -a Tuxdex -i software-update-available '" + clean(title) + "'")
+            launcher.run("notify-send -a Tuxdex -i system-software-update '" + clean(title) + "'")
         }
     }
 
@@ -81,8 +84,20 @@ PlasmoidItem {
         connectedSources: [root.command]
         interval: Plasmoid.configuration.interval * 60000
         onNewData: function (source, data) {
+            var parsed
             try {
-                var parsed = JSON.parse(data["stdout"])
+                parsed = JSON.parse(String(data["stdout"] || ""))
+            } catch (e) {
+                // No usable answer: show why (only while there is no earlier good answer), otherwise keep the old one.
+                // An update without an exit code is only the engine announcing the source, not a finished run.
+                if (!root.answered && data["exit code"] !== undefined) {
+                    var why = String(data["stderr"] || data["stdout"] || "no output").trim().slice(0, 140)
+                    root.u = {count: 0, items: [], kernel: [], major: [], time: Math.floor(Date.now() / 1000),
+                              error: "Check failed: " + why}
+                }
+                return
+            }
+            try {
                 root.u = parsed
                 if (Plasmoid.configuration.notify && parsed.count > root.lastCount) {
                     root.notifyUpdates({count: parsed.count, kernel: (parsed.kernel || []).length,
@@ -389,7 +404,7 @@ PlasmoidItem {
             RowLayout {
                 spacing: Kirigami.Units.smallSpacing
                 Kirigami.Icon {
-                    source: "software-update-available"
+                    source: "system-software-update"
                     Layout.preferredWidth: Kirigami.Units.iconSizes.small
                     Layout.preferredHeight: Kirigami.Units.iconSizes.small
                 }

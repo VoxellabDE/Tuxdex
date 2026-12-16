@@ -2,6 +2,10 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.24.2
+
+- Behoben (Plasma-Widget „Tuxdex Updates“): Bevor die erste Prüfung fertig ist, steht in der Karte jetzt „Checking for updates …“ statt „System is up to date“, und eine fehlgeschlagene Prüfung zeigt den Grund („Check failed: …“), statt stumm zu bleiben. Das Widget-Symbol ist jetzt `system-software-update` (der alte Name fehlt in vielen Icon-Themes und zeigte eine leere Seite).
+
 ## 1.24.1
 
 - Geändert (Plasma-Widget „Tuxdex Updates“): Die Ring-Spur folgt jetzt der Textfarbe der Leiste (auf hellen und dunklen Leisten sichtbar). Die Hover-Karte zeigt die geladene Widget-Version („widget 1.24.1“) – Plasma behält altes QML im Speicher, bis `plasmashell` neu gestartet wird; so sieht man sofort, ob das neue Design wirklich aktiv ist. `tools/release.py bump` zieht die Widget-Versionen jetzt mit der App-Version nach.

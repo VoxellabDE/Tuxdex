@@ -2,6 +2,10 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.24.2
+
+- Fixed (Plasma widget “Tuxdex Updates”): before the first check has finished the card now says “Checking for updates …” instead of “System is up to date”, and a failed check shows the reason (“Check failed: …”) instead of staying silent. The widget icon is now `system-software-update` (the old name is missing in many icon themes and showed a blank page).
+
 ## 1.24.1
 
 - Changed (Plasma widget “Tuxdex Updates”): the ring track now follows the panel's text colour (visible on light and dark panels). The hover card shows the loaded widget version (“widget 1.24.1”) – Plasma keeps the old QML in memory until `plasmashell` is restarted, so this shows at a glance whether the new design is really active. `tools/release.py bump` now keeps the widget versions in sync with the app version.

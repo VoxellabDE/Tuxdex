@@ -3,11 +3,11 @@
         "Id": "de.voxellab.tuxdex.updates",
         "Name": "Tuxdex Updates",
         "Description": "Update bell for the panel: shows how many updates are waiting and notifies you",
-        "Icon": "software-update-available",
+        "Icon": "system-software-update",
         "Authors": [{"Name": "Tuxdex"}],
         "License": "GPL-3.0-or-later",
         "Category": "System Information",
-        "Version": "1.24.1",
+        "Version": "1.24.2",
         "Website": "https://github.com/VoxellabDE/Tuxdex"
     },
     "KPackageStructure": "Plasma/Applet",
