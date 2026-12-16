@@ -2,6 +2,10 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.22.2
+
+- Behoben: Die nicht mehr genutzte Einstellung „Zähler auf der Glocke anzeigen“ des Updates-Widgets ist entfernt (die Zahl steht jetzt immer im Ring); ein Test prüft wieder, dass jede Widget-Einstellung benutzt wird.
+
 ## 1.22.1
 
 - Geändert (Plasma-Widget „Tuxdex Updates“): Das Symbol in der Leiste ist jetzt ein **Ring mit der Anzahl** der wartenden Updates darin (normal blau/türkis, rot bei Kernel/System/Hauptversion, gedimmt bei 0, `!` bei Fehler) statt einer Glocke.

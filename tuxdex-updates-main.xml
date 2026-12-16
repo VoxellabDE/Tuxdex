@@ -6,7 +6,6 @@
     <group name="General">
         <entry name="interval" type="Int"><default>60</default><min>5</min><max>1440</max></entry>
         <entry name="notify" type="Bool"><default>true</default></entry>
-        <entry name="showBadge" type="Bool"><default>true</default></entry>
         <entry name="listLength" type="Int"><default>12</default><min>3</min><max>40</max></entry>
     </group>
 </kcfg>

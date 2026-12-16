@@ -2,6 +2,10 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.22.2
+
+- Fixed: removed the unused “Show the number on the bell” setting of the Updates widget (the number is now always inside the ring); a test again checks that every widget setting is used.
+
 ## 1.22.1
 
 - Changed (Plasma widget “Tuxdex Updates”): the panel icon is now a **ring with the number** of waiting updates inside (blue/teal normally, red when kernel/system/major updates are among them, dimmed at 0, `!` on error) instead of a bell.
