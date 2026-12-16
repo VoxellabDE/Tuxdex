@@ -1250,6 +1250,12 @@ def test_install_selection_filters_unknown_packages(tx, qapp, monkeypatch):
 
         def show_sys_updates(self, n, i):
             pass
+
+        def show_job(self, d, t, what=""):
+            pass
+
+        def hide_job(self):
+            pass
     tab = tx.SetupTab(App())
     try:
         tab._install_selection_go(["git", "gamemode"], ["com.valvesoftware.Steam", "net.lutris.Lutris"], ["gibtsnicht"])
@@ -1374,3 +1380,40 @@ def test_first_setup_asks_language_first(tx, qapp, tmp_path, monkeypatch):
     tx.MainWindow.run_first_setup(win)
     assert asked == [1, "de"]                                  # erst Sprache, Assistent danach in dieser Sprache
     assert tx.load_settings().get("lang") == "de"
+
+
+def test_setup_install_selection_reports_progress(tx, qapp, tmp_path, monkeypatch):
+    monkeypatch.setattr(tx, "SETTINGS_FILE", str(tmp_path / "s.json"))
+    monkeypatch.setattr(tx, "ask_confirm", lambda *a, **k: True)
+    jobs, captured = [], {}
+
+    class App:
+        def set_status(self, t):
+            pass
+
+        def show_sys_updates(self, n, i):
+            pass
+
+        def show_job(self, d, t, what=""):
+            jobs.append((d, t))
+
+        def hide_job(self):
+            jobs.append("hide")
+
+        class priv:
+            @staticmethod
+            def ensure(w):
+                return True
+    monkeypatch.setattr(tx, "run_sequence", lambda steps, log, on_all_done=None: captured.update(
+        steps=steps, done=on_all_done))
+    tab = tx.SetupTab(App())
+    tab._install_selection_go(["vlc", "git"], ["org.a.B", "org.c.D"], [])
+    steps = captured["steps"]
+    assert jobs[-1] == (0, 4)
+    steps[0]["on_line"]("(2/5) installing vlc")
+    assert jobs[-1] == (2, 7)                      # pacman nennt 5 Pakete (mit Abhängigkeiten) + 2 Flatpaks
+    steps[0]["on_done"](0)
+    steps[1]["on_done"](0)
+    assert jobs[-1] == (6, 7)
+    captured["done"]()
+    assert jobs[-1] == "hide"

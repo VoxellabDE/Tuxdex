@@ -745,7 +745,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.27.4"
+APP_VERSION = "1.27.5"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -1631,6 +1631,8 @@ class SequenceRun:
 
         def done(rc):
             self.log.append_text(f"\n[Exit-Code {rc}]\n")
+            if step.get("on_done"):
+                step["on_done"](rc)
             self._next()
 
         self.current = run_streaming(step["cmd"], self.log, needs_sudo=step["needs_sudo"], on_done=done,
@@ -7190,13 +7192,15 @@ class SetupTab(Page):
         return b
 
     # --- Aktionen --------------------------------------------------------
-    def _run(self, steps, busy=()):
+    def _run(self, steps, busy=(), done=None):
         def all_done():
             for k in busy:
                 self.installing.pop(k, None)
             _LAUNCH_CACHE.clear()
             self.refresh()
             self.app.set_status("Fertig.")
+            if done:
+                done()
         run_sequence(steps, self.log, on_all_done=all_done)
 
     def install_selection(self, pac, fp):
@@ -7222,14 +7226,28 @@ class SetupTab(Page):
         if not ask_confirm(self, "Vorschläge installieren", tr("Installieren?") + "\n\n" + "\n".join(lines),
                            "Installieren") or not self.app.priv.ensure(self):
             return
+        st = {"pac_done": 0, "pac_total": len(pac), "fp_done": 0}
+        n_fp = len(fp)
+
+        def show(what=""):
+            self.app.show_job(st["pac_done"] + st["fp_done"], st["pac_total"] + n_fp, what)
+
+        def on_pacman_line(line):
+            m = re.match(r"^\((\d+)/(\d+)\) installing (\S+)", line.strip())
+            if m:                                   # pacman nennt selbst die Gesamtzahl (mit Abhängigkeiten)
+                st["pac_done"], st["pac_total"] = int(m.group(1)), int(m.group(2))
+                show(m.group(3))
         steps = []
         if pac:
             steps.append({"cmd": ["pacman", "-S", "--needed", "--"] + pac, "needs_sudo": True, "interactive": True,
-                          "label": "sudo pacman -S --needed " + " ".join(pac)})
+                          "label": "sudo pacman -S --needed " + " ".join(pac), "on_line": on_pacman_line,
+                          "on_done": lambda rc: (st.__setitem__("pac_done", st["pac_total"]) if rc == 0 else None)})
         for app in fp:
             steps.append({"cmd": ["flatpak", "install", "-y", "--noninteractive", "flathub", app], "needs_sudo": False,
-                          "label": f"flatpak install flathub {app}"})
-        self._run(steps)
+                          "label": f"flatpak install flathub {app}",
+                          "on_done": lambda rc, a=app: (st.__setitem__("fp_done", st["fp_done"] + 1), show(a))})
+        show()
+        self._run(steps, done=self.app.hide_job)
 
     def install_basic(self, key):
         _, title, _, pkgs = next(b for b in BASICS if b[0] == key)
@@ -25001,6 +25019,14 @@ class MainWindow(QWidget):
         sl.addWidget(self.b_back)
         self.status = Label("Bereit.", "StatusText")
         sl.addWidget(self.status)
+        sl.addSpacing(12)
+        self.job_lbl = Label("", "StatusText")             # Installationsfortschritt (Ersteinrichtung): „3 von 12“
+        self.job_bar = ProgressBar()
+        self.job_bar.setFixedWidth(260)
+        self.job_lbl.hide()
+        self.job_bar.hide()
+        sl.addWidget(self.job_lbl)
+        sl.addWidget(self.job_bar)
         sl.addStretch(1)
         self.sys_hint = Button("", "ghost", lambda: self.select([m[0] for m in MODULES].index("update")))
         self.sys_hint.setObjectName("SysHint")
@@ -25448,6 +25474,19 @@ class MainWindow(QWidget):
 
     def set_status(self, text):
         self.status.setText(text)
+
+    def show_job(self, done, total, what=""):
+        """Fortschrittsbalken unten in der Leiste: „Installiere: 3 von 12“."""
+        total = max(int(total), 1)
+        done = min(max(int(done), 0), total)
+        set_text_raw(self.job_lbl, tr("Installiere: {} von {}").format(done, total) + (f" · {what}" if what else ""))
+        self.job_bar.set(int(100 * done / total), f"{done}/{total}")
+        self.job_lbl.show()
+        self.job_bar.show()
+
+    def hide_job(self):
+        self.job_lbl.hide()
+        self.job_bar.hide()
 
 
 # --------------------------------------------------------------------------

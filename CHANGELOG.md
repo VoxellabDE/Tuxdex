@@ -2,6 +2,10 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.27.5
+
+- Installing the suggestions from the setup assistant now shows a **progress bar in the bottom bar** with “Installing: 3 of 12” (pacman packages incl. dependencies, then Flatpaks one by one).
+
 ## 1.27.4
 
 - The setup assistant now starts with **choosing the language** (English / Deutsch); the assistant and the main window switch right away.

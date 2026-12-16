@@ -2,6 +2,10 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.27.5
+
+- Beim Installieren der Vorschläge aus dem Einrichtungsassistenten zeigt die untere Leiste jetzt einen **Fortschrittsbalken** mit „Installiere: 3 von 12“ (pacman-Pakete samt Abhängigkeiten, danach Flatpaks einzeln).
+
 ## 1.27.4
 
 - Der Einrichtungsassistent beginnt jetzt mit der **Sprachwahl** (English / Deutsch); Assistent und Hauptfenster wechseln sofort.

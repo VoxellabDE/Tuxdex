@@ -8,6 +8,7 @@ Pflege: python3 tools/i18n_extract.py zeigt fehlende und überflüssige Einträg
 
 EN = {
     'ja': 'yes',
+    'Installiere: {} von {}': 'Installing: {} of {}',
     'ISO-Builder': 'ISO builder',
     'Eigene Arch-Linux-Live-ISO zusammenklicken: Desktop, Programme, Benutzer, WLAN – mit Hinweisen.': 'Click together your own Arch Linux live ISO: desktop, programs, users, Wi-Fi – with hints.',
     'Eigene Arch-ISO zusammenklicken: Desktop, Programme, Benutzer, WLAN, Hinweise': 'Click together your own Arch ISO: desktop, programs, users, Wi-Fi, hints',
