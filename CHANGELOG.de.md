@@ -2,6 +2,11 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.23.0
+
+- Geändert (Navigation): Das **Dashboard ist immer das Startmenü**. In einem Modul steht links eine **Seitenleiste** mit allen Modulen samt Symbol und Name und ganz oben einem **Home-/Dashboard-Knopf** (statt der Tab-Leiste; die Einstellung „Navigation“ und der „Zurück“-Knopf unten sind entfallen). Die Seitenleiste scrollt, wenn mehr Module da sind, als hineinpassen.
+- Neu: **Suche im Dashboard** – eine Suchleiste findet Einstellungen und Werkzeuge über alle Module hinweg (z. B. „Drucker“, „Speedtest“, „Lüfterkurve“, „Spiegel“), auf Deutsch und Englisch; Enter öffnet den besten Treffer.
+
 ## 1.22.2
 
 - Behoben: Die nicht mehr genutzte Einstellung „Zähler auf der Glocke anzeigen“ des Updates-Widgets ist entfernt (die Zahl steht jetzt immer im Ring); ein Test prüft wieder, dass jede Widget-Einstellung benutzt wird.

@@ -2,6 +2,11 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.23.0
+
+- Changed (navigation): the **dashboard is always the start menu**. Inside a module a **sidebar** on the left lists all modules with icon and name, with a **Home / Dashboard** button at the very top (instead of the tab bar; the “Navigation” setting and the bottom “Back” button are gone). The sidebar scrolls if there are more modules than fit.
+- New: **search in the dashboard** – a search bar finds settings and tools across all modules (e.g. “printer”, “speed test”, “fan curve”, “mirror”) in German and English; Enter opens the best hit.
+
 ## 1.22.2
 
 - Fixed: removed the unused “Show the number on the bell” setting of the Updates widget (the number is now always inside the ring); a test again checks that every widget setting is used.

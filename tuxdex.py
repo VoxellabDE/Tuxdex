@@ -215,7 +215,7 @@ def _show_fatal_error(title, message):
 
 
 try:
-    from PySide6.QtCore import QObject, Qt, Signal, Slot, QTimer, QSize, QRectF, QEvent, QPropertyAnimation, QPoint, QPointF
+    from PySide6.QtCore import QObject, Qt, Signal, Slot, QTimer, QSize, QRectF, QEvent, QPoint, QPointF
     from PySide6.QtGui import (QColor, QFont, QFontDatabase, QPainter, QPainterPath, QPen, QTextCharFormat,
                                QTextCursor, QIcon, QPixmap, QPalette)
     from PySide6.QtWidgets import (
@@ -689,9 +689,9 @@ MODULES_OFF_BY_DEFAULT = {"swap", "antivirus", "users"}
 
 
 def nav_mode(settings=None):
-    """„bar“ (Tab-Leiste, Standard) oder „dashboard“ (Kacheln mit Symbol statt Leiste)."""
-    mode = (settings if settings is not None else load_settings()).get("nav_mode")
-    return "dashboard" if mode == "dashboard" else "bar"
+    """Immer „dashboard“: Das Dashboard ist das Startmenü, in einem Modul steht links die Seitenleiste mit allen Modulen.
+    (Die frühere Tab-Leiste gibt es nicht mehr; die Einstellung „nav_mode“ wird ignoriert.)"""
+    return "dashboard"
 
 
 def module_order(settings=None):
@@ -736,7 +736,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.22.2"
+APP_VERSION = "1.23.0"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -904,10 +904,11 @@ QToolTip { background: $bg2; color: $ink; border: 1px solid $line; padding: 4px 
 #TabScroll, #TabInner { background: transparent; }
 #TabScroll > QWidget > QWidget { background: transparent; }
 #TabScroll > QWidget { background: transparent; }
-#Tab { background: transparent; border-top-left-radius: 6px; border-top-right-radius: 6px; }
-#Tab[selected="true"] { background: $bg0; }
-#Tab:hover { background: $bg2; }
-#Tab[selected="true"]:hover { background: $bg0; }
+#Sidebar { background: $bg1; border-right: 1px solid $line; }
+#Tab { background: transparent; border-radius: 8px; }
+#Tab[selected="true"] { background: $bg2; }
+#Tab:hover { background: $bg3; }
+#Tab[selected="true"]:hover { background: $bg3; }
 #TabText { color: $muted; font-weight: 600; background: transparent; }
 #Tab[selected="true"] #TabText, #Tab:hover #TabText { color: $ink; }
 #Statusbar { background: $bg0; border-top: 1px solid $line; }
@@ -22086,6 +22087,89 @@ def icon_pixmap(svg, size, dpr=1.0):
     return px
 
 
+# Suchindex für das Dashboard: (Modul oder "settings", Titel, Suchwörter deutsch + englisch)
+SEARCH_INDEX = (
+    ("update", "Auf Updates prüfen", "update aktualisieren check pacman system"),
+    ("update", "Updates einzeln auswählen", "auswahl teil-update select partial häkchen"),
+    ("update", "AUR-Helper wählen (paru, yay, pikaur)", "aur helper paru yay pikaur"),
+    ("update", "Spiegelserver wählen und messen", "mirror mirrorlist reflector schnellster server geschwindigkeit"),
+    ("update", "Automatische Updates (Zeitplan)", "auto update automatisch timer täglich wöchentlich scheduled"),
+    ("update", "Update-Größen und Download", "größe download size mib gib"),
+    ("update", "Signaturen und Schlüsselbund", "signatur keyring schlüssel gpg pgp unknown trust"),
+    ("setup", "Basics: Schriften und Codecs", "basics codecs schriften fonts multimedia"),
+    ("setup", "Standard-Apps (Browser, PDF …)", "standard apps browser pdf mime default"),
+    ("setup", "Energieprofil (Leistung / Sparsam)", "energieprofil power profile powerprofiles performance balanced"),
+    ("setup", "Spiele: Steam und Proton", "spiele steam proton gaming multilib"),
+    ("setup", "Hybrid-Grafik (switcherooctl, APU/GPU)", "hybrid grafik switcheroo gpu apu nvidia prime laptop dgpu"),
+    ("setup", "Ersatz für Windows-Programme", "windows ersatz alternativen photoshop office programme"),
+    ("drivers", "Grafiktreiber (NVIDIA, AMD, Intel)", "grafik treiber gpu nvidia amd intel mesa vulkan driver"),
+    ("drivers", "WLAN-Adapter und Treiber", "wlan wifi wi-fi adapter broadcom realtek driver"),
+    ("drivers", "Bluetooth einrichten", "bluetooth bluez adapter"),
+    ("printer", "Drucker hinzufügen", "drucker printer hinzufügen add cups ipp usb netzwerk"),
+    ("printer", "Drucker umbenennen", "drucker umbenennen rename name anzeigename"),
+    ("printer", "Standarddrucker festlegen", "standard drucker default printer"),
+    ("printer", "Papierformat, Duplex, Farbe (Standard-Einstellungen)", "papier format a4 duplex doppelseitig farbe graustufen auflösung qualität"),
+    ("printer", "Testseite, Netzwerkbericht, Systembericht drucken", "testseite test page netzwerkbericht systembericht"),
+    ("printer", "Drucker druckt weiße Seiten – reparieren", "weiße seiten leer blank ghostscript cups-filters reparieren fix"),
+    ("printer", "Drucker-Webseite (IP, Einstellungen im Browser)", "drucker ip webseite browser einstellungen adresse"),
+    ("network", "Speedtest (Internet-Geschwindigkeit)", "speedtest speed test internet geschwindigkeit ping download upload"),
+    ("network", "Offene Ports sperren / freigeben", "ports offen firewall sperren freigeben"),
+    ("network", "Firewall (ufw)", "firewall ufw regeln"),
+    ("network", "Mullvad VPN", "mullvad vpn kill switch standort"),
+    ("network", "DNS-Leak-Test und VPN-Erkennung", "dns leak test vpn proxy erkennung"),
+    ("network", "Öffentliche und lokale IP-Adresse", "ip adresse öffentlich lokal gateway dns"),
+    ("security", "Sicherheits-Check", "sicherheit check security luks secure boot microcode"),
+    ("security", "Checkliste: Wartung, Datenschutz, Performance", "checkliste wartung datenschutz performance trim journald coredump"),
+    ("tasks", "Prozesse und Taskmanager", "prozesse taskmanager cpu ram auslastung beenden kill"),
+    ("tasks", "Stromverbrauch und Kosten (kWh)", "strom verbrauch energie watt kwh kosten strompreis power"),
+    ("tasks", "Autostart-Programme", "autostart start programme anmeldung"),
+    ("tasks", "Bootzeit analysieren", "boot bootzeit startzeit systemd-analyze"),
+    ("tasks", "Akku: Ladeleistung und Gesundheit", "akku batterie laden ladeleistung gesundheit battery"),
+    ("fans", "Lüfterkurve festlegen", "lüfter kurve fan curve temperatur"),
+    ("fans", "Lüfter fest einstellen / Plattformprofil", "lüfter drehzahl fest profil leise performance asus"),
+    ("kernel", "Kernel installieren und wechseln", "kernel linux lts zen cachyos installieren"),
+    ("kernel", "Bootmenü (GRUB, systemd-boot)", "bootmenü grub systemd-boot limine bootloader"),
+    ("kernel", "CPU-Governor und Scheduler", "governor scheduler cpu takt"),
+    ("disks", "Laufwerke einhängen, formatieren, prüfen", "laufwerk festplatte usb einhängen mount formatieren prüfen smart"),
+    ("flash", "Bootfähigen USB-Stick erstellen", "usb stick bootfähig iso arch home assistant flash"),
+    ("backup", "Backup einrichten und Zeitplan", "backup sicherung zeitplan archiv snapshot ziel"),
+    ("restore", "Snapshots und Wiederherstellung", "snapshot wiederherstellung snapper timeshift zurücksetzen restore"),
+    ("storage", "Speicherplatz aufräumen", "speicher platz aufräumen cache größe ordner storage"),
+    ("swap", "Swap und zram", "swap zram swappiness auslagerung"),
+    ("software", "Programme installieren und entfernen", "programme software installieren entfernen deinstallieren aur"),
+    ("software", "Installationsliste exportieren / importieren", "liste export import paketliste"),
+    ("flatpak", "Flatpak-Apps und Rechte", "flatpak rechte berechtigungen sandbox flatseal"),
+    ("windows", "Windows-Daten übernehmen", "windows daten übernehmen dokumente laufwerk ntfs"),
+    ("antivirus", "Virenscanner (ClamAV)", "antivirus virus clamav scan quarantäne"),
+    ("users", "Benutzer anlegen und verwalten", "benutzer user konto anlegen passwort gruppe"),
+    ("settings", "Sprache (Deutsch / English)", "sprache language deutsch english"),
+    ("settings", "Module ein-/ausblenden und Reihenfolge", "module reihenfolge sortieren ausblenden drag"),
+    ("settings", "Tuxdex-Update und Kanal (Stabil / Beta)", "tuxdex update version kanal beta stabil app"),
+    ("settings", "Protokoll und Fehlerbericht", "protokoll log fehler bericht debug feedback"),
+)
+
+
+def search_settings(query, limit=10):
+    """Passende Einträge des Suchindex → [(Modul oder "settings", Titel)], bester zuerst. Jedes Wort der Eingabe muss in
+    Titel, Suchwörtern oder Modulnamen vorkommen (Groß-/Kleinschreibung egal); Treffer im Titel zählen mehr."""
+    words = [w for w in re.split(r"\s+", (query or "").strip().lower()) if w]
+    if not words:
+        return []
+    names = {m[0]: m[1].lower() for m in MODULES}
+    names["settings"] = "einstellungen settings"
+    scored = []
+    for key, title, kw in SEARCH_INDEX:
+        if key != "settings" and not module_enabled(key):
+            continue
+        t_de, t_en = title.lower(), tr(title).lower()
+        hay = f"{t_de} {t_en} {kw} {names.get(key, '')} {tr(names.get(key, '')).lower()}"
+        if all(w in hay for w in words):
+            score = sum(3 for w in words if w in t_de or w in t_en) + sum(1 for w in words if w in kw)
+            scored.append((-score, len(title), key, title))
+    scored.sort()
+    return [(k, t) for _s, _l, k, t in scored[:limit]]
+
+
 class DashTile(QFrame):
     """Quadratische Kachel im Dashboard: Symbol, Name und optional eine kleine Kennzahl; Klick öffnet das Modul."""
     SIZE = (176, 132)
@@ -22146,11 +22230,76 @@ class DashboardPage(Page):
         title.setAlignment(Qt.AlignCenter)
         self.lay.addStretch(1)                          # oben und unten gleich viel Platz → alles mittig
         self.lay.addWidget(title)
-        self.rows_box = QVBoxLayout()                   # Zeile für Zeile, jede für sich mittig (auch die letzte)
+        self.search = LineEdit("", "Einstellungen suchen … (z. B. Drucker, Speedtest, Lüfter, Spiegelserver)")
+        self.search.setMinimumWidth(520)
+        self.search.setMaximumWidth(560)
+        self.search.setClearButtonEnabled(True)
+        self.search.textChanged.connect(self._search)
+        self.search.returnPressed.connect(self._open_first)
+        self.lay.addWidget(self.search, 0, Qt.AlignHCenter)
+        self.rows_widget = QWidget()
+        self.rows_box = QVBoxLayout(self.rows_widget)   # Zeile für Zeile, jede für sich mittig (auch die letzte)
+        self.rows_box.setContentsMargins(0, 0, 0, 0)
         self.rows_box.setSpacing(self.GAP)
-        self.lay.addLayout(self.rows_box)
+        self.lay.addWidget(self.rows_widget)
+        self.results = QWidget()
+        self.results.setMaximumWidth(560)
+        self.results_box = QVBoxLayout(self.results)
+        self.results_box.setContentsMargins(0, 0, 0, 0)
+        self.results_box.setSpacing(6)
+        self.results.hide()
+        self.lay.addWidget(self.results, 0, Qt.AlignHCenter)
         self.lay.addStretch(1)
+        self.hits = []
         self.rebuild()
+
+    def _search(self, text):
+        """Eingabe in der Suchleiste: Treffer statt der Kacheln zeigen, bei leerer Eingabe wieder die Kacheln."""
+        clear_layout(self.results_box)
+        self.hits = search_settings(text)
+        active = bool(text.strip())
+        self.rows_widget.setVisible(not active)
+        self.results.setVisible(active)
+        if not active:
+            return
+        info = {m[0]: m for m in MODULES}
+        if not self.hits:
+            self.results_box.addWidget(Label("Nichts gefunden – versuch es mit einem anderen Wort.", "Muted"))
+        for key, title in self.hits:
+            self.results_box.addWidget(self._result_row(key, title, info))
+
+    def _result_row(self, key, title, info):
+        row = QFrame()
+        row.setObjectName("Panel")
+        row.setProperty("clickable", True)
+        row.setCursor(Qt.PointingHandCursor)
+        lay = QHBoxLayout(row)
+        lay.setContentsMargins(12, 8, 12, 8)
+        lay.setSpacing(12)
+        ic = QLabel()
+        color = info[key][2] if key in info else COLORS["accent"]
+        svg = MODULE_ICONS.get(key) or GEAR_SVG
+        ic.setPixmap(icon_pixmap(svg.replace("{c}", color), 24, self.devicePixelRatioF() or 1.0))
+        ic.setFixedSize(24, 24)
+        lay.addWidget(ic)
+        col = QVBoxLayout()
+        col.setSpacing(0)
+        col.addWidget(Label(title))
+        col.addWidget(Label(tr("in") + " " + tr(info[key][1] if key in info else "Einstellungen"), "Hint"))
+        lay.addLayout(col, 1)
+        row.mousePressEvent = lambda e, k=key: self._open(k)
+        return row
+
+    def _open_first(self):
+        if self.hits:
+            self._open(self.hits[0][0])
+
+    def _open(self, key):
+        self.search.clear()
+        if key == "settings":
+            self.app.open_settings()
+        else:
+            self.app.open_module(key)
 
     def rebuild(self):
         """Kacheln für alle aktiven Module in der gewählten Reihenfolge neu aufbauen."""
@@ -22424,10 +22573,6 @@ class SettingsPage(Page):
         p.body.addLayout(reset_row)
         return p
 
-    def _nav_changed(self, idx):
-        save_settings({"nav_mode": "dashboard" if idx == 1 else "bar"}, force=("nav_mode",))
-        self.app.apply_nav_mode()
-
     def _apply_module_order(self, order):
         """Neue Reihenfolge speichern, in der Liste und in der Leiste übernehmen."""
         save_settings({"module_order": order}, force=("module_order",))
@@ -22494,17 +22639,6 @@ class SettingsPage(Page):
                                  "Benutzername wird durch ~ ersetzt. Bei einem Fehlerbericht hilft es, die letzten "
                                  "Zeilen mitzuschicken.", "Hint", wrap=True))
         self.lay.addWidget(langp)
-        navp = Panel("Navigation")
-        self.nav_seg = Segmented(["Tab-Leiste", "Dashboard"], self._nav_changed)
-        self.nav_seg.set(1 if nav_mode() == "dashboard" else 0)
-        nrow = QHBoxLayout()
-        nrow.addWidget(self.nav_seg)
-        nrow.addStretch(1)
-        navp.body.addLayout(nrow)
-        navp.body.addWidget(Label("Tab-Leiste: alle Module als Reiter oben. Dashboard: eine Übersicht mit großen "
-                                  "Kacheln und Symbolen – ein Klick öffnet das Modul, „Zurück“ unten links bringt dich "
-                                  "zurück. Wirkt sofort.", "Hint", wrap=True))
-        self.lay.addWidget(navp)
         self.lay.addWidget(self._modules_panel())
         self.lay.addWidget(dbg)
 
@@ -22617,41 +22751,39 @@ class SettingsPage(Page):
 # Hauptfenster
 # --------------------------------------------------------------------------
 
-class TabButton(QFrame):
-    """Tab im Stil des Design-Systems: Farbpunkt + Text, aktiv mit 3px-Strich in Modulfarbe."""
+HOME_ICON = _ICON_WRAP % '<path d="M4 11.5 12 4l8 7.5"/><path d="M6 10v9h12v-9"/><path d="M10 19v-5h4v5"/>'
 
-    def __init__(self, text, color, on_click):
+
+class TabButton(QFrame):
+    """Eintrag der Seitenleiste: Symbol in Modulfarbe + Name, der aktive hat einen 3px-Strich links in Modulfarbe."""
+
+    def __init__(self, text, color, on_click, key=None):
         super().__init__()
         self.setObjectName("Tab")
         self.setCursor(Qt.PointingHandCursor)
         self.on_click = on_click
         self.color = color
-        lay = QVBoxLayout(self)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(0)
-        row = QHBoxLayout()
-        row.setContentsMargins(11, 12, 11, 9)
-        row.setSpacing(8)
-        dot = QLabel()
-        dot.setFixedSize(8, 8)
-        dot.setStyleSheet(f"background: {color}; border-radius: 2px;")
-        row.addWidget(dot)
-        self.text = Label(text, "TabText")
-        row.addWidget(self.text)
-        lay.addLayout(row)
+        self.key = key
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 10, 0)
+        row.setSpacing(10)
         self.bar = QFrame()
-        self.bar.setFixedHeight(3)
-        bar_row = QHBoxLayout()
-        bar_row.setContentsMargins(12, 0, 12, 0)
-        bar_row.addWidget(self.bar)
-        lay.addLayout(bar_row)
+        self.bar.setFixedSize(3, 22)
+        row.addWidget(self.bar)
+        self.icon = QLabel()
+        self.icon.setFixedSize(22, 22)
+        svg = HOME_ICON if key == "home" else MODULE_ICONS.get(key)
+        if svg:
+            self.icon.setPixmap(icon_pixmap(svg.replace("{c}", color), 22, self.devicePixelRatioF() or 1.0))
+        row.addWidget(self.icon)
+        self.text = Label(text, "TabText")
+        row.addWidget(self.text, 1)
+        self.setFixedHeight(40)
         self.set_selected(False)
 
     def set_selected(self, sel):
         self.setProperty("selected", "true" if sel else "false")
-        self.bar.setStyleSheet(
-            f"background: {self.color if sel else 'transparent'}; border-top-left-radius: 2px; "
-            "border-top-right-radius: 2px;")
+        self.bar.setStyleSheet(f"background: {self.color if sel else 'transparent'}; border-radius: 1px;")
         repolish(self)
         repolish(self.text)
 
@@ -22702,42 +22834,42 @@ class MainWindow(QWidget):
         tl.addWidget(self.auth_btn)
         root.addWidget(top)
 
-        # Tab-Leiste
-        tabbar = QFrame()
-        tabbar.setObjectName("TabBar")
-        outer = QHBoxLayout(tabbar)
-        outer.setContentsMargins(8, 4, 8, 0)
-        outer.setSpacing(2)
-        # Passen nicht alle Tabs ins Fenster, bleiben sie in voller Breite lesbar und die Leiste lässt sich
-        # scrollen (Mausrad oder ‹ ›) – statt die Namen abzuschneiden.
-        self.tab_left = Button("‹", "icon", lambda: self._step_tabs(-1))
-        self.tab_right = Button("›", "icon", lambda: self._step_tabs(1))
-        for b in (self.tab_left, self.tab_right):
-            b.setFixedWidth(28)
-            b.hide()
-        outer.addWidget(self.tab_left)
+        # Seitenleiste (nur in einem Modul sichtbar) + Inhalt
+        side = QFrame()
+        side.setObjectName("Sidebar")
+        side.setFixedWidth(222)
+        sv = QVBoxLayout(side)
+        sv.setContentsMargins(8, 10, 8, 10)
+        sv.setSpacing(4)
+        self.b_home = TabButton("Dashboard", COLORS["accent"], self.open_dashboard, "home")
+        self.b_home.setToolTip("Zurück zum Dashboard (Startmenü)")
+        sv.addWidget(self.b_home)
+        rule = QFrame()
+        rule.setFixedHeight(1)
+        rule.setStyleSheet(f"background: {COLORS['line']};")
+        sv.addWidget(rule)
         self.tab_scroll = QScrollArea()
         self.tab_scroll.setObjectName("TabScroll")
         self.tab_scroll.setFrameShape(QFrame.NoFrame)
         self.tab_scroll.setWidgetResizable(True)
         self.tab_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.tab_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.tab_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         inner = QWidget()
         inner.setObjectName("TabInner")
-        tb = QHBoxLayout(inner)
-        tb.setContentsMargins(8, 0, 8, 0)
+        tb = QVBoxLayout(inner)
+        tb.setContentsMargins(0, 4, 0, 4)
         tb.setSpacing(2)
         self.tab_scroll.setWidget(inner)
-        self.tab_scroll.viewport().installEventFilter(self)
-        self.tab_scroll.horizontalScrollBar().rangeChanged.connect(lambda *_: self._update_tab_arrows())
-        self.tab_scroll.horizontalScrollBar().valueChanged.connect(lambda *_: self._update_tab_arrows())
-        outer.addWidget(self.tab_scroll, 1)
-        outer.addWidget(self.tab_right)
-        root.addWidget(tabbar)
-        self.tabbar = tabbar
+        sv.addWidget(self.tab_scroll, 1)
+        self.sidebar = side
 
         self.stack = QStackedWidget()
-        root.addWidget(self.stack, 1)
+        body = QHBoxLayout()
+        body.setContentsMargins(0, 0, 0, 0)
+        body.setSpacing(0)
+        body.addWidget(side)
+        body.addWidget(self.stack, 1)
+        root.addLayout(body, 1)
 
         # Statusleiste
         sb = QFrame()
@@ -22756,9 +22888,8 @@ class MainWindow(QWidget):
         sl.addWidget(self.gear)
         sl.addSpacing(8)
         self.b_back = Button("←  Zurück", "ghost", self._back_clicked, "Zurück zum Dashboard")
-        self.b_back.hide()
+        self.b_back.hide()                                  # bleibt aus: der Home-Knopf der Seitenleiste ersetzt ihn
         sl.addWidget(self.b_back)
-        sl.addSpacing(8)
         self.status = Label("Bereit.", "StatusText")
         sl.addWidget(self.status)
         sl.addStretch(1)
@@ -22790,13 +22921,12 @@ class MainWindow(QWidget):
         self._last_tab_key = None
         for i, (key, label, color) in enumerate(MODULES):
             self.stack.addWidget(QWidget())
-            t = TabButton(label, color, lambda i=i: self.select(i))
+            t = TabButton(label, color, lambda i=i: self.select(i), key)
             t.setVisible(module_enabled(key))
             tb.addWidget(t)
             self.tabs.append(t)
         self._tab_layout = tb
         self.apply_tab_order()
-        self.tab_scroll.setFixedHeight(inner.sizeHint().height() + 2)
         self.page("update")          # prüft beim Start auf System-Updates
         self.show_sys_updates(*self._sys_updates)
         self.dash = DashboardPage(self)
@@ -23070,6 +23200,7 @@ class MainWindow(QWidget):
         self.gear.setChecked(False)
         for t in self.tabs:
             t.set_selected(False)
+        self.b_home.set_selected(True)
         self._update_home_button()
 
     def _back_clicked(self):
@@ -23079,24 +23210,22 @@ class MainWindow(QWidget):
             self.open_dashboard()
 
     def _update_home_button(self):
-        """„Zurück“-Knopf unten links: nur im Dashboard-Modus und nur, solange man nicht schon im Dashboard ist."""
-        self.b_back.setVisible(nav_mode() == "dashboard" and self.stack.currentWidget() is not self.dash)
+        """Seitenleiste mit Home-Knopf: überall außer im Dashboard (dort sind die Kacheln das Menü)."""
+        on_dash = self.stack.currentWidget() is self.dash
+        self.sidebar.setVisible(not on_dash)
+        self.b_home.set_selected(on_dash)
 
     def apply_nav_mode(self, startup=False):
         """Tab-Leiste oder Dashboard – je nach Einstellung. Beim Start landet man im Dashboard; beim Umschalten in den
         Einstellungen bleibt man dort, und „Zurück“ führt in die neue Ansicht."""
-        dash_mode = nav_mode() == "dashboard"
-        self.tabbar.setVisible(not dash_mode)
         self.dash.rebuild()
-        self._last_view = "dash" if dash_mode else "tab"
-        if startup and dash_mode:
+        self._last_view = "dash"
+        if startup:
             self.open_dashboard()
-        elif not dash_mode and self.stack.currentWidget() is self.dash:
-            self.select(self._last_tab)
         self._update_home_button()
 
     def apply_tab_order(self):
-        """Tab-Knöpfe in der gewählten Reihenfolge anordnen. Die Seiten selbst behalten ihren festen Platz im Stapel –
+        """Einträge der Seitenleiste in der gewählten Reihenfolge anordnen. Die Seiten selbst behalten ihren festen Platz im Stapel –
         nur die Leiste ändert sich, alles andere im Programm findet Tabs weiter über den Modulnamen."""
         tb = self._tab_layout
         while tb.count():
@@ -23127,44 +23256,6 @@ class MainWindow(QWidget):
         if not on and self._last_tab == i:
             self._last_tab = 0
 
-    def _scroll_tabs(self, dx):
-        sb = self.tab_scroll.horizontalScrollBar()
-        sb.setValue(sb.value() + dx)
-
-    def _step_tabs(self, direction):
-        """Pfeil: genau einen Tab weiter – die Schrittweite folgt der Breite der Tabs (Sprache, Schriftgröße)."""
-        sb = self.tab_scroll.horizontalScrollBar()
-        # Scrollwert, bei dem der jeweilige Tab am linken Rand steht (innerer Rand 8 px abgezogen)
-        edges = sorted(max(0, t.geometry().x() - 8) for t in self.tabs if t.isVisible())
-        cur = sb.value()
-        if direction > 0:
-            target = next((x for x in edges if x > cur + 1), sb.maximum())
-        else:
-            target = next((x for x in reversed(edges) if x < cur - 1), 0)
-        target = max(0, min(sb.maximum(), target))
-        anim = QPropertyAnimation(sb, b"value", self)
-        anim.setDuration(160)
-        anim.setStartValue(cur)
-        anim.setEndValue(target)
-        anim.start(QPropertyAnimation.DeleteWhenStopped)
-        self._tab_anim = anim
-
-    def _update_tab_arrows(self):
-        sb = self.tab_scroll.horizontalScrollBar()
-        more = sb.maximum() > 0
-        self.tab_left.setVisible(more)
-        self.tab_right.setVisible(more)
-        self.tab_left.setEnabled(sb.value() > 0)
-        self.tab_right.setEnabled(sb.value() < sb.maximum())
-
-    def eventFilter(self, obj, ev):
-        # Mausrad über der Tab-Leiste scrollt sie seitwärts
-        if obj is self.tab_scroll.viewport() and ev.type() == QEvent.Wheel:
-            d = ev.angleDelta()
-            self._scroll_tabs(-(d.x() or d.y()))
-            return True
-        return super().eventFilter(obj, ev)
-
     def open_module(self, key):
         """Springt in ein Modul (auch aus einem anderen heraus)."""
         keys = [m[0] for m in MODULES]
@@ -23173,7 +23264,7 @@ class MainWindow(QWidget):
 
     def select(self, idx):
         self.tabs[idx].setVisible(True)      # Sprung aus einem anderen Modul in ein abgewähltes: Tab kurz zeigen
-        QTimer.singleShot(0, lambda: self.tab_scroll.ensureWidgetVisible(self.tabs[idx], 40, 0))
+        QTimer.singleShot(0, lambda: self.tab_scroll.ensureWidgetVisible(self.tabs[idx], 0, 40))
         self._last_tab = idx
         self._last_view = "tab"
         self.gear.setChecked(False)

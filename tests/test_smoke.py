@@ -290,19 +290,19 @@ def test_settings_module_order_is_saved_and_applied(tx, qapp, monkeypatch, tmp_p
         _pump(qapp, 0.1)
 
 
-def test_dashboard_mode_shows_tiles_and_switches_modules(tx, qapp, monkeypatch, tmp_path):
+def test_dashboard_is_start_menu_and_modules_get_a_sidebar(tx, qapp, monkeypatch, tmp_path):
     tx.set_language("de")
     monkeypatch.setattr(tx, "SETTINGS_FILE", str(tmp_path / "s.json"))
-    tx.save_settings({"nav_mode": "dashboard", "module_order": ["backup", "software"]},
-                     force=("nav_mode", "module_order"))
+    tx.save_settings({"module_order": ["backup", "software"]}, force=("module_order",))
     win = tx.MainWindow()
     try:
         win.resize(1240, 900)
         win.show()
         _pump(qapp, 0.3)
         keys = [m[0] for m in tx.MODULES]
+        assert tx.nav_mode() == "dashboard"
         assert win.stack.currentWidget() is win.dash                      # Start im Dashboard
-        assert win.tabbar.isHidden() and win.b_back.isHidden()            # Leiste weg, „Zurück“ erst in einem Modul
+        assert win.sidebar.isHidden() and win.b_back.isHidden()           # dort gibt es keine Seitenleiste
         order = list(win.dash.tiles)
         assert order[:2] == ["backup", "software"]                        # Reihenfolge gilt auch für die Kacheln
         assert set(order) == {k for k in keys if tx.module_enabled(k)}
@@ -310,20 +310,56 @@ def test_dashboard_mode_shows_tiles_and_switches_modules(tx, qapp, monkeypatch, 
 
         win.dash.tiles["software"]._on_click()                            # Klick → Modul öffnet sich
         assert win.stack.currentIndex() == keys.index("software")
-        assert not win.b_back.isHidden()
-        win.b_back.click()
-        assert win.stack.currentWidget() is win.dash and win.b_back.isHidden()
+        assert not win.sidebar.isHidden()                                 # Seitenleiste mit allen Modulen
+        assert win.tabs[keys.index("software")].property("selected") == "true"
+        assert all(t.icon.pixmap() and not t.icon.pixmap().isNull() for t in win.tabs)
+        assert win.b_home.text.text() == "Dashboard"
+        win.tabs[keys.index("backup")].on_click()                         # Wechsel per Seitenleiste
+        assert win.stack.currentIndex() == keys.index("backup")
+        win.b_home.on_click()                                             # Home-Knopf ganz oben
+        assert win.stack.currentWidget() is win.dash and win.sidebar.isHidden()
 
-        win.open_settings()                                               # Einstellungen und zurück → wieder Dashboard
-        assert win.stack.currentWidget() is win.settings_page and not win.b_back.isHidden()
+        win.open_settings()                                               # Einstellungen: Seitenleiste da, zurück → Dashboard
+        assert win.stack.currentWidget() is win.settings_page and not win.sidebar.isHidden()
         win.back_from_settings()
         assert win.stack.currentWidget() is win.dash
-
-        win.settings_page.nav_seg.btns[0].click()                         # zurück zur Tab-Leiste, ohne die Einstellungen zu verlassen
-        _pump(qapp, 0.1)
-        assert tx.nav_mode() == "bar" and not win.tabbar.isHidden()
+        assert not hasattr(win.settings_page, "nav_seg")                  # Auswahl „Tab-Leiste“ gibt es nicht mehr
         win.set_module("backup", False)
         assert "backup" not in win.dash.tiles                             # abgewähltes Modul hat keine Kachel
+    finally:
+        win.close()
+        win.deleteLater()
+        _pump(qapp, 0.1)
+
+
+def test_dashboard_search_finds_settings(tx, qapp, monkeypatch, tmp_path):
+    tx.set_language("de")
+    monkeypatch.setattr(tx, "SETTINGS_FILE", str(tmp_path / "s.json"))
+    hits = tx.search_settings("drucker hinzufügen")
+    assert hits[0] == ("printer", "Drucker hinzufügen")                       # bester Treffer zuerst
+    assert ("network", "Speedtest (Internet-Geschwindigkeit)") in tx.search_settings("speed")
+    assert tx.search_settings("lüfter kurve")[0][0] == "fans" and tx.search_settings("   ") == []
+    assert tx.search_settings("gibtesnicht123") == []
+    assert any(k == "settings" for k, _t in tx.search_settings("sprache"))
+    win = tx.MainWindow()
+    try:
+        win.resize(1240, 900)
+        win.show()
+        _pump(qapp, 0.3)
+        d = win.dash
+        d.search.setText("speedtest")
+        assert d.results.isVisible() and not d.rows_widget.isVisible() and d.results_box.count() >= 1
+        d.search.returnPressed.emit()                                         # Enter öffnet den ersten Treffer
+        assert win.stack.currentWidget() is win.pages["network"] and d.search.text() == ""
+        win.open_dashboard()
+        d.search.setText("sprache")
+        d.search.returnPressed.emit()
+        assert win.stack.currentWidget() is win.settings_page
+        win.open_dashboard()
+        d.search.setText("zzzzzz")
+        assert d.results_box.count() == 1 and d.hits == []                        # „Nichts gefunden“
+        d.search.setText("")
+        assert d.rows_widget.isVisible() and not d.results.isVisible()
     finally:
         win.close()
         win.deleteLater()
