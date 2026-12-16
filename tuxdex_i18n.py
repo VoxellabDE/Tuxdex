@@ -8,6 +8,10 @@ Pflege: python3 tools/i18n_extract.py zeigt fehlende und überflüssige Einträg
 
 EN = {
     'ja': 'yes',
+    'Eigene Reihenfolge': 'Custom order',
+    'Alphabetisch': 'Alphabetical',
+    'Sortierung': 'Sorting',
+    'Alphabetisch sortiert – für eine eigene Reihenfolge oben „Eigene Reihenfolge“ wählen.': 'Sorted alphabetically – choose “Custom order” above for your own order.',
     'Updates einzeln auswählen': 'Choose updates individually',
     'AUR-Helper wählen (paru, yay, pikaur)': 'Choose AUR helper (paru, yay, pikaur)',
     'Spiegelserver wählen und messen': 'Choose and measure mirror servers',

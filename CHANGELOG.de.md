@@ -2,6 +2,10 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.23.1
+
+- Neu: **Sortierung der Module** (Einstellungen → Module): „Eigene Reihenfolge“ (Ziehen wie bisher) oder „Alphabetisch“. Gilt für die Seitenleiste und die Dashboard-Kacheln; deine eigene Reihenfolge bleibt gespeichert und kommt beim Zurückschalten wieder.
+
 ## 1.23.0
 
 - Geändert (Navigation): Das **Dashboard ist immer das Startmenü**. In einem Modul steht links eine **Seitenleiste** mit allen Modulen samt Symbol und Name und ganz oben einem **Home-/Dashboard-Knopf** (statt der Tab-Leiste; die Einstellung „Navigation“ und der „Zurück“-Knopf unten sind entfallen). Die Seitenleiste scrollt, wenn mehr Module da sind, als hineinpassen.

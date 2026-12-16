@@ -698,7 +698,10 @@ def module_order(settings=None):
     """Reihenfolge der Module in der Leiste: die gespeicherte, dazu neue Module am Ende (in Standardreihenfolge).
     Unbekannte oder doppelte Einträge aus der Einstellungsdatei werden ignoriert."""
     known = [m[0] for m in MODULES]
-    saved = (settings if settings is not None else load_settings()).get("module_order") or []
+    st = settings if settings is not None else load_settings()
+    if st.get("module_sort") == "alpha":                     # alphabetisch nach dem angezeigten (übersetzten) Namen
+        return sorted(known, key=lambda k: tr(next(m[1] for m in MODULES if m[0] == k)).casefold())
+    saved = st.get("module_order") or []
     order = []
     for k in saved if isinstance(saved, list) else []:
         if k in known and k not in order:
@@ -736,7 +739,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.23.0"
+APP_VERSION = "1.23.1"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -21208,7 +21211,7 @@ def save_settings(s, force=()):
     disk = _load_json(SETTINGS_FILE, {})
     cur = dict(disk)
     cur.update(s)
-    for k in ("alpha_accepted", "alpha_version", "modules", "module_order", "nav_mode"):
+    for k in ("alpha_accepted", "alpha_version", "modules", "module_order", "module_sort", "nav_mode"):
         if k in disk and k not in force:
             cur[k] = disk[k]
     _save_json(SETTINGS_FILE, cur)
@@ -22531,6 +22534,13 @@ class SettingsPage(Page):
                                "du kannst sie hier jederzeit wieder hinzufügen. Zieh ein Modul am Griff ⠿ an eine "
                                "andere Stelle, um die Reihenfolge in der Leiste festzulegen.", "Hint", wrap=True))
         st = load_settings()
+        self.sort_seg = Segmented(["Eigene Reihenfolge", "Alphabetisch"], self._sort_changed)
+        self.sort_seg.set(1 if st.get("module_sort") == "alpha" else 0)
+        srow = QHBoxLayout()
+        srow.addWidget(Label("Sortierung".upper(), "FieldLabel"))
+        srow.addWidget(self.sort_seg)
+        srow.addStretch(1)
+        p.body.addLayout(srow)
         self.mod_buttons, self.mod_rows = {}, {}
         self.mod_list = ModuleList(self._apply_module_order)
         info = {m[0]: m for m in MODULES}
@@ -22566,12 +22576,27 @@ class SettingsPage(Page):
             self.mod_rows[key] = holder
             self.mod_list.add_row(key, holder)
         p.body.addWidget(self.mod_list)
-        reset = Button("Reihenfolge zurücksetzen", "ghost", self._reset_module_order)
+        self.reset_btn = Button("Reihenfolge zurücksetzen", "ghost", self._reset_module_order)
         reset_row = QHBoxLayout()
         reset_row.addStretch(1)
-        reset_row.addWidget(reset)
+        reset_row.addWidget(self.reset_btn)
         p.body.addLayout(reset_row)
+        self._paint_sort(st.get("module_sort") == "alpha")
         return p
+
+    def _paint_sort(self, alpha):
+        """Bei alphabetischer Sortierung lässt sich die eigene Reihenfolge nicht ändern (sie bleibt gespeichert)."""
+        self.mod_list.setEnabled(not alpha)
+        self.reset_btn.setEnabled(not alpha)
+        self.mod_list.setToolTip(tr("Alphabetisch sortiert – für eine eigene Reihenfolge oben „Eigene Reihenfolge“ wählen.")
+                                 if alpha else "")
+
+    def _sort_changed(self, idx):
+        alpha = idx == 1
+        save_settings({"module_sort": "alpha" if alpha else "custom"}, force=("module_sort",))
+        self.mod_list.place(module_order())
+        self._paint_sort(alpha)
+        self.app.apply_tab_order()
 
     def _apply_module_order(self, order):
         """Neue Reihenfolge speichern, in der Liste und in der Leiste übernehmen."""

@@ -1115,3 +1115,35 @@ def test_printer_module_defaults_and_ip_link(tx, qapp, monkeypatch):
         drivers.deleteLater()
         tab.deleteLater()
         _pump(qapp, 0.1)
+
+
+def test_module_sort_alphabetical_or_custom(tx, qapp, monkeypatch, tmp_path):
+    tx.set_language("de")
+    monkeypatch.setattr(tx, "SETTINGS_FILE", str(tmp_path / "s.json"))
+    tx.save_settings({"module_order": ["backup", "software"]}, force=("module_order",))
+    assert tx.module_order()[:2] == ["backup", "software"]
+    tx.save_settings({"module_sort": "alpha"}, force=("module_sort",))
+    names = [next(m[1] for m in tx.MODULES if m[0] == k) for k in tx.module_order()]
+    assert names == sorted(names, key=str.casefold) and set(tx.module_order()) == {m[0] for m in tx.MODULES}
+    tx.save_settings({"module_sort": "custom"}, force=("module_sort",))
+    assert tx.module_order()[:2] == ["backup", "software"]                     # eigene Reihenfolge blieb gespeichert
+    win = tx.MainWindow()
+    try:
+        win.show()
+        _pump(qapp, 0.3)
+        sp = win.settings_page
+        assert sp.mod_list.isEnabled()
+        sp.sort_seg.btns[1].click()                                              # Alphabetisch
+        _pump(qapp, 0.1)
+        assert tx.load_settings()["module_sort"] == "alpha" and not sp.mod_list.isEnabled()
+        keys = [m[0] for m in tx.MODULES]
+        shown = [keys[win.tabs.index(win._tab_layout.itemAt(i).widget())] for i in range(win._tab_layout.count())
+                 if win._tab_layout.itemAt(i).widget()]
+        assert shown == tx.module_order() and list(win.dash.tiles) == [k for k in tx.module_order() if tx.module_enabled(k)]
+        sp.sort_seg.btns[0].click()                                              # zurück zu „Eigene Reihenfolge“
+        _pump(qapp, 0.1)
+        assert tx.module_order()[:2] == ["backup", "software"] and sp.mod_list.isEnabled()
+    finally:
+        win.close()
+        win.deleteLater()
+        _pump(qapp, 0.1)
