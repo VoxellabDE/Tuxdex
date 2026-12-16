@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.17.0--beta-2fb3a3">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.18.0--beta-2fb3a3">
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-2fb3a3">
   <img alt="For Arch Linux" src="https://img.shields.io/badge/for-Arch%20Linux-1793d1">
   <img alt="Python" src="https://img.shields.io/badge/python-3.11%2B-3776ab">
@@ -63,7 +63,7 @@ Tuxdex is a **toolkit**: under **Settings → Modules** you choose which tools a
 | **Flatpak** | Permissions of every Flatpak app with switches – network, files & folders, devices, sound, display, environment variables, portal permissions · rules for all apps · risky permissions are marked, changes highlighted · set up Flathub, start, update and uninstall apps |
 | **Drives** | Drives and partitions as a tree · mount, unmount, **mount permanently** (fstab by UUID, with backup), rename, check, **format** (ext4, btrfs, xfs, exFAT, FAT32, NTFS), safely remove · detects new USB sticks automatically · system partitions are protected |
 | **Flash stick** | "Flash" bootable sticks: **Arch Linux** and **Home Assistant OS** (PC, Raspberry Pi, Green) with download and checksum – or an **own image file** (.iso, .img, .img.xz). Only removable drives are offered, never the system disk; the stick is verified afterwards |
-| **Drivers** | Detects **graphics card** (NVIDIA, AMD, Intel), **Wi-Fi**, **Bluetooth** and **printers** and sets up the matching drivers with one click (pacman) – with hints for hybrid laptops, Realtek, Broadcom and HP |
+| **Drivers** | Detects **graphics card** (NVIDIA, AMD, Intel), **Wi-Fi**, **Bluetooth** and **printers** and sets up the matching drivers with one click (pacman) – with hints for hybrid laptops, Realtek, Broadcom and HP · **Repair printer** (blank pages: error search, test page, driverless queue, rollback) |
 | **Diagnosis** | **Troubleshooting in plain language**: "No internet", "No sound", Bluetooth, graphics, slow startup, full storage, failing updates, printer – with an understandable explanation and a fix button · **device manager** with the driver for each device |
 | **Windows data** | Finds NTFS/Windows drives, mounts them **read-only** and takes over **documents, pictures, videos, music, downloads and desktop** (existing files are never overwritten) · detects dual boot |
 | **Kernel** | Shows the running kernel, the **scheduler** (e.g. BORE) and the **CPU governor** (switchable) · **install kernels**, including **CachyOS** ones (with headers and the matching NVIDIA module) · maintains the **boot menu** (GRUB, systemd-boot, Limine) and checks that the kernel is listed there and loaded at startup · **not officially tested yet – please try it in a VM first, feedback welcome** |

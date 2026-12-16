@@ -697,3 +697,26 @@ def test_run_speedtest_with_fake_server(tx):
         raise OSError("kein Netz")
     assert "kein Netz" in tx.run_speedtest(lambda p, v: None, th.Event(), broken)["error"]
     assert tx.fmt_mbit(12_500_000) == "100.0 Mbit/s"
+
+
+# ---- Drucker reparieren ------------------------------------------------------------------
+
+def test_printer_fix_helpers(tx, tmp_path):
+    v = tx.parse_lpstat_v("device for HP_LaserJet: ipp://192.168.1.5/ipp/print\ndevice for PDF: cups-pdf:/\n")
+    assert v == {"HP_LaserJet": "ipp://192.168.1.5/ipp/print"} or v["HP_LaserJet"].startswith("ipp://")
+    assert tx.parse_lpstat_v("") == {}
+    bad, advice = tx.cups_error_advice(["I [x] ok", "E [Job 5] Filter failed", "E [Job 5] gs: error"])
+    assert bad and "Ghostscript" in advice
+    assert "cups-filters" in tx.cups_error_advice(["E [Job 1] cfFilterPDFToPDF failed"])[1]
+    assert tx.cups_error_advice(["I [Job 1] Started"]) == ([], "")
+    for name in ("ghostscript-10.05.0-1-x86_64.pkg.tar.zst", "ghostscript-10.04.0-2-x86_64.pkg.tar.zst",
+                 "cups-filters-2.0.1-1-x86_64.pkg.tar.zst", "firefox-130-1-x86_64.pkg.tar.zst", "ghostscript-x.pkg.tar.zst"):
+        (tmp_path / name).write_text("x")
+    os.utime(tmp_path / "ghostscript-10.04.0-2-x86_64.pkg.tar.zst", (1, 1))
+    got = tx.cached_pkg_versions(cache=str(tmp_path))
+    assert [(d["pkg"], d["version"]) for d in got] == [("cups-filters", "2.0.1-1"), ("ghostscript", "10.05.0-1"),
+                                                       ("ghostscript", "10.04.0-2")]       # neuere zuerst, firefox ignoriert
+    ok = tx.printer_queue_cmd("HP", "ipp://10.0.0.2/ipp/print", "HP-ipp")
+    assert ok == ["lpadmin", "-p", "HP-ipp", "-E", "-v", "ipp://10.0.0.2/ipp/print", "-m", "everywhere"]
+    assert tx.printer_queue_cmd("HP", "cups-pdf:/", "x") is None and tx.printer_queue_cmd("HP", "ipp://a/b", "a;b") is None
+    assert tx.printer_queue_cmd("HP", "ipp://a/b c", "ok") is None

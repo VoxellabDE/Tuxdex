@@ -2,6 +2,10 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.18.0
+
+- New: **Repair printer** (Drivers → Printer) for blank pages and filter errors, with the steps that usually find the cause: 1) find errors in the CUPS log (short diagnosis for ghostscript / cups-filters problems), 2) print a test page (tells PDF filter from driver), 3) re-create the queue driverless (IPP Everywhere, bypasses old PPD drivers), 4) roll back `ghostscript` / `cups-filters` / `cups` to an older version from the pacman cache. Also shows the installed versions for comparing with another PC.
+
 ## 1.17.0
 
 - New: **Updates – choose which to install.** Every update has a checkbox (all ticked by default), plus “Select all / Select none”. With a selection the button becomes “Install selection (n)”; only ticked packages are installed (`pacman -S --needed …`, AUR helper, `flatpak update <ids>`), with a clear warning that partial updates are not supported by Arch. The total download shows the selection.

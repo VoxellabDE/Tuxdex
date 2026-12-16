@@ -2,6 +2,10 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.18.0
+
+- Neu: **Drucker reparieren** (Treiber → Drucker) für weiße Seiten und Filterfehler, mit den Schritten, die meist die Ursache finden: 1) Fehler im CUPS-Protokoll suchen (Kurzdiagnose für ghostscript-/cups-filters-Probleme), 2) Testseite drucken (trennt PDF-Filter von Treiber), 3) Warteschlange treiberlos neu anlegen (IPP Everywhere, umgeht alte PPD-Treiber), 4) `ghostscript` / `cups-filters` / `cups` auf eine ältere Version aus dem pacman-Cache zurücksetzen. Zeigt außerdem die installierten Versionen zum Vergleich mit einem anderen PC.
+
 ## 1.17.0
 
 - Neu: **Updates – auswählen, was installiert wird.** Jedes Update hat ein Kästchen (standardmäßig alle angehakt), dazu „Alle auswählen / Keine auswählen“. Bei einer Auswahl heißt der Knopf „Auswahl installieren (n)“; es werden nur angehakte Pakete installiert (`pacman -S --needed …`, AUR-Helper, `flatpak update <IDs>`), mit deutlichem Hinweis, dass Arch Teil-Updates nicht unterstützt. Der Gesamt-Download zeigt die Auswahl.

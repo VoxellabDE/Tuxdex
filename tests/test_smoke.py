@@ -784,3 +784,30 @@ def test_network_module_splits_from_security(tx, qapp, monkeypatch):
         net.deleteLater()
         sec.deleteLater()
         _pump(qapp, 0.1)
+
+
+def test_printer_fix_panel(tx, qapp, monkeypatch):
+    tx.set_language("de")
+    monkeypatch.setattr(tx, "hardware_facts", lambda: {"pci": [], "usb": [], "pac": set(), "kernel": "linux",
+                                                       "rfkill": {}, "bt_if": []})
+    outs = {"lpstat -e": "HP_Laser\n", "lpstat -v": "device for HP_Laser: ipp://10.0.0.2/ipp/print\n",
+            "pacman -Q": "ghostscript 10.05.0-1\ncups 2.4.12-1\n"}
+    monkeypatch.setattr(tx, "_lp_out", lambda cmd: next((v for k, v in outs.items() if " ".join(cmd).startswith(k)), ""))
+    monkeypatch.setattr(tx, "cached_pkg_versions", lambda: [{"pkg": "ghostscript", "version": "10.04.0-2", "file": "/x/g.zst"}])
+
+    class App:
+        def set_status(self, t):
+            pass
+
+        def show_sys_updates(self, n, i):
+            pass
+    tab = tx.DriversTab(App())
+    try:
+        _pump(qapp, 0.6)
+        assert tab.pf_printer.count() == 1 and tab.pf_printer.currentText() == "HP_Laser"
+        assert "ghostscript 10.05.0-1" in tab.pf_versions_lbl.text()
+        assert tab.pf_cache.count() == 1 and tab.pf_cache.currentData()["version"] == "10.04.0-2"
+        assert tab.pf_uris["HP_Laser"].startswith("ipp://")
+    finally:
+        tab.deleteLater()
+        _pump(qapp, 0.1)

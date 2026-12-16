@@ -731,7 +731,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.17.0"
+APP_VERSION = "1.18.0"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -7459,6 +7459,66 @@ EXTRA_STEPS = {
 }
 
 
+CUPS_PKGS = ("ghostscript", "cups-filters", "libcupsfilters", "libppd", "cups")
+_PKG_FILE = re.compile(r"^(?P<name>.+)-(?P<ver>[^-]+-[^-]+)-(?P<arch>[^-]+)\.pkg\.tar\.(?:zst|xz)$")
+_QUEUE_NAME = re.compile(r"^[A-Za-z0-9_-]{1,60}$")
+_PRINTER_URI = re.compile(r"^(?:ipps?|socket|lpd|dnssd|usb|https?)://\S+$")
+
+
+def parse_lpstat_v(text):
+    """`LC_ALL=C lpstat -v` → {Drucker: Geräte-URI}."""
+    out = {}
+    for line in (text or "").splitlines():
+        m = re.match(r"^device for (.+?):\s*(\S+)\s*$", line.strip())
+        if m:
+            out[m.group(1)] = m.group(2)
+    return out
+
+
+def cups_error_advice(lines):
+    """Kurzdiagnose aus Zeilen des CUPS-Fehlerprotokolls → (Verdächtiges, Rat). Leer, wenn nichts auffällt."""
+    bad = [l for l in lines if re.search(r"Filter failed|stopped with status|\bE \[|Unable to|failed|\bgs\b|pdftops|"
+                                         r"cfFilter|ghostscript|Segmentation|crash", l, re.I)]
+    text = "\n".join(bad).lower()
+    if not bad:
+        return [], ""
+    if re.search(r"\bgs\b|ghostscript|pdftops", text):
+        return bad[-8:], ("Der PDF-/PostScript-Filter (Ghostscript) scheitert – typisch nach einem Update. "
+                          "Teste unten eine ältere Version von ghostscript.")
+    if re.search(r"cffilter|cups-filters|filter failed|stopped with status", text):
+        return bad[-8:], ("Ein CUPS-Filter bricht ab – meist cups-filters oder der Treiber (PPD). Lege die Warteschlange "
+                          "treiberlos neu an oder teste eine ältere Version von cups-filters.")
+    return bad[-8:], "Auffällige Zeilen gefunden – schau sie dir im Ausgabefeld an."
+
+
+def cached_pkg_versions(names=CUPS_PKGS, cache="/var/cache/pacman/pkg"):
+    """Im pacman-Cache liegende Versionen: [{pkg, version, file}], neueste zuerst."""
+    out = []
+    for f in glob.glob(os.path.join(cache, "*.pkg.tar.*")):
+        m = _PKG_FILE.match(os.path.basename(f))
+        if m and m.group("name") in names:
+            try:
+                out.append((os.path.getmtime(f), {"pkg": m.group("name"), "version": m.group("ver"), "file": f}))
+            except OSError:
+                pass
+    return [d for _t, d in sorted(out, key=lambda x: (x[1]["pkg"], -x[0]))]
+
+
+def printer_queue_cmd(old_name, uri, new_name):
+    """lpadmin-Befehl für eine treiberlose Warteschlange – None bei ungültigen Angaben."""
+    if not _QUEUE_NAME.match(new_name or "") or not _PRINTER_URI.match(uri or ""):
+        return None
+    return ["lpadmin", "-p", new_name, "-E", "-v", uri, "-m", "everywhere"]
+
+
+def _lp_out(cmd):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=6,
+                              env={**os.environ, "LC_ALL": "C"}).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
 class DriversTab(Page):
     def __init__(self, app):
         super().__init__()
@@ -7481,8 +7541,160 @@ class DriversTab(Page):
         out = Panel("Ausgabe")
         self.log = LogView(130)
         out.body.addWidget(self.log)
+        self._build_printer_fix()
         self.lay.addWidget(out)
         self.refresh()
+
+    # ---- Drucker reparieren (weiße Seiten, Filterfehler) ----------------------
+
+    def _build_printer_fix(self):
+        pf = Panel("Drucker reparieren", [Button("↻", "icon", self.pf_refresh, "Drucker und Paketversionen neu lesen")])
+        pf.body.addWidget(Label("Druckt dein Drucker nur weiße Seiten oder gar nichts? Das kommt nach Updates oft von "
+                                "der CUPS-Filterkette (ghostscript, cups-filters) oder vom Treiber. Gehe die Schritte "
+                                "von oben nach unten durch.", "Hint", wrap=True))
+        self.pf_printer = QComboBox()
+        self.pf_printer.setMinimumHeight(38)
+        pf.body.addLayout(Field("Drucker", self.pf_printer))
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        row.addWidget(Button("1 · Fehler suchen", "ghost", self.pf_find_errors,
+                             "Liest das CUPS-Fehlerprotokoll (braucht Administrator-Rechte)"))
+        row.addWidget(Button("2 · Testseite drucken", "ghost", self.pf_test_page,
+                             "Kommt sie an, liegt es am PDF-Filter; bleibt sie leer, am Treiber oder der Warteschlange"))
+        row.addWidget(Button("3 · Treiberlos neu anlegen", "ghost", self.pf_recreate,
+                             "Neue Warteschlange mit IPP-Everywhere – umgeht alte PPD-Treiber"))
+        row.addStretch(1)
+        pf.body.addLayout(row)
+        self.pf_advice = Label("", "Muted", wrap=True)
+        pf.body.addWidget(self.pf_advice)
+        pf.body.addSpacing(6)
+        pf.body.addWidget(Label("4 · Ältere Version testen (Rollback)".upper(), "FieldLabel"))
+        self.pf_versions_lbl = Label("", "Muted", wrap=True)
+        pf.body.addWidget(self.pf_versions_lbl)
+        rb = QHBoxLayout()
+        rb.setSpacing(8)
+        self.pf_cache = QComboBox()
+        self.pf_cache.setMinimumHeight(38)
+        rb.addWidget(self.pf_cache, 1)
+        rb.addWidget(Button("Diese Version installieren", "ghost", self.pf_rollback))
+        pf.body.addLayout(rb)
+        pf.body.addWidget(Label("Probiere zuerst ghostscript, dann cups-filters. Zurück zur neuesten Version kommst du "
+                                "mit einem normalen System-Update. Tipp: Vergleiche die Versionen mit einem anderen "
+                                "PC, auf dem der Druck noch klappt.", "Hint", wrap=True))
+        self.lay.addWidget(pf)
+        self.pf_uris = {}
+        self.pf_refresh()
+
+    def pf_refresh(self):
+        def worker():
+            names = [n for n in _lp_out(["lpstat", "-e"]).splitlines() if n.strip()]
+            uris = parse_lpstat_v(_lp_out(["lpstat", "-v"]))
+            vers = _lp_out(["pacman", "-Q"] + [p for p in CUPS_PKGS])
+            installed = dict(l.split(None, 1) for l in vers.splitlines() if " " in l)
+            cached = cached_pkg_versions()
+
+            def apply():
+                self.pf_uris = uris
+                keep = self.pf_printer.currentText()
+                self.pf_printer.clear()
+                self.pf_printer.addItems(names or [tr("Kein Drucker eingerichtet")])
+                self.pf_printer.setEnabled(bool(names))
+                if keep in names:
+                    self.pf_printer.setCurrentText(keep)
+                self.pf_versions_lbl.setText(tr("Installiert:") + " " + (", ".join(f"{k} {v.strip()}" for k, v in
+                                                                                    installed.items()) or "—"))
+                self.pf_cache.clear()
+                for c in cached:
+                    cur = installed.get(c["pkg"], "").strip() == c["version"]
+                    self.pf_cache.addItem(f"{c['pkg']} {c['version']}" + (" (" + tr("installiert") + ")" if cur else ""),
+                                          c)
+                if not cached:
+                    self.pf_cache.addItem(tr("Keine älteren Versionen im pacman-Cache"), None)
+            ui(apply)
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _pf_name(self):
+        name = self.pf_printer.currentText() if self.pf_printer.isEnabled() else ""
+        if not name:
+            show_info(self, "Drucker reparieren", "Es ist noch kein Drucker eingerichtet. Füge ihn zuerst über "
+                      "system-config-printer oder http://localhost:631 hinzu.")
+        return name
+
+    def pf_find_errors(self):
+        if self.busy or not self.app.priv.ensure(self):
+            return
+        lines = []
+        self.busy = True
+
+        def done():
+            self.busy = False
+            bad, advice = cups_error_advice(lines)
+            self.pf_advice.setText(advice or tr("Im Fehlerprotokoll ist nichts Auffälliges."))
+        run_sequence([{"cmd": ["tail", "-n", "80", "/var/log/cups/error_log"], "needs_sudo": True,
+                       "on_line": lines.append, "label": "sudo tail -n 80 /var/log/cups/error_log"}],
+                     self.log, on_all_done=done)
+
+    def pf_test_page(self):
+        name = self._pf_name()
+        if not name or self.busy:
+            return
+        test = "/usr/share/cups/data/testprint"
+        self.busy = True
+
+        def done():
+            self.busy = False
+            self.pf_advice.setText(tr("Testseite gesendet. Kommt sie an, liegt das Problem beim PDF-Filter "
+                                      "(Schritt 4). Bleibt sie leer, am Treiber – dann Schritt 3."))
+        run_sequence([{"cmd": ["lp", "-d", name, test], "label": f"lp -d {name} {test}"}], self.log,
+                     on_all_done=done)
+
+    def pf_recreate(self):
+        name = self._pf_name()
+        if not name or self.busy:
+            return
+        uri = self.pf_uris.get(name, "")
+        new = re.sub(r"[^A-Za-z0-9_-]", "_", name)[:50] + "-ipp"
+        cmd = printer_queue_cmd(name, uri, new)
+        if cmd is None:
+            show_error(self, "Drucker reparieren", tr("Für diesen Drucker ist keine passende Adresse bekannt ({u}). "
+                                                      "Lege ihn über http://localhost:631 mit „IPP Everywhere“ an.")
+                       .format(u=uri or "—"))
+            return
+        extra = tr("\n\nHinweis: Für USB-Drucker braucht das Paket ipp-usb.") if uri.startswith("usb:") else ""
+        if not ask_confirm(self, "Treiberlos neu anlegen",
+                           tr("Legt die Warteschlange „{n}“ mit dem Treiber „IPP Everywhere“ an (Adresse {u}). Die "
+                              "alte Warteschlange bleibt bestehen.").format(n=new, u=uri) + extra, "Anlegen"):
+            return
+        if not self.app.priv.ensure(self):
+            return
+        self.busy = True
+
+        def done():
+            self.busy = False
+            self.pf_refresh()
+            self.pf_advice.setText(tr("Neue Warteschlange „{n}“ angelegt – wähle sie oben aus und drucke eine "
+                                      "Testseite.").format(n=new))
+        run_sequence([{"cmd": cmd, "needs_sudo": True, "label": "sudo " + " ".join(cmd)}], self.log, on_all_done=done)
+
+    def pf_rollback(self):
+        c = self.pf_cache.currentData()
+        if not c or self.busy:
+            return
+        if not ask_confirm(self, "Ältere Version installieren",
+                           tr("{p} {v} aus dem pacman-Cache installieren?\n\nBeim nächsten System-Update wird wieder "
+                              "die neueste Version eingespielt.").format(p=c["pkg"], v=c["version"]),
+                           "Installieren", danger=True):
+            return
+        if not self.app.priv.ensure(self):
+            return
+        self.busy = True
+
+        def done():
+            self.busy = False
+            self.pf_refresh()
+            self.pf_advice.setText(tr("Installiert. Drucke jetzt eine Testseite (Schritt 2)."))
+        run_sequence([{"cmd": ["pacman", "-U", "--noconfirm", c["file"]], "needs_sudo": True, "interactive": True,
+                       "label": f"sudo pacman -U {c['file']}"}], self.log, on_all_done=done)
 
     def refresh(self):
         self.badge.set("info", "Prüfe …")
