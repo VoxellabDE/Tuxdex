@@ -2,6 +2,10 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.16.0
+
+- Neu: **Hybrid-Grafik (switcherooctl)** unter „Einrichten“. Für Laptops mit zwei Grafikkarten: zeigt die Karten, startet ein beliebiges Programm auf der gewählten Karte (`switcherooctl launch -g N …`) und bietet an, `switcheroo-control` zu installieren und zu aktivieren, falls es fehlt. Das Feld erscheint nur, wenn zwei Karten oder das Werkzeug vorhanden sind.
+
 ## 1.15.1
 
 - Geändert: Das Widget **Tuxdex Updates** ist jetzt eine echte Glocke (eigenes Symbol, so groß wie die Leiste es zulässt, farbig bei wartenden Updates, rot bei Kernel/System/Hauptversionen).

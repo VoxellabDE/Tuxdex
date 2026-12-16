@@ -645,3 +645,38 @@ def test_autoupdate_dialog_without_package_install(tx, qapp, tmp_path, monkeypat
     finally:
         dlg.deleteLater()
         _pump(qapp, 0.1)
+
+
+def test_setup_hybrid_graphics_panel(tx, qapp, monkeypatch):
+    tx.set_language("de")
+    monkeypatch.setattr(tx, "switcheroo_state", lambda: {"installed": False, "active": False, "devices": [], "gpus": 1})
+
+    class App:
+        def set_status(self, t):
+            self.status = t
+
+        def show_sys_updates(self, n, i):
+            pass
+    app = App()
+    tab = tx.SetupTab(app)
+    try:
+        _pump(qapp, 0.3)
+        tab._apply_hybrid({"installed": False, "active": False, "devices": [], "gpus": 1})
+        assert tab.hy_panel.isHidden()                                   # eine Karte, kein Tool → nichts zu sehen
+        tab._apply_hybrid({"installed": False, "active": False, "devices": [], "gpus": 2})
+        assert not tab.hy_panel.isHidden() and not tab.hy_install.isHidden() and tab.hy_row.isHidden()
+        devs = tx.parse_switcheroo_list(SWITCHEROO_SMOKE)
+        tab._apply_hybrid({"installed": True, "active": True, "devices": devs, "gpus": 2})
+        assert tab.hy_install.isHidden() and not tab.hy_row.isHidden()
+        assert tab.hy_gpu.count() == 2 and tab.hy_gpu.currentData() == 1   # starke Karte vorausgewählt
+        launched = []
+        monkeypatch.setattr(tx.subprocess, "Popen", lambda cmd, **k: launched.append(cmd))
+        tab.hy_cmd.setText("blender --background")
+        tab.hybrid_launch()
+        assert launched == [["switcherooctl", "launch", "-g", "1", "blender", "--background"]]
+    finally:
+        tab.deleteLater()
+        _pump(qapp, 0.1)
+
+
+SWITCHEROO_SMOKE = "Device: 0\n  Name: Intel\n  Default: yes\nDevice: 1\n  Name: NVIDIA\n  Default: no\n"

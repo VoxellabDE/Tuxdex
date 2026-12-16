@@ -584,3 +584,28 @@ def test_mirror_auto_command(tx, monkeypatch):
     assert "--country" not in tx.mirror_auto_command("; rm -rf /")                 # Unsinn im Länderfeld wird verworfen
     monkeypatch.setattr(tx.shutil, "which", lambda n: None)
     assert tx.mirror_auto_command() is None
+
+
+# ---- switcherooctl ----------------------------------------------------------------------
+
+SWITCHEROO = """\
+Device: 0
+  Name:        Intel Corporation Raptor Lake-P [Iris Xe Graphics]
+  Default:     yes
+  Environment: DRI_PRIME=0
+
+Device: 1
+  Name:        NVIDIA Corporation AD107M [GeForce RTX 4060 Max-Q]
+  Default:     no
+  Environment: DRI_PRIME=pci-0000_01_00_0 __GLX_VENDOR_LIBRARY_NAME=nvidia
+"""
+
+
+def test_switcheroo_parse_and_launch(tx):
+    d = tx.parse_switcheroo_list(SWITCHEROO)
+    assert [(x["index"], x["default"]) for x in d] == [(0, True), (1, False)]
+    assert "RTX 4060" in d[1]["name"] and "DRI_PRIME=pci" in d[1]["env"]
+    assert tx.parse_switcheroo_list("") == [] and tx.parse_switcheroo_list("Quatsch") == []
+    assert tx.switcheroo_launch_cmd(1, "steam -silent") == ["switcherooctl", "launch", "-g", "1", "steam", "-silent"]
+    assert tx.switcheroo_launch_cmd(1, "  ") is None and tx.switcheroo_launch_cmd(1, "echo 'offen") is None
+    assert tx.switcheroo_launch_cmd(None, "steam") is None and tx.switcheroo_launch_cmd(-1, "steam") is None

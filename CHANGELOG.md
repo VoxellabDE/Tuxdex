@@ -2,6 +2,10 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.16.0
+
+- New: **hybrid graphics (switcherooctl)** in “Setup”. For laptops with two graphics cards: shows the cards, starts any program on the card you pick (`switcherooctl launch -g N …`) and offers to install and enable `switcheroo-control` if it is missing. The panel only appears when two cards or the tool are present.
+
 ## 1.15.1
 
 - Changed: the **Tuxdex Updates** widget is now a real bell (own icon, as large as the panel allows, coloured when updates are waiting, red when kernel/system/major updates are among them).

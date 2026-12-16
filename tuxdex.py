@@ -22,6 +22,7 @@ Start:
     python3 tuxdex.py      (oder nach der Installation: tuxdex)
 """
 
+import glob
 import os
 import pwd
 import re
@@ -727,7 +728,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.15.1"
+APP_VERSION = "1.16.0"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -6395,6 +6396,50 @@ def find_alternatives(query):
             or any(q in a[0].lower() for a in e[1])]
 
 
+def parse_switcheroo_list(text):
+    """Ausgabe von `switcherooctl list` → [{index, name, default, env}] (ein Eintrag je Grafikkarte)."""
+    out, cur = [], None
+    for line in (text or "").splitlines():
+        m = re.match(r"^Device:\s*(\d+)\s*$", line.strip())
+        if m:
+            cur = {"index": int(m.group(1)), "name": "", "default": False, "env": ""}
+            out.append(cur)
+            continue
+        key, _, val = line.strip().partition(":")
+        if cur is not None and val:
+            if key == "Name":
+                cur["name"] = val.strip()
+            elif key == "Default":
+                cur["default"] = val.strip().lower() == "yes"
+            elif key == "Environment":
+                cur["env"] = val.strip()
+    return out
+
+
+def switcheroo_launch_cmd(index, commandline):
+    """Befehl für `switcherooctl launch -g N Programm …` – None bei leerer/ungültiger Eingabe."""
+    try:
+        args = shlex.split(commandline or "")
+    except ValueError:
+        return None
+    if not args or not isinstance(index, int) or index < 0:
+        return None
+    return ["switcherooctl", "launch", "-g", str(index)] + args
+
+
+def gpu_count():
+    return len(glob.glob("/sys/class/drm/card[0-9]/device/vendor"))
+
+
+def switcheroo_state():
+    """{installed, active, devices} für die Hybrid-Grafik-Anzeige."""
+    if not which("switcherooctl"):
+        return {"installed": False, "active": False, "devices": [], "gpus": gpu_count()}
+    out = _cmd_out(["switcherooctl", "list"])
+    return {"installed": True, "devices": parse_switcheroo_list(out), "gpus": gpu_count(),
+            "active": _cmd_out(["systemctl", "is-active", "switcheroo-control"]).strip() == "active"}
+
+
 class SetupTab(Page):
     def __init__(self, app):
         super().__init__()
@@ -6464,6 +6509,30 @@ class SetupTab(Page):
         dp.body.addWidget(self.default_note)
         self.lay.addWidget(dp)
 
+        self.hy_panel = Panel("Hybrid-Grafik (switcherooctl)")
+        self.hy_panel.body.addWidget(Label(
+            "Bei Laptops mit zwei Grafikkarten (z. B. Intel/AMD + NVIDIA) legst du hier fest, welche Karte ein "
+            "Programm benutzt. Normale Programme laufen auf der sparsamen Karte, schwere (Spiele, Blender …) "
+            "startest du mit der starken.", "Hint", wrap=True))
+        self.hy_status = Label("", "Muted", wrap=True)
+        self.hy_panel.body.addWidget(self.hy_status)
+        hrow = QHBoxLayout()
+        hrow.setSpacing(8)
+        self.hy_gpu = QComboBox()
+        self.hy_gpu.setMinimumHeight(38)
+        self.hy_cmd = LineEdit("", "Programm, z. B. steam oder blender")
+        self.hy_launch = Button("Mit dieser Grafikkarte starten", "primary", self.hybrid_launch)
+        hrow.addWidget(self.hy_gpu, 1)
+        hrow.addWidget(self.hy_cmd, 2)
+        hrow.addWidget(self.hy_launch)
+        self.hy_row = QWidget()
+        self.hy_row.setLayout(hrow)
+        self.hy_panel.body.addWidget(self.hy_row)
+        self.hy_install = Button("switcheroo-control installieren und aktivieren", "primary", self.hybrid_install)
+        self.hy_panel.body.addWidget(self.hy_install)
+        self.hy_panel.hide()
+        self.lay.addWidget(self.hy_panel)
+
         gp = Panel("Spiele")
         gp.body.addWidget(Label("Steam mit Proton startet die meisten Windows-Spiele. Spiele mit Kernel-Anti-Cheat "
                                 "wie Valorant, League of Legends oder Fortnite laufen unter Linux aber nicht – vor "
@@ -6519,7 +6588,9 @@ class SetupTab(Page):
             pac, fp, prof = installed_pacman(), installed_flatpaks(), power_profile()
             self.power_avail = power_profiles_available()
             defaults, ml = default_apps_state(), multilib_enabled()
-            ui(lambda: (self._apply_defaults(defaults), self._apply_games(pac, fp, ml), self._apply(pac, fp, prof)))
+            hy = switcheroo_state()
+            ui(lambda: (self._apply_defaults(defaults), self._apply_games(pac, fp, ml), self._apply(pac, fp, prof),
+                        self._apply_hybrid(hy)))
         threading.Thread(target=worker, daemon=True).start()
 
     def _apply(self, pac, fp, prof):
@@ -6546,6 +6617,50 @@ class SetupTab(Page):
         if prof in ids:
             self.power_seg.set(ids.index(prof))
         self.render_alternatives()
+
+    def _apply_hybrid(self, st):
+        devices = st["devices"]
+        self.hy_panel.setVisible(st["installed"] or st["gpus"] >= 2)
+        self.hy_row.setVisible(st["installed"] and len(devices) >= 2)
+        self.hy_install.setVisible(not st["installed"])
+        if not st["installed"]:
+            self.hy_status.setText(tr("Zwei Grafikkarten erkannt, aber switcheroo-control fehlt."))
+        elif len(devices) < 2:
+            self.hy_status.setText(tr("Nur eine Grafikkarte gemeldet – hier ist nichts umzuschalten.") if st["active"]
+                                   else tr("Der Dienst switcheroo-control läuft nicht (sudo systemctl enable --now "
+                                           "switcheroo-control)."))
+        else:
+            self.hy_status.setText(tr("Dienst aktiv.") if st["active"] else
+                                   tr("Der Dienst switcheroo-control läuft nicht – Umschalten kann scheitern."))
+        keep = self.hy_gpu.currentData()
+        self.hy_gpu.clear()
+        for d in devices:
+            self.hy_gpu.addItem(f"{d['index']}: {d['name']}" + (" (" + tr("Standard") + ")" if d["default"] else ""),
+                                d["index"])
+        i = self.hy_gpu.findData(keep)
+        self.hy_gpu.setCurrentIndex(i if i >= 0 else max(0, len(devices) - 1))      # meist ist die starke Karte die letzte
+
+    def hybrid_launch(self):
+        cmd = switcheroo_launch_cmd(self.hy_gpu.currentData(), self.hy_cmd.text())
+        if cmd is None:
+            self.app.set_status("Bitte ein Programm eintragen.")
+            return
+        try:
+            subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            self.app.set_status(tr("Gestartet: {c}").format(c=" ".join(cmd[4:])))
+        except OSError as e:
+            show_error(self, "switcherooctl", str(e))
+
+    def hybrid_install(self):
+        if not ask_confirm(self, "Hybrid-Grafik", "Installieren?\n\npacman: switcheroo-control\n"
+                           "systemctl: enable --now switcheroo-control", "Installieren"):
+            return
+        if not self.app.priv.ensure(self):
+            return
+        self._run([{"cmd": ["pacman", "-S", "--needed", "--", "switcheroo-control"], "needs_sudo": True,
+                    "interactive": True, "label": "sudo pacman -S switcheroo-control"},
+                   {"cmd": ["systemctl", "enable", "--now", "switcheroo-control"], "needs_sudo": True,
+                    "label": "sudo systemctl enable --now switcheroo-control"}])
 
     def _apply_defaults(self, state):
         for key, cb in self.default_cbs.items():
