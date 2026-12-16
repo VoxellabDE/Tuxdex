@@ -834,7 +834,8 @@ def test_printer_host_url_and_lpoptions(tx):
     assert tx.printer_option_cmd("HP", "a=b", "x") is None and tx.printer_option_cmd("HP", "k", "x y") is None
 
 
-def test_restart_plasmashell_clears_cache_and_prefers_systemd(tx, tmp_path):
+def test_restart_plasmashell_clears_cache_and_prefers_kquitapp(tx, tmp_path, monkeypatch):
+    monkeypatch.setattr(tx.time, "sleep", lambda s: None)
     cache = tmp_path / "qmlcache"
     cache.mkdir()
     (cache / "x.qmlc").write_text("alt")
@@ -847,17 +848,14 @@ def test_restart_plasmashell_clears_cache_and_prefers_systemd(tx, tmp_path):
     def run_ok(cmd, **k):
         calls.append(cmd)
         return R(0)
-    assert tx.restart_plasmashell(run_ok, lambda n: "/usr/bin/" + n, str(cache), lambda *a, **k: spawned.append(a)) is True
-    assert not cache.exists() and calls == [["systemctl", "--user", "restart", "plasma-plasmashell.service"]] and not spawned
+    assert tx.restart_plasmashell(run_ok, lambda n: "/usr/bin/" + n, str(cache), lambda *a, **k: spawned.append(a[0])) is True
+    assert not cache.exists() and calls == [["kquitapp6", "plasmashell"]] and spawned == [["kstart", "plasmashell"]]
     calls.clear()
     cache.mkdir()
-
-    def run_fail(cmd, **k):
-        calls.append(cmd)
-        return R(1 if cmd[0] == "systemctl" else 0)
-    assert tx.restart_plasmashell(run_fail, lambda n: "/usr/bin/" + n, str(cache), lambda *a, **k: spawned.append(a[0])) is True
-    assert ["kquitapp6", "plasmashell"] in calls and spawned == [["kstart", "plasmashell"]]            # Rückfall
-    assert tx.restart_plasmashell(run_fail, lambda n: None, str(cache), lambda *a, **k: None) is False  # nichts verfügbar
+    only_systemd = lambda n: "/usr/bin/" + n if n == "systemctl" else None      # noqa: E731
+    assert tx.restart_plasmashell(run_ok, only_systemd, str(cache), lambda *a, **k: None) is True
+    assert calls == [["systemctl", "--user", "restart", "plasma-plasmashell.service"]]          # Rückfall
+    assert tx.restart_plasmashell(run_ok, lambda n: None, str(cache), lambda *a, **k: None) is False  # nichts verfügbar
 
 
 def test_plasma_restart_possible_needs_kde_and_widgets(tx, monkeypatch):

@@ -337,9 +337,10 @@ PlasmoidItem {
 
     fullRepresentation: Rectangle {
         id: pop
-        Layout.minimumWidth: 400
-        Layout.preferredWidth: 400
-        Layout.minimumHeight: root.toast ? 150 : 300
+        Layout.minimumWidth: 480
+        Layout.preferredWidth: 480
+        Layout.minimumHeight: root.toast ? 190 : 380
+        Layout.preferredHeight: content.implicitHeight + 28
         implicitHeight: content.implicitHeight + 28
         color: root.cardBg
         radius: 14
@@ -437,8 +438,9 @@ PlasmoidItem {
                     }
                 }
             }
-            RowLayout {
+            Flow {
                 visible: root.toast
+                Layout.fillWidth: true
                 spacing: 8
                 TuxButton { primary: true; text: root.t("Update now"); onClicked: { launcher.run("tuxdex --update-now"); root.expanded = false } }
                 TuxButton { text: root.t("Open updates"); onClicked: { launcher.run("tuxdex --page update"); root.expanded = false } }
@@ -518,20 +520,22 @@ PlasmoidItem {
                 }
             }
             Item { visible: !root.toast; Layout.fillHeight: true }
-            RowLayout {
+            Flow {
                 visible: !root.toast
+                Layout.fillWidth: true
                 spacing: 8
                 TuxButton { visible: root.count > 0; primary: true; text: root.t("Update now"); onClicked: { launcher.run("tuxdex --update-now"); root.expanded = false } }
                 TuxButton { primary: root.count === 0; text: root.t("Open updates"); onClicked: { launcher.run("tuxdex --page update"); root.expanded = false } }
                 TuxButton { text: root.checking ? root.t("Checking \u2026") : root.t("Check now"); onClicked: root.checkNow() }
-                Item { Layout.fillWidth: true }
-                Text {
-                    // Shows which widget code is really loaded – Plasma keeps old QML until plasmashell restarts
-                    text: root.t("widget ") + (Plasmoid.metaData ? Plasmoid.metaData.version : "?")
-                    color: root.muted
-                    opacity: 0.6
-                    font.pixelSize: 11
-                }
+            }
+            Text {
+                visible: !root.toast
+                // Shows which widget code is really loaded – Plasma keeps old QML until plasmashell restarts
+                text: root.t("widget ") + (Plasmoid.metaData ? Plasmoid.metaData.version : "?")
+                color: root.muted
+                opacity: 0.6
+                font.pixelSize: 11
+                Layout.alignment: Qt.AlignRight
             }
         }
     }

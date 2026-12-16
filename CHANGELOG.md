@@ -2,6 +2,15 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.27.10
+
+- Update widget pop-up: **wider and taller**, buttons wrap instead of being cut off, version label on its own line.
+- “Reload Plasma widgets” now uses the proven way first (`kquitapp6` + `kstart`), systemd only as fallback.
+
+## 1.27.9
+
+- **Reload Plasma widgets** button now also on the **Updates** page (and in Settings), shown in every KDE Plasma session.
+
 ## 1.27.8
 
 - Update widget counts **AUR and Flatpak updates too** (previously only pacman – “1 update” although the app showed 20); chips show Pacman / AUR / Flatpak, list entries are tagged with their source.

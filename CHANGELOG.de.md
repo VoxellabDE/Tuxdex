@@ -2,6 +2,15 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.27.10
+
+- Update-Widget-Popup: **breiter und höher**, Knöpfe brechen um statt abgeschnitten zu werden, Versionsangabe in eigener Zeile.
+- „Plasma-Widgets neu laden“ nimmt zuerst den bewährten Weg (`kquitapp6` + `kstart`), systemd nur als Rückfall.
+
+## 1.27.9
+
+- Knopf **Plasma-Widgets neu laden** jetzt auch auf der **Update-Seite** (und in den Einstellungen), in jeder KDE-Plasma-Sitzung sichtbar.
+
 ## 1.27.8
 
 - Das Update-Widget zählt jetzt **auch AUR- und Flatpak-Updates** (vorher nur pacman – „1 Update“, obwohl die App 20 zeigte); Chips zeigen Pacman / AUR / Flatpak, Listeneinträge tragen ihre Quelle.

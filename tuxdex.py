@@ -745,7 +745,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.27.8"
+APP_VERSION = "1.27.10"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -3327,6 +3327,10 @@ class UpdaterTab(Page):
                                   "Pacman, AUR und Flatpak selbstständig aktualisieren lassen"))
         src.body.addWidget(Button("Spiegelserver …", "ghost", self.open_mirrors,
                                   "Schnellsten Spiegelserver messen und wählen – oder automatisch sortieren"))
+        if plasma_session():
+            src.body.addWidget(Button("Plasma-Widgets neu laden", "ghost", lambda: reload_plasma_dialog(self, self.app),
+                                      "Leert den Plasma-Cache und startet die Leiste neu – nötig, wenn ein Tuxdex-Widget "
+                                      "nach einem Update noch alt aussieht."))
         self.btn_cancel = Button("Update abbrechen", "danger", self.cancel_update)
         self.btn_cancel.hide()
         src.body.addWidget(self.btn_cancel)
@@ -21407,6 +21411,21 @@ def plasma_restart_possible():
     return bool(glob.glob(PLASMOID_GLOB)) and "KDE" in desktop and bool(which("kquitapp6") or which("systemctl"))
 
 
+def plasma_session():
+    """True in einer KDE-Plasma-Sitzung mit Werkzeugen für den Neustart (auch ohne installierte Tuxdex-Widgets)."""
+    return "KDE" in os.environ.get("XDG_CURRENT_DESKTOP", "").upper() and bool(which("kquitapp6") or which("systemctl"))
+
+
+def reload_plasma_dialog(parent, app):
+    """Fragt nach und startet dann Plasma (Leiste, Desktop, Widgets) mit leerem QML-Cache neu."""
+    if not ask_confirm(parent, "Plasma-Widgets neu laden",
+                       "Plasma wird neu gestartet, damit aktualisierte Tuxdex-Widgets geladen werden. Leiste und "
+                       "Desktop flackern kurz – offene Fenster bleiben.", "Plasma neu starten"):
+        return
+    threading.Thread(target=lambda: ui(lambda ok=restart_plasmashell(): app.set_status(
+        "Plasma neu gestartet." if ok else "Plasma konnte nicht neu gestartet werden.")), daemon=True).start()
+
+
 def plasmoid_fingerprint():
     """Hash über alle installierten Tuxdex-Widget-Dateien – ändert sich nur, wenn ein Widget wirklich neuen Code bekommt."""
     import hashlib
@@ -21429,16 +21448,16 @@ def restart_plasmashell(run=subprocess.run, have=None, cache=None, spawn=subproc
     have = have or which
     shutil.rmtree(cache or os.path.expanduser("~/.cache/plasmashell/qmlcache"), ignore_errors=True)
     try:
-        if have("systemctl"):
-            r = run(["systemctl", "--user", "restart", "plasma-plasmashell.service"], capture_output=True, timeout=30)
-            if r.returncode == 0:
-                return True
-        if have("kquitapp6"):
+        if have("kquitapp6"):                       # bewährter Weg zuerst: sauber beenden, dann neu starten
             run(["kquitapp6", "plasmashell"], capture_output=True, timeout=15)
             time.sleep(1)
             spawn(["kstart", "plasmashell"] if have("kstart") else ["plasmashell", "--replace"],
                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
             return True
+        if have("systemctl"):
+            r = run(["systemctl", "--user", "restart", "plasma-plasmashell.service"], capture_output=True, timeout=30)
+            if r.returncode == 0:
+                return True
     except (OSError, subprocess.SubprocessError):
         log_caught("restart_plasmashell")
     return False
@@ -23254,12 +23273,7 @@ class SettingsPage(Page):
             self.app.switch_language(code)       # baut das Fenster neu auf – kein Neustart nötig
 
     def reload_plasma(self):
-        if not ask_confirm(self, "Plasma-Widgets neu laden",
-                           "Plasma wird neu gestartet, damit aktualisierte Tuxdex-Widgets geladen werden. Leiste und "
-                           "Desktop flackern kurz – offene Fenster bleiben.", "Plasma neu starten"):
-            return
-        threading.Thread(target=lambda: ui(lambda ok=restart_plasmashell(): self.app.set_status(
-            "Plasma neu gestartet." if ok else "Plasma konnte nicht neu gestartet werden.")), daemon=True).start()
+        reload_plasma_dialog(self, self.app)
 
     def _profile_panel(self):
         p = Panel("Profil und Konfiguration")
@@ -23284,7 +23298,7 @@ class SettingsPage(Page):
         brow.addWidget(Button("Konfiguration importieren …", "ghost", self.import_config_dialog,
                               "Einstellungen aus einer Datei übernehmen – du wählst, was übernommen wird"))
         brow.addWidget(Button("Einrichtungsassistent …", "ghost", self.run_wizard))
-        if plasma_restart_possible():
+        if plasma_session():
             brow.addWidget(Button("Plasma-Widgets neu laden", "ghost", self.reload_plasma,
                                   "Leert den Plasma-Cache und startet die Leiste neu – nötig, wenn ein Tuxdex-Widget "
                                   "nach einem Update noch alt aussieht."))
