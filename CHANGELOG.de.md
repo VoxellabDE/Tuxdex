@@ -2,6 +2,10 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.19.1
+
+- Behoben: Der Speedtest zeigte eine viel zu hohe Antwortzeit (z. B. 2160 ms), weil jede Messung eine neue Verbindung aufbaute (DNS, TLS, evtl. hängender IPv6-Weg). Jetzt wird über eine offene IPv4-Verbindung gemessen und der Verbindungsaufbau nicht mitgezählt – der Wert ist mit einem Ping vergleichbar.
+
 ## 1.19.0
 
 - Neu: **Gesamtverbrauch** (Taskmanager → Leistung, Feld „Stromverbrauch“). Am Akku wird die echte Leistungsaufnahme des ganzen Geräts angezeigt; am Netzteil schätzt Tuxdex sie aus Prozessor (RAPL) + Grafikkarte (AMD/NVIDIA) + einer einstellbaren Grundlast (Standard 12 W Laptop / 35 W Desktop). Mit Aufschlüsselung, einem **kWh-Zähler** für heute / 7 / 30 Tage samt Kosten nach deinem Strompreis (zählt, solange Tuxdex geöffnet ist) und einem Knopf, der die CPU-Zähler lesbar macht (RAPL ist standardmäßig nur für root lesbar).

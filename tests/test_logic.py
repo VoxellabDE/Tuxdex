@@ -747,3 +747,32 @@ def test_estimate_power_and_meter(tx):
     assert abs(m.kwh(1, now=base) - 2.0) < 1e-9 and abs(m.kwh(7, now=base + 86400) - 2.5) < 1e-9
     assert m.kwh(1, now=base + 86400 * 3) == 0
     assert len(tx.PowerMeter({f"2026-01-{d:02d}": 1 for d in range(1, 29)}).trimmed(keep=5)) == 5
+
+
+def test_measure_latency_discards_connection_setup(tx):
+    import threading as th
+    calls = []
+
+    class Resp:
+        def read(self):
+            return b""
+
+    class Conn:
+        def __init__(self):
+            self.n = 0
+
+        def request(self, *a, **k):
+            self.n += 1
+            if self.n == 1:
+                tx.time.sleep(0.2)                               # Verbindungsaufbau: langsam
+            calls.append(self.n)
+
+        def getresponse(self):
+            return Resp()
+
+        def close(self):
+            calls.append("closed")
+    seen = []
+    pings = tx.measure_latency(lambda p, v: seen.append(v), th.Event(), count=4, conn_factory=lambda host: Conn())
+    assert len(pings) == 4 and max(pings) < 100 and calls[-1] == "closed"        # die 200 ms des ersten Aufrufs zählen nicht
+    assert len(seen) == 4

@@ -731,7 +731,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.19.0"
+APP_VERSION = "1.19.1"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -17047,20 +17047,58 @@ def _speed_streams(work, count, secs, stop, on_rate=None):
     return (b - warm_bytes) / max(end - warm_t, 1e-3)
 
 
-def run_speedtest(on_progress, stop, opener=None, down_secs=8.0, up_secs=6.0, streams=4):
-    """Antwortzeit, Download und Upload gegen Cloudflare messen.
-    → {ping (ms), jitter (ms), down (B/s), up (B/s)} oder {error}. `opener(url, data, timeout)` ist austauschbar."""
-    opener = opener or _speed_open
+def _v4_https_connection(host, timeout=8):
+    """HTTPS-Verbindung nur über IPv4 (ein hängender IPv6-Weg würde sonst Sekunden zur Antwortzeit addieren)."""
+    import http.client
+    import socket
+
+    class Conn(http.client.HTTPSConnection):
+        def connect(self):
+            ip = socket.getaddrinfo(self.host, self.port, socket.AF_INET, socket.SOCK_STREAM)[0][4][0]
+            sock = socket.create_connection((ip, self.port), self.timeout)
+            self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
+    return Conn(host, timeout=timeout)
+
+
+def measure_latency(on_progress, stop, count=8, conn_factory=_v4_https_connection):
+    """Antwortzeiten (ms) über EINE bestehende Verbindung: Der erste Aufruf baut sie auf (DNS, TCP, TLS) und zählt
+    nicht – danach entspricht jede Messung einer Netzwerk-Umlaufzeit, vergleichbar mit einem Ping."""
+    host = SPEED_HOST.split("//", 1)[1]
+    conn = conn_factory(host)
     pings = []
     try:
-        for _ in range(6):
+        for i in range(count + 1):
             if stop.is_set():
                 break
             t0 = time.monotonic()
-            with opener(f"{SPEED_HOST}/__down?bytes=0", None, 8) as r:
-                r.read(1)
-            pings.append((time.monotonic() - t0) * 1000)
-            on_progress("ping", min(pings))
+            conn.request("GET", "/__down?bytes=0", headers={"User-Agent": "tuxdex"})
+            conn.getresponse().read()
+            if i:                                              # erste Runde = Verbindungsaufbau, verwerfen
+                pings.append((time.monotonic() - t0) * 1000)
+                on_progress("ping", min(pings))
+    finally:
+        conn.close()
+    return pings
+
+
+def run_speedtest(on_progress, stop, opener=None, down_secs=8.0, up_secs=6.0, streams=4):
+    """Antwortzeit, Download und Upload gegen Cloudflare messen.
+    → {ping (ms), jitter (ms), down (B/s), up (B/s)} oder {error}. `opener(url, data, timeout)` ist austauschbar."""
+    real = opener is None
+    opener = opener or _speed_open
+    pings = []
+    try:
+        if real:
+            pings = measure_latency(on_progress, stop)
+        else:                                                 # Test-Weg: austauschbarer Öffner
+            for _ in range(6):
+                if stop.is_set():
+                    break
+                t0 = time.monotonic()
+                with opener(f"{SPEED_HOST}/__down?bytes=0", None, 8) as r:
+                    r.read(1)
+                pings.append((time.monotonic() - t0) * 1000)
+                on_progress("ping", min(pings))
     except Exception as e:
         return {"error": str(e)[:100] or type(e).__name__}
     if not pings:

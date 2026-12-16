@@ -2,6 +2,10 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.19.1
+
+- Fixed: the speed test showed a far too high response time (e.g. 2160 ms) because every measurement opened a new connection (DNS, TLS, possibly a hanging IPv6 route). Now it measures over one open IPv4 connection and ignores the connection setup, so the value is comparable to a ping.
+
 ## 1.19.0
 
 - New: **Total power consumption** (Task manager → Performance, panel “Power consumption”). On battery the real draw of the whole device is shown; on AC power Tuxdex estimates it from CPU (RAPL) + graphics card (AMD/NVIDIA) + a base load you can set (default 12 W laptop / 35 W desktop). Shows the breakdown, a **kWh counter** for today / 7 / 30 days with cost at your electricity price (counts while Tuxdex is open), and a button to make the CPU counters readable (RAPL is root-only by default).
