@@ -621,6 +621,7 @@ MODULES = [
     ("tasks", "Taskmanager", "#b5d86b"),
     ("fans", "Lüfter", "#6ec6e8"),
     ("antivirus", "Antivirus", "#a98bf0"),
+    ("network", "Netzwerk", "#4fc3f7"),
     ("security", "Sicherheit", "#f08a4b"),
     ("users", "Benutzer", "#e87fa8"),
 ]
@@ -646,7 +647,8 @@ MODULE_INFO = {
     "fans": "Lüfterdrehzahlen und Temperaturen ansehen, Lüfter fest einstellen oder eine eigene Lüfterkurve festlegen.",
     "antivirus": "ClamAV-Virenscanner. Auf Linux-Desktops wenig nützlich – vor allem für Server und "
                  "Dateien, die an Windows-Rechner weitergehen.",
-    "security": "Sicherheits-Check, Checkliste, Firewall, offene Ports und VPN.",
+    "network": "Speedtest, offene Ports, IP-Adressen, Leak-Test, Mullvad-VPN und Firewall.",
+    "security": "Sicherheits-Check und Checkliste für Wartung, Datenschutz und Performance.",
     "users": "Benutzer anlegen, Passwörter ändern, Speicher, aktive Zeit und Beschreibung. Für Fortgeschrittene.",
 }
 _ICON_WRAP = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{c}" stroke-width="1.7" '
@@ -673,6 +675,7 @@ MODULE_ICONS = {key: _ICON_WRAP % body for key, body in {
     "fans": '<circle cx="12" cy="12" r="1.8"/><path d="M12 10.2C11 6 12 3 14.5 3.5s2 4.3-.8 6.4M13.8 12c4-1.4 7-.4 7 2.2s-4 3-6.6 1M12 13.8c1 4.2 0 7.2-2.5 6.7s-2-4.3.8-6.4M10.2 12c-4 1.4-7 .4-7-2.2s4-3 6.6-1"/>',
     "antivirus": '<path d="M9 8a3 3 0 0 1 6 0v1H9z"/><rect x="8" y="9" width="8" height="10" rx="4"/>'
                  '<path d="M4 11l4 1M20 11l-4 1M4 17l4-1M20 17l-4-1M12 9v10M9 5L7.5 3.5M15 5l1.5-1.5"/>',
+    "network": '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9S9.4 5.6 12 3z"/>',
     "security": '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
     "users": '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',
 }.items()}
@@ -728,7 +731,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.16.1"
+APP_VERSION = "1.17.0"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -3394,7 +3397,20 @@ class UpdaterTab(Page):
             self.sort_col, self.sort_asc = sv[0], bool(sv[1])
         self.empty_label = Label("Noch nicht geprüft – „Auf Updates prüfen“ klicken.", "Muted")
         lst.body.addWidget(self.empty_label)
+        self.deselected = set()                              # abgewählte Updates: {"Quelle\0Name"}
+        self.sel_bar = QWidget()
+        sb = QHBoxLayout(self.sel_bar)
+        sb.setContentsMargins(0, 0, 0, 0)
+        sb.setSpacing(8)
+        self.sel_label = Label("", "Muted")
+        sb.addWidget(self.sel_label)
+        sb.addStretch(1)
+        sb.addWidget(Button("Alle auswählen", "ghost", lambda: self._select_all(True)))
+        sb.addWidget(Button("Keine auswählen", "ghost", lambda: self._select_all(False)))
+        lst.body.addWidget(self.sel_bar)
+        self.sel_bar.hide()
         lst.body.addWidget(self.table)
+        self.table.itemChanged.connect(self._on_check)
         self.table.hide()
         self.lay.addWidget(lst, 1)
 
@@ -3459,6 +3475,7 @@ class UpdaterTab(Page):
         hh.setSortIndicatorShown(self.sort_col is not None)
         if self.sort_col is not None:
             hh.setSortIndicator(self.sort_col, Qt.AscendingOrder if self.sort_asc else Qt.DescendingOrder)
+        self.table.blockSignals(True)                    # Häkchen setzen soll keine Auswahländerung auslösen
         self.table.setRowCount(0)
         danger = QColor(COLORS["danger"])
         warn = QColor(COLORS["warn"])
@@ -3477,6 +3494,10 @@ class UpdaterTab(Page):
                 size = "…" if (u["source"] == "Pacman" and "ts" not in u) else "—"
             for c, v in enumerate((u["name"], u["source"], u["old"], u["new"], date, who, hint, size)):
                 it = QTableWidgetItem(v)
+                if c == 0:
+                    it.setFlags((it.flags() | Qt.ItemIsUserCheckable) & ~Qt.ItemIsEditable)
+                    it.setCheckState(Qt.Unchecked if self._ukey(u) in self.deselected else Qt.Checked)
+                    it.setData(Qt.UserRole + 1, self._ukey(u))
                 if u["kind"] == "major" and c in (0, 3, 6):
                     it.setForeground(danger)
                 elif u["kind"] == "system" and c in (0, 6):
@@ -3501,6 +3522,7 @@ class UpdaterTab(Page):
                                      "prüfen.") + ("\n" + u["url"] if u.get("url") else ""))
                 self.table.setItem(r, c, it)
 
+        self.table.blockSignals(False)
         n = len(ups)
         important = [u for u in ups if u["kind"]]
         if self.checked_at is not None and hasattr(self.app, "show_sys_updates"):
@@ -3534,18 +3556,22 @@ class UpdaterTab(Page):
         if reboot:
             lines.append(f'<span style="color:{COLORS["muted"]}">Nach dem Update ist ein Neustart nötig '
                          f'({names(reboot)}).</span>')
-        dl_total = sum(u.get("dl") or 0 for u in ups)
+        chosen_ups = [u for u in ups if self._ukey(u) not in self.deselected]
+        dl_total = sum(u.get("dl") or 0 for u in chosen_ups)
         if dl_total:
-            aur_n = sum(1 for u in ups if u["source"] == "AUR")
+            aur_n = sum(1 for u in chosen_ups if u["source"] == "AUR")
             extra = tr(" + {n} AUR-Pakete (werden gebaut)").format(n=aur_n) if aur_n else ""
-            lines.append(f'<span style="color:{COLORS["muted"]}">' + tr("Download gesamt") + f': {fmt_bytes(dl_total)}{extra}</span>')
+            lines.append(f'<span style="color:{COLORS["muted"]}">' + tr("Download gesamt" if len(chosen_ups) == len(ups) else "Download gesamt (Auswahl)")
+                         + f': {fmt_bytes(dl_total)}{extra}</span>')
         self.major_note.setTextFormat(Qt.RichText)
         self.major_note.setText("<br>".join(lines))
         self.major_note.setVisible(bool(lines))
         self.table.setMinimumHeight(min(max(n, 3), 12) * 30 + 44)
 
         self.table.setVisible(n > 0)
+        self.sel_bar.setVisible(n > 0)
         self.empty_label.setVisible(n == 0)
+        self._update_selection_ui(ups)
         if self.checked_at is not None and n == 0:
             self.empty_label.setText("Keine Updates verfügbar – das System ist aktuell.")
         if not light:
@@ -3623,6 +3649,42 @@ class UpdaterTab(Page):
         self.sort_asc = (not self.sort_asc) if self.sort_col == col else True
         self.sort_col = col
         save_settings({"update_sort": [col, self.sort_asc]})
+        self._render(light=True)
+
+    @staticmethod
+    def _ukey(u):
+        return f"{u['source']}\0{u['name']}"
+
+    def _shown_updates(self):
+        shown = self._enabled_sources()
+        return [u for u in self.updates if u["source"] in shown]
+
+    def selected_updates(self):
+        """Angezeigte Updates, die angehakt sind."""
+        return [u for u in self._shown_updates() if self._ukey(u) not in self.deselected]
+
+    def _update_selection_ui(self, ups=None):
+        ups = self._shown_updates() if ups is None else ups
+        n_sel = sum(1 for u in ups if self._ukey(u) not in self.deselected)
+        self.sel_label.setText(tr("{a} von {b} ausgewählt").format(a=n_sel, b=len(ups)))
+        if self.run is None:
+            self.btn_update.setText("Update starten" if n_sel == len(ups) else
+                                    tr("Auswahl installieren ({n})").format(n=n_sel))
+
+    def _on_check(self, item):
+        if item.column() != 0:
+            return
+        key = item.data(Qt.UserRole + 1)
+        if not key:
+            return
+        (self.deselected.discard if item.checkState() == Qt.Checked else self.deselected.add)(key)
+        self._update_selection_ui()
+        if self.run is None:
+            self._render(light=True)                     # Summe der Downloads neu berechnen
+
+    def _select_all(self, on):
+        for u in self._shown_updates():
+            (self.deselected.discard if on else self.deselected.add)(self._ukey(u))
         self._render(light=True)
 
     def _cell_clicked(self, row, col):
@@ -3879,6 +3941,44 @@ class UpdaterTab(Page):
         if not (pacman or aur or flatpak):
             show_info(self, "Nichts ausgewählt", "Bitte mindestens eine Quelle auswählen.")
             return
+        shown_ups = self._shown_updates()
+        sel = self.selected_updates()
+        partial = bool(shown_ups) and len(sel) < len(shown_ups)
+        if partial:
+            if not sel:
+                show_info(self, "Nichts ausgewählt", "Bitte mindestens ein Update ankreuzen.")
+                return
+            sel_pac = [u["name"] for u in sel if u["source"] == "Pacman" and _PKG_NAME_RE.match(u["name"])]
+            sel_aur = [u["name"] for u in sel if u["source"] == "AUR" and _PKG_NAME_RE.match(u["name"])]
+            sel_fp = [u["name"] for u in sel if u["source"] == "Flatpak" and _PKG_NAME_RE.match(u["name"])]
+            pacman, aur, flatpak = bool(sel_pac), bool(sel_aur) and aur, bool(sel_fp) and flatpak
+            risky = [u["name"] for u in sel if u["kind"] or u["source"] == "Pacman"]
+            text = (tr("{n} von {m} Updates installieren?").format(n=len(sel), m=len(shown_ups))
+                    + "\n\n" + tr("Achtung, Teil-Update: Arch unterstützt es nicht, nur einzelne Pakete zu aktualisieren "
+                                   "– Programme können mit nicht aktualisierten Bibliotheken kaputtgehen. Die "
+                                   "Paketliste wird dabei nicht neu geladen; schlägt der Download fehl, einfach alles "
+                                   "aktualisieren.") if risky else tr("{n} von {m} Updates installieren?").format(n=len(sel), m=len(shown_ups)))
+            if not ask_confirm(self, "Auswahl installieren", text, "Installieren", danger=bool(risky)):
+                return
+            if (pacman or aur) and not self.app.priv.ensure(self):
+                return
+            steps = []
+            snap = snapshot_before_update_step() if (pacman or aur) else None
+            if snap:
+                steps.append(snap)
+            track = self._on_update_line
+            if aur:
+                steps.append({"cmd": [aur, "-S", "--needed", "--"] + sel_pac + sel_aur, "needs_sudo": False,
+                              "interactive": True, "on_line": track,
+                              "label": f"{aur} -S --needed " + " ".join(sel_pac + sel_aur)})
+            elif sel_pac:
+                steps.append({"cmd": ["pacman", "-S", "--needed", "--"] + sel_pac, "needs_sudo": True,
+                              "interactive": True, "on_line": track, "label": "sudo pacman -S --needed " + " ".join(sel_pac)})
+            if flatpak:
+                steps.append({"cmd": ["flatpak", "update", "-y"] + sel_fp, "needs_sudo": False, "interactive": True,
+                              "label": "flatpak update " + " ".join(sel_fp)})
+            self._start_run(steps, {u["name"] for u in sel if u["source"] in ("Pacman", "AUR")})
+            return
         text = "System jetzt aktualisieren?"
         majors = [u["name"] for u in self.updates if u["kind"] == "major"]
         if majors:
@@ -3907,11 +4007,15 @@ class UpdaterTab(Page):
             steps.append({"cmd": ["flatpak", "update", "-y"], "needs_sudo": False, "interactive": True,
                           "label": "flatpak update"})
 
+        chosen = ({"Pacman"} if pacman else set()) | ({"AUR"} if aur else set())
+        self._start_run(steps, {u["name"] for u in self.updates if u["source"] in chosen})
+
+    def _start_run(self, steps, names):
+        """Gemeinsamer Start eines (vollständigen oder ausgewählten) Updates: Anzeige, Messung, Ablauf."""
         self.btn_update.setEnabled(False)
         self.btn_update.setText("Läuft …")
         self.btn_cancel.show()
-        chosen = ({"Pacman"} if pacman else set()) | ({"AUR"} if aur else set())
-        self._run_names = {u["name"] for u in self.updates if u["source"] in chosen}
+        self._run_names = set(names)
         self._run_total, self._run_done = len([u for u in self.updates if u["name"] in self._run_names]), 0
         self._set_signature("idle")
         self.run_bar.set(0, f"0 / {self._run_total}")
@@ -3935,7 +4039,7 @@ class UpdaterTab(Page):
                 self.monitor = None
             self.monitor_title.setText("Letztes Update")      # Verlauf und Werte bleiben zum Nachsehen stehen
             self.btn_update.setEnabled(True)
-            self.btn_update.setText("Update starten")
+            self._update_selection_ui()
             if self.sig_state == "checking":
                 self._set_signature("ok")
             elif self.sig_state == "failed":
@@ -16493,17 +16597,119 @@ def _on(text, *keys):
     return any(w in low.split() for w in ("on", "true", "allow", "enabled"))
 
 
+SPEED_HOST = "https://speed.cloudflare.com"
+
+
+def fmt_mbit(bytes_per_s):
+    """Bytes pro Sekunde → „93.4 Mbit/s“."""
+    return f"{(bytes_per_s or 0) * 8 / 1e6:.1f} Mbit/s"
+
+
+def _speed_open(url, data=None, timeout=10):
+    import urllib.request
+    req = urllib.request.Request(url, data=data, headers={"User-Agent": "tuxdex"})
+    return urllib.request.urlopen(req, timeout=timeout)
+
+
+def _speed_streams(work, count, secs, stop, on_rate=None):
+    """Startet `count` Threads, die `work(add_bytes)` wiederholen, bis `secs` um sind. Gibt die Rate in Byte/s zurück
+    (ohne die erste Sekunde, in der die Verbindungen noch hochfahren)."""
+    total, lock = [0], threading.Lock()
+    done = threading.Event()
+
+    def add(n):
+        with lock:
+            total[0] += n
+
+    def loop():
+        while not done.is_set() and not stop.is_set():
+            try:
+                work(add, lambda: done.is_set() or stop.is_set())
+            except Exception:
+                time.sleep(0.2)
+    threads = [threading.Thread(target=loop, daemon=True) for _ in range(count)]
+    t0 = time.monotonic()
+    for t in threads:
+        t.start()
+    warm, warm_bytes, last_t, last_b = min(1.0, secs / 3), None, t0, 0
+    while time.monotonic() - t0 < secs and not stop.is_set():
+        time.sleep(0.2)
+        now = time.monotonic()
+        with lock:
+            b = total[0]
+        if warm_bytes is None and now - t0 >= warm:
+            warm_bytes, warm_t = b, now
+        if on_rate and now - last_t > 0:
+            on_rate((b - last_b) / (now - last_t))
+        last_t, last_b = now, b
+    done.set()
+    end = time.monotonic()
+    with lock:
+        b = total[0]
+    if warm_bytes is None:
+        return b / max(end - t0, 1e-3)
+    return (b - warm_bytes) / max(end - warm_t, 1e-3)
+
+
+def run_speedtest(on_progress, stop, opener=None, down_secs=8.0, up_secs=6.0, streams=4):
+    """Antwortzeit, Download und Upload gegen Cloudflare messen.
+    → {ping (ms), jitter (ms), down (B/s), up (B/s)} oder {error}. `opener(url, data, timeout)` ist austauschbar."""
+    opener = opener or _speed_open
+    pings = []
+    try:
+        for _ in range(6):
+            if stop.is_set():
+                break
+            t0 = time.monotonic()
+            with opener(f"{SPEED_HOST}/__down?bytes=0", None, 8) as r:
+                r.read(1)
+            pings.append((time.monotonic() - t0) * 1000)
+            on_progress("ping", min(pings))
+    except Exception as e:
+        return {"error": str(e)[:100] or type(e).__name__}
+    if not pings:
+        return {"error": "abgebrochen", "stopped": True}
+    jitter = sum(abs(a - b) for a, b in zip(pings, pings[1:])) / max(len(pings) - 1, 1)
+    res = {"ping": min(pings), "jitter": jitter, "down": 0.0, "up": 0.0, "stopped": False}
+
+    def down_work(add, finished):
+        with opener(f"{SPEED_HOST}/__down?bytes=50000000", None, 10) as r:
+            while not finished():
+                chunk = r.read(65536)
+                if not chunk:
+                    break
+                add(len(chunk))
+
+    def up_work(add, finished):
+        payload = b"0" * 1_000_000
+        opener(f"{SPEED_HOST}/__up", payload, 10).read(1)
+        add(len(payload))
+    res["down"] = _speed_streams(down_work, streams, down_secs, stop, lambda r: on_progress("down", r))
+    on_progress("down", res["down"])
+    if not stop.is_set():
+        res["up"] = _speed_streams(up_work, streams, up_secs, stop, lambda r: on_progress("up", r))
+        on_progress("up", res["up"])
+    res["stopped"] = stop.is_set()
+    return res
+
+
 class SecurityTab(Page):
-    def __init__(self, app):
+    """Sicherheit (Übersicht, Checkliste) – und mit mode="network" das Netzwerk-Modul (Speedtest, Ports, IP, Leak-Test,
+    Mullvad-VPN, Firewall). Beide teilen sich den Code; jede Ansicht stellt nur ihre Bausteine ins Layout."""
+
+    def __init__(self, app, mode="security"):
         super().__init__()
         self.app = app
+        self.mode = mode
         self.fw_backend = "ufw" if which("ufw") else ("firewalld" if which("firewall-cmd") else None)
         self.relays = {}       # code -> (name, {city_code: city_name})
         self.mv_loading = False
 
         self.badge = StatusBadge("off", "Prüfe …")
-        self.lay.addLayout(page_header("Sicherheit", self.badge,
+        self.lay.addLayout(page_header("Sicherheit" if mode == "security" else "Netzwerk", self.badge,
                                        Button("↻", "icon", self.refresh_all, "Alles neu prüfen")))
+        if mode == "network":
+            self._build_speedtest()
 
         # ---------- Übersicht ----------
         ov = Panel("Übersicht")
@@ -16515,8 +16721,8 @@ class SecurityTab(Page):
             r = CheckRow(title)
             self.rows[key] = r
             ov.body.addWidget(r)
-        self.lay.addWidget(ov)
-        self.lay.addWidget(self._build_checklist())
+        self._place(ov, "security")
+        self._place(self._build_checklist(), "security")
 
         # ---------- Offene Ports ----------
         self.ports_panel = Panel("Offene Ports", [Button("↻", "icon", self.refresh_ports, "Neu prüfen")])
@@ -16533,7 +16739,7 @@ class SecurityTab(Page):
         self.ports_grid.setHorizontalSpacing(16)
         self.ports_grid.setVerticalSpacing(8)
         self.ports_panel.body.addLayout(self.ports_grid)
-        self.lay.addWidget(self.ports_panel)
+        self._place(self.ports_panel, "network")
 
         # ---------- Netzwerk ----------
         net = Panel("Netzwerk & IP", [Button("Öffentliche IP prüfen", "ghost", self.check_public_ip,
@@ -16545,7 +16751,7 @@ class SecurityTab(Page):
         self.ip_pub.setTextInteractionFlags(Qt.TextSelectableByMouse)
         net.body.addLayout(Field("Lokale Adressen", self.ip_local))
         net.body.addWidget(self.ip_pub)
-        self.lay.addWidget(net)
+        self._place(net, "network")
 
         # ---------- Leak-Test ----------
         self.leak_btn = Button("Test starten", "primary", self.run_leak_test)
@@ -16560,7 +16766,7 @@ class SecurityTab(Page):
             row.set("off", "Nicht geprüft", "")
             self.leak_rows[key] = row
             lk.body.addWidget(row)
-        self.lay.addWidget(lk)
+        self._place(lk, "network")
 
         # ---------- Mullvad ----------
         self.mv_panel = Panel("Mullvad VPN")
@@ -16667,7 +16873,7 @@ class SecurityTab(Page):
         mm.addWidget(Label("Mullvad-Befehle brauchen kein Passwort – der Mullvad-Dienst erledigt das. "
                            "Mit Kill-Switch gibt es ohne VPN-Verbindung kein Internet.", "Hint", wrap=True))
         mv.addWidget(self.mv_main)
-        self.lay.addWidget(self.mv_panel)
+        self._place(self.mv_panel, "network")
 
         # ---------- Firewall ----------
         fw = Panel("Firewall")
@@ -16726,7 +16932,7 @@ class SecurityTab(Page):
         rl.addLayout(add)
         fw.body.addWidget(self.fw_rules)
         self.fw_rules.setVisible(self.fw_backend == "ufw")
-        self.lay.addWidget(fw)
+        self._place(fw, "network")
 
         out = Panel("Ausgabe")
         self.log = LogView(150)
@@ -16736,13 +16942,31 @@ class SecurityTab(Page):
         QTimer.singleShot(400, self.refresh_all)
         self._vpn_timer = QTimer(self)
         self._vpn_timer.timeout.connect(self._poll_vpn)
-        self._vpn_timer.start(10000)
+        if mode == "security":
+            self._vpn_timer.start(10000)
+
+    def _place(self, widget, where):
+        """Baustein nur in die Ansicht stellen, zu der er gehört (die andere Ansicht zeigt ihn nie)."""
+        if where == self.mode:
+            self.lay.addWidget(widget)
 
     # ======================================================================
     # Übersicht
     # ======================================================================
 
     def refresh_all(self):
+        if self.mode == "network":
+            self.badge.set("info", "Netzwerk")
+            self.mv_refresh()
+            self.fw_refresh()
+            self.refresh_ports()
+
+            def local():
+                ifaces, gw, dns = net_interfaces()
+                ui(lambda: self.ip_local.setText("\n".join(self._local_lines(ifaces))
+                                                 + f"\nGateway: {gw or '—'}  ·  DNS: {', '.join(dns) or '—'}"))
+            threading.Thread(target=local, daemon=True).start()
+            return
         self.badge.set("info", "Prüfe …")
 
         def worker():
@@ -16799,6 +17023,80 @@ class SecurityTab(Page):
         self.fw_refresh()
         self.refresh_ports()
         self.refresh_checklist()
+
+    def _manage_ports(self):
+        if self.mode == "network":
+            self._goto(self.ports_panel)
+        elif hasattr(self.app, "open_module"):
+            self.app.open_module("network")                  # Ports, VPN und Firewall wohnen im Netzwerk-Modul
+
+    # ---- Speedtest (nur im Netzwerk-Modul) -----------------------------------
+
+    def _build_speedtest(self):
+        self.speed_btn = Button("Speedtest starten", "primary", self.speed_start)
+        sp = Panel("Speedtest", [self.speed_btn])
+        sp.body.addWidget(Label("Misst Antwortzeit, Download und Upload gegen Cloudflare (speed.cloudflare.com) – "
+                                "dorthin werden dabei Testdaten übertragen. Der Test dauert etwa 20 Sekunden und "
+                                "verbraucht einige hundert MB.", "Hint", wrap=True))
+        grid = QHBoxLayout()
+        grid.setSpacing(24)
+        self.speed_vals = {}
+        for key, title in (("ping", "Antwortzeit"), ("down", "Download"), ("up", "Upload")):
+            box = QVBoxLayout()
+            box.setSpacing(2)
+            box.addWidget(Label(tr(title).upper(), "FieldLabel"))
+            v = Label("—", "Value")
+            v.setStyleSheet("font-size:22px;font-weight:600;")
+            box.addWidget(v)
+            grid.addLayout(box)
+            self.speed_vals[key] = v
+        grid.addStretch(1)
+        sp.body.addLayout(grid)
+        self.speed_note = Label("", "Muted", wrap=True)
+        sp.body.addWidget(self.speed_note)
+        self.lay.addWidget(sp)
+        self.speed_stop = None
+
+    def speed_start(self):
+        if self.speed_stop is not None:
+            self.speed_stop.set()                            # zweiter Klick = abbrechen
+            return
+        stop = threading.Event()
+        self.speed_stop = stop
+        self.speed_btn.setText("Abbrechen")
+        self.speed_btn.setProperty("variant", "danger")
+        repolish(self.speed_btn)
+        for v in self.speed_vals.values():
+            v.setText("…")
+        self.speed_note.setText(tr("Messe …"))
+
+        def on_progress(phase, value):
+            def apply():
+                if phase == "ping":
+                    self.speed_vals["ping"].setText(f"{value:.0f} ms")
+                elif phase in ("down", "up"):
+                    self.speed_vals[phase].setText(fmt_mbit(value))
+            ui(apply)
+
+        def worker():
+            res = run_speedtest(on_progress, stop)
+
+            def done():
+                self.speed_stop = None
+                self.speed_btn.setText("Speedtest starten")
+                self.speed_btn.setProperty("variant", "primary")
+                repolish(self.speed_btn)
+                if res.get("error"):
+                    self.speed_note.setText(tr("Fehlgeschlagen: {e}").format(e=res["error"]))
+                    return
+                self.speed_vals["ping"].setText(f"{res['ping']:.0f} ms")
+                self.speed_vals["down"].setText(fmt_mbit(res["down"]))
+                self.speed_vals["up"].setText(fmt_mbit(res["up"]))
+                self.speed_note.setText(tr("Abgebrochen.") if res.get("stopped") else
+                                        tr("Schwankung (Jitter): {j:.1f} ms").format(j=res["jitter"]))
+                log_event("Speedtest: %.0f ms, %s, %s" % (res["ping"], fmt_mbit(res["down"]), fmt_mbit(res["up"])))
+            ui(done)
+        threading.Thread(target=worker, daemon=True).start()
 
     def _goto(self, widget):
         QTimer.singleShot(0, lambda: self.ensureWidgetVisible(widget, 0, 40))
@@ -16960,7 +17258,7 @@ class SecurityTab(Page):
             self.rows["ports"].set(tone, f"{len(ports)} offen", f"{lst}. "
                                    + ("Die Firewall filtert diese Ports." if r["fw"]
                                       else "Ohne Firewall sind sie im Netz erreichbar."),
-                                   "Verwalten", lambda: self._goto(self.ports_panel))
+                                   "Verwalten", self._manage_ports)
         # SSH
         if not r["ssh"]:
             self.rows["ssh"].set("ok", "Aus", "Kein Fernzugriff per SSH möglich.")
@@ -16974,14 +17272,15 @@ class SecurityTab(Page):
                                  + (" · Passwort-Anmeldung erlaubt (Schlüssel sind sicherer)" if r["ssh_pw"] else ""),
                                  "Dienst stoppen", self.stop_ssh)
         # Netzwerk
-        loc = []
-        for i in r["ifaces"]:
-            if i["ipv4"] or i["ipv6"]:
-                loc.append(f"{i['kind']} {i['name']}: " + ", ".join(i["ipv4"] + i["ipv6"][:1]))
-        self.ip_local.setText("\n".join(loc) + f"\nGateway: {r['gw'] or '—'}  ·  DNS: {', '.join(r['dns']) or '—'}")
+        self.ip_local.setText("\n".join(self._local_lines(r["ifaces"])) + f"\nGateway: {r['gw'] or '—'}  ·  DNS: {', '.join(r['dns']) or '—'}")
 
         self.badge.set("ok" if warn == 0 else ("warn" if warn <= 2 else "danger"),
                        "Alles in Ordnung" if warn == 0 else f"{warn} Hinweis{'e' if warn != 1 else ''}")
+
+    @staticmethod
+    def _local_lines(ifaces):
+        return [f"{i['kind']} {i['name']}: " + ", ".join(i["ipv4"] + i["ipv6"][:1])
+                for i in ifaces if i["ipv4"] or i["ipv6"]]
 
     def _show_vpn(self, v):
         """Setzt die VPN-Zeile; gibt 1 zurück, wenn ein Hinweis gezählt werden soll."""
@@ -18030,6 +18329,13 @@ a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8
 a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1
 a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>
 </svg>"""
+
+
+class NetworkTab(SecurityTab):
+    """Netzwerk-Modul: Speedtest, offene Ports, IP, Leak-Test, Mullvad-VPN und Firewall."""
+
+    def __init__(self, app):
+        super().__init__(app, "network")
 
 
 def svg_icon(svg, size=18):
@@ -20893,7 +21199,8 @@ class SettingsPage(Page):
             "swap": "Fallback-Speicher (Swapfile) und Swappiness",
             "tasks": "Prozesse, Leistung, Hardware- und Netzwerkinfos",
             "antivirus": "ClamAV: Signaturen, Scans, Quarantäne",
-            "security": "Sicherheits-Check, offene Ports, Mullvad VPN, Firewall",
+            "network": "Speedtest, offene Ports, IP, Leak-Test, Mullvad VPN, Firewall",
+            "security": "Sicherheits-Check und Checkliste für Wartung, Datenschutz und Performance",
             "users": "Benutzerkonten: anlegen, Passwort, Speicher, aktive Zeit, Beschreibung",
         }
         for i, (key, name, color) in enumerate(MODULES):
@@ -21128,7 +21435,7 @@ class MainWindow(QWidget):
         self.page_classes = {
             "update": UpdaterTab, "software": SoftwareTab, "flatpak": FlatpakTab, "swap": SwapTab, "restore": RestoreTab, "setup": SetupTab, "drivers": DriversTab, "diagnose": DiagnoseTab, "kernel": KernelTab, "windows": WindowsTab,
             "disks": DisksTab, "flash": FlashTab, "storage": StorageTab, "backup": BackupTab, "tasks": TaskTab, "fans": FansTab, "antivirus": AntivirusTab,
-            "security": SecurityTab, "users": UsersTab,
+            "network": NetworkTab, "security": SecurityTab, "users": UsersTab,
         }
         self.tabs = []
         self.pages = {}
@@ -21510,6 +21817,12 @@ class MainWindow(QWidget):
             self._scroll_tabs(-(d.x() or d.y()))
             return True
         return super().eventFilter(obj, ev)
+
+    def open_module(self, key):
+        """Springt in ein Modul (auch aus einem anderen heraus)."""
+        keys = [m[0] for m in MODULES]
+        if key in keys:
+            self.select(keys.index(key))
 
     def select(self, idx):
         self.tabs[idx].setVisible(True)      # Sprung aus einem anderen Modul in ein abgewähltes: Tab kurz zeigen

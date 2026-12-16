@@ -2,6 +2,11 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.17.0
+
+- Neu: **Updates – auswählen, was installiert wird.** Jedes Update hat ein Kästchen (standardmäßig alle angehakt), dazu „Alle auswählen / Keine auswählen“. Bei einer Auswahl heißt der Knopf „Auswahl installieren (n)“; es werden nur angehakte Pakete installiert (`pacman -S --needed …`, AUR-Helper, `flatpak update <IDs>`), mit deutlichem Hinweis, dass Arch Teil-Updates nicht unterstützt. Der Gesamt-Download zeigt die Auswahl.
+- Neu: **Netzwerk-Modul** (eigene Kachel). Enthält einen **Speedtest** (Antwortzeit, Download, Upload gegen Cloudflare) und alles Netzwerkbezogene, das vorher unter Sicherheit lag: offene Ports, lokale/öffentliche IP, Leak-Test, Mullvad VPN und Firewall. Sicherheit behält den Check, die Übersicht und die Checkliste und verweist auf das neue Modul.
+
 ## 1.16.1
 
 - Geändert (Hybrid-Grafik): Der Installieren-Knopf ist nicht mehr über die volle Breite und zeigt den Download-Fortschritt während der Installation.

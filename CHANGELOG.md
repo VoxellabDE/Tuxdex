@@ -2,6 +2,11 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.17.0
+
+- New: **Updates – choose which to install.** Every update has a checkbox (all ticked by default), plus “Select all / Select none”. With a selection the button becomes “Install selection (n)”; only ticked packages are installed (`pacman -S --needed …`, AUR helper, `flatpak update <ids>`), with a clear warning that partial updates are not supported by Arch. The total download shows the selection.
+- New: **Network module** (own tile). Contains a **speed test** (response time, download, upload against Cloudflare) and everything network-related that lived under Security: open ports, local/public IP, leak test, Mullvad VPN and firewall. Security keeps the check, the overview and the checklist and links to the new module.
+
 ## 1.16.1
 
 - Changed (hybrid graphics): the install button is no longer full width and shows the download progress while installing.

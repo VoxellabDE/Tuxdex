@@ -656,3 +656,44 @@ def test_gpu_override_scan_and_assign(tx, tmp_path):
     assert (usrd / "own.desktop").read_text().endswith("Exec=own --mine\n") and not (usrd / "own.desktop.tuxdex.bak").exists()
     tx.assign_gpu_app(again["blender.desktop"], "mixed", 0, 1, str(usrd))
     assert not (usrd / "blender.desktop").exists()
+
+
+def test_run_speedtest_with_fake_server(tx):
+    import io
+    import threading as th
+
+    class Resp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    class Endless:
+        def __init__(self):
+            self.n = 0
+
+        def read(self, size=-1):
+            return b"x" * (size if size and size > 0 else 1)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def opener(url, data=None, timeout=10):
+        return Endless() if "bytes=50000000" in url else Resp(b"ok")
+    seen = []
+    res = tx.run_speedtest(lambda p, v: seen.append(p), th.Event(), opener, down_secs=0.6, up_secs=0.6, streams=2)
+    assert res["ping"] >= 0 and res["down"] > 0 and res["up"] > 0 and not res["stopped"]
+    assert {"ping", "down", "up"} <= set(seen)
+    ev = th.Event()
+    ev.set()
+    stopped = tx.run_speedtest(lambda p, v: None, ev, opener, down_secs=0.3, up_secs=0.3)
+    assert stopped.get("stopped") is True
+
+    def broken(url, data=None, timeout=10):
+        raise OSError("kein Netz")
+    assert "kein Netz" in tx.run_speedtest(lambda p, v: None, th.Event(), broken)["error"]
+    assert tx.fmt_mbit(12_500_000) == "100.0 Mbit/s"

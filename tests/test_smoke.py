@@ -694,3 +694,93 @@ def test_setup_hybrid_graphics_panel(tx, qapp, monkeypatch):
 
 
 SWITCHEROO_SMOKE = "Device: 0\n  Name: Intel\n  Default: yes\nDevice: 1\n  Name: NVIDIA\n  Default: no\n"
+
+
+def test_updater_select_individual_updates(tx, qapp, tmp_path, monkeypatch):
+    tx.set_language("de")
+    monkeypatch.setattr(tx, "SETTINGS_FILE", str(tmp_path / "s.json"))
+    monkeypatch.setattr(tx, "UPDATE_CACHE", str(tmp_path / "cache.json"))
+    monkeypatch.setattr(tx, "which", lambda n: n in ("paru", "flatpak"))
+    monkeypatch.setattr(tx, "snapshot_before_update_step", lambda: None)
+    runs, asked = [], []
+    monkeypatch.setattr(tx, "run_sequence", lambda steps, log, on_all_done=None: runs.append(steps) or object())
+    monkeypatch.setattr(tx, "ask_confirm", lambda *a, **k: asked.append(a[2]) or True)
+    infos = []
+    monkeypatch.setattr(tx, "show_info", lambda *a, **k: infos.append(a[2]))
+
+    class Priv:
+        def ensure(self, w):
+            return True
+
+    class App:
+        priv = Priv()
+
+        def show_sys_updates(self, n, important):
+            pass
+
+        def set_status(self, text):
+            pass
+    ups = [{"source": "Pacman", "name": "screen", "old": "1-1", "new": "1-2", "kind": "", "ts": 1, "who": "x", "dl": 1048576},
+           {"source": "Pacman", "name": "linux", "old": "6.1-1", "new": "6.1-2", "kind": "system", "ts": 1, "who": "x", "dl": 2097152},
+           {"source": "AUR", "name": "paru", "old": "1-1", "new": "1-2", "kind": "", "ts": 1, "who": "x"},
+           {"source": "Flatpak", "name": "org.x.App", "old": "—", "new": "2", "kind": "", "ts": 1, "who": "x"}]
+    tab = tx.UpdaterTab(App())
+    try:
+        tab.checked_at = time.time()
+        tab.updates = [dict(u) for u in ups]
+        tab._render()
+        assert tab.btn_update.text() == "Update starten" and "4 von 4" in tab.sel_label.text()
+        rows = {tab.table.item(r, 0).text(): r for r in range(tab.table.rowCount())}
+        tab.table.item(rows["linux"], 0).setCheckState(tx.Qt.Unchecked)         # Kernel abwählen
+        tab.table.item(rows["paru"], 0).setCheckState(tx.Qt.Unchecked)
+        assert tab.btn_update.text() == "Auswahl installieren (2)" and "2 von 4" in tab.sel_label.text()
+        assert "Download gesamt (Auswahl)" in tab.major_note.text() and "1.0 MiB" in tab.major_note.text()
+        assert {u["name"] for u in tab.selected_updates()} == {"screen", "org.x.App"}
+        tab.start_update()
+        cmds = [s["cmd"] for s in runs[-1]]
+        assert ["pacman", "-S", "--needed", "--", "screen"] in cmds and ["flatpak", "update", "-y", "org.x.App"] in cmds
+        assert not any("linux" in c or "paru" in c for cmd in cmds for c in cmd)      # Abgewähltes wird nie angefasst
+        assert "Teil-Update" in asked[-1]
+        tab.run = None
+        tab.btn_update.setEnabled(True)
+        tab._select_all(False)
+        n = len(runs)
+        tab.start_update()
+        assert len(runs) == n and infos                                                # nichts ausgewählt → Hinweis, kein Start
+        tab._select_all(True)
+        assert tab.btn_update.text() == "Update starten"
+    finally:
+        tab.deleteLater()
+        _pump(qapp, 0.1)
+
+
+def test_network_module_splits_from_security(tx, qapp, monkeypatch):
+    tx.set_language("de")
+    assert "network" in [m[0] for m in tx.MODULES] and "network" in tx.MODULE_INFO and "network" in tx.MODULE_ICONS
+    for fn in ("svc_active", "svc_enabled"):
+        monkeypatch.setattr(tx, fn, lambda *a, **k: False)
+
+    class App:
+        def set_status(self, t):
+            pass
+
+        def show_sys_updates(self, n, i):
+            pass
+
+        def open_module(self, key):
+            self.opened = key
+    app = App()
+    net, sec = tx.NetworkTab(app), tx.SecurityTab(app)
+    try:
+        _pump(qapp, 0.3)
+        for w in ("speed_btn", "ports_panel", "mv_panel", "ip_local"):
+            assert hasattr(net, w)
+        assert net.ports_panel.parent() is not None and net.mv_panel.parent() is not None      # im Netzwerk-Modul
+        assert sec.ports_panel.parent() is None and sec.mv_panel.parent() is None              # nicht mehr in Sicherheit
+        assert not hasattr(sec, "speed_btn")
+        sec._manage_ports()
+        assert app.opened == "network"
+    finally:
+        net.deleteLater()
+        sec.deleteLater()
+        _pump(qapp, 0.1)
