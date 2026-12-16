@@ -844,3 +844,54 @@ def test_task_power_panel(tx, qapp, tmp_path, monkeypatch):
     finally:
         tab.deleteLater()
         _pump(qapp, 0.1)
+
+
+def test_printer_manager_panel_and_dialog(tx, qapp, monkeypatch):
+    tx.set_language("de")
+    monkeypatch.setattr(tx, "hardware_facts", lambda: {"pci": [], "usb": [], "pac": set(), "kernel": "linux",
+                                                       "rfkill": {}, "bt_if": []})
+    outs = {"lpstat -p -d": "printer HP is idle.  enabled since x\nsystem default destination: HP\n",
+            "lpstat -e": "HP\n"}
+    monkeypatch.setattr(tx, "_lp_out", lambda cmd: next((v for k, v in outs.items() if " ".join(cmd).startswith(k)), ""))
+    ran = []
+    monkeypatch.setattr(tx, "run_sequence", lambda steps, log, on_all_done=None: ran.append(steps[0]["cmd"]) or object())
+    monkeypatch.setattr(tx, "ask_confirm", lambda *a, **k: True)
+
+    class Priv:
+        def ensure(self, w):
+            return True
+
+    class App:
+        priv = Priv()
+
+        def set_status(self, t):
+            pass
+
+        def show_sys_updates(self, n, i):
+            pass
+    tab = tx.DriversTab(App())
+    try:
+        _pump(qapp, 0.6)
+        assert tab.pm_list.count() == 1 and "★" in tab.pm_list.item(0).text() and tab.pm_selected() == "HP"
+        tab.pm_default()
+        tab.busy = False
+        tab.pm_toggle()
+        tab.busy = False
+        tab.pm_remove()
+        tab.busy = False
+        tab.pm_paper.setCurrentIndex(0)
+        tab.pm_set_paper()
+        assert ran == [["lpadmin", "-d", "HP"], ["cupsdisable", "HP"], ["lpadmin", "-x", "HP"],
+                       ["lpadmin", "-p", "HP", "-o", "PageSize=A4"]]
+        dlg = tx.PrinterAddDialog(tab, ["HP"])
+        dlg.cb.setEditText("ipp://10.0.0.9/ipp/print")
+        dlg.name.setText("HP")
+        dlg.accept_add()
+        assert dlg.result_cmd is None and "gibt es schon" in dlg.note.text()
+        dlg.name.setText("Neu")
+        dlg.accept_add()
+        assert dlg.result_cmd[:5] == ["lpadmin", "-p", "Neu", "-E", "-v"] and dlg.result_cmd[-1] == "everywhere"
+        dlg.deleteLater()
+    finally:
+        tab.deleteLater()
+        _pump(qapp, 0.1)

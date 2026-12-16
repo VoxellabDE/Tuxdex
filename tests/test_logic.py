@@ -776,3 +776,27 @@ def test_measure_latency_discards_connection_setup(tx):
     pings = tx.measure_latency(lambda p, v: seen.append(v), th.Event(), count=4, conn_factory=lambda host: Conn())
     assert len(pings) == 4 and max(pings) < 100 and calls[-1] == "closed"        # die 200 ms des ersten Aufrufs zählen nicht
     assert len(seen) == 4
+
+
+# ---- Drucker verwalten ------------------------------------------------------------------
+
+def test_printer_manager_parsers(tx):
+    pr, d = tx.parse_lpstat_printers(
+        "printer HP_Laser is idle.  enabled since Mon 14 Dec 2026 10:00:00 AM CET\n"
+        "printer Buero now printing Buero-12.  enabled since Mon\n"
+        "printer Alt disabled since Mon 14 Dec 2026 - Paused\nsystem default destination: HP_Laser\n")
+    assert [(p["name"], p["enabled"], p["state"]) for p in pr] == [("HP_Laser", True, "bereit"), ("Buero", True, "druckt"),
+                                                                    ("Alt", False, "pausiert")] and d == "HP_Laser"
+    assert tx.parse_lpstat_printers("") == ([], "")
+    dev = tx.parse_lpinfo_devices("network http\nnetwork ipp\ndirect hp\ndirect usb://HP/LaserJet%20P1102?serial=ABC\n"
+                                  "network socket://10.0.0.5:9100\nnetwork ipp://dup/ipp/print\n",
+                                  "ipp://dup/ipp/print\nipps://neu.local:631/ipp/print\n")
+    uris = [d["uri"] for d in dev]
+    assert uris == ["usb://HP/LaserJet%20P1102?serial=ABC", "socket://10.0.0.5:9100", "ipp://dup/ipp/print",
+                    "ipps://neu.local:631/ipp/print"]                              # keine Platzhalter, keine Doppelten
+    assert dev[0]["kind"] == "USB" and "LaserJet P1102" in dev[0]["label"]
+    assert tx.printer_add_cmd("HP", "ipp://a/b", "everywhere") == ["lpadmin", "-p", "HP", "-E", "-v", "ipp://a/b", "-m", "everywhere"]
+    assert tx.printer_add_cmd("HP", "ipp://a/b", "drv:///sample.drv/generic.ppd")[-1].startswith("drv:///")
+    for bad in (("a b", "ipp://a/b", "everywhere"), ("HP", "file:///etc/passwd", "everywhere"),
+                ("HP", "ipp://a/b", "-o evil"), ("HP", "ipp://a/b", "drv:///x;rm")):
+        assert tx.printer_add_cmd(*bad) is None

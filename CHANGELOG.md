@@ -2,6 +2,10 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.20.0
+
+- New: **Manage printers** (Drivers → Printer): list your printers, **add a printer** (search on the network/USB via `ippfind`/`lpinfo`, or type the address; driverless IPP Everywhere or a generic driver), set the default printer, pause/resume, print a test page, cancel jobs, set the default paper size and remove printers – no `system-config-printer` needed. “Repair printer” sits right below it.
+
 ## 1.19.1
 
 - Fixed: the speed test showed a far too high response time (e.g. 2160 ms) because every measurement opened a new connection (DNS, TLS, possibly a hanging IPv6 route). Now it measures over one open IPv4 connection and ignores the connection setup, so the value is comparable to a ping.

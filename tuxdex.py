@@ -34,6 +34,7 @@ import sys
 import json
 import select
 import tempfile
+import urllib.parse
 import threading
 import time
 from datetime import datetime
@@ -731,7 +732,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.19.1"
+APP_VERSION = "1.20.0"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -7519,6 +7520,145 @@ def _lp_out(cmd):
         return ""
 
 
+PRINTER_DRIVERS = (("IPP Everywhere (empfohlen, treiberlos)", "everywhere"),
+                   ("Generischer PostScript-Drucker", "drv:///sample.drv/generic.ppd"),
+                   ("Generischer PCL-Laserdrucker", "drv:///sample.drv/generpcl.ppd"),
+                   ("Generischer Textdrucker", "drv:///sample.drv/generic.ppd"))
+
+
+def parse_lpstat_printers(text):
+    """`LC_ALL=C lpstat -p -d` → ([{name, enabled, state}], Standarddrucker oder "")."""
+    printers, default = [], ""
+    for line in (text or "").splitlines():
+        m = re.match(r"^printer (\S+) (is idle|now printing|disabled|is processing)", line)
+        if m:
+            printers.append({"name": m.group(1), "enabled": "disabled" not in line.split(" since")[0],
+                             "state": "bereit" if "idle" in m.group(2) else (
+                                 "pausiert" if "disabled" in line else "druckt")})
+        m = re.match(r"^system default destination:\s*(\S+)", line)
+        if m:
+            default = m.group(1)
+    return printers, default
+
+
+def parse_lpinfo_devices(text, ippfind=""):
+    """`lpinfo -v` (+ ippfind-Zeilen) → [{uri, label, kind}] – ohne die generischen Platzhalter-Backends."""
+    out, seen = [], set()
+    for line in (text or "").splitlines() + (ippfind or "").splitlines():
+        line = line.strip()
+        m = re.match(r"^(?:network|direct|file)\s+(\S+)$", line)
+        uri = m.group(1) if m else (line if re.match(r"^ipps?://\S+$", line) else "")
+        if not uri or uri in seen or not _PRINTER_URI.match(uri):
+            continue                                            # „network http“, „direct hp“ usw. sind keine Geräte
+        seen.add(uri)
+        kind = "USB" if uri.startswith("usb:") else "Netzwerk"
+        label = urllib.parse.unquote(uri.split("://", 1)[1].split("?")[0])[:70]
+        out.append({"uri": uri, "label": f"{kind}: {label}", "kind": kind})
+    return out
+
+
+def printer_add_cmd(name, uri, driver):
+    """lpadmin-Befehl zum Anlegen eines Druckers – None bei ungültigen Angaben."""
+    if not _QUEUE_NAME.match(name or "") or not _PRINTER_URI.match(uri or ""):
+        return None
+    if driver != "everywhere" and not re.fullmatch(r"drv:///[A-Za-z0-9_./-]+", driver or ""):
+        return None
+    return ["lpadmin", "-p", name, "-E", "-v", uri, "-m", driver]
+
+
+class PrinterAddDialog(QDialog):
+    """Drucker hinzufügen: im Netzwerk/per USB suchen oder die Adresse eintippen, Treiber wählen."""
+
+    def __init__(self, parent, existing):
+        super().__init__(parent)
+        self.setWindowTitle("Drucker hinzufügen")
+        self.existing = set(existing)
+        self.result_cmd = None
+        self.found = []
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(28, 24, 28, 20)
+        lay.setSpacing(10)
+        spacer = QWidget()
+        spacer.setFixedSize(560, 0)
+        lay.addWidget(spacer)
+        lay.addWidget(Label("Drucker hinzufügen", "DialogTitle"))
+        lay.addWidget(Label("Schalte den Drucker ein und verbinde ihn (WLAN, LAN oder USB). „Suchen“ listet gefundene "
+                            "Geräte auf – oder trage die Adresse selbst ein (z. B. ipp://192.168.1.20/ipp/print).",
+                            "Muted", wrap=True))
+        row = QHBoxLayout()
+        self.cb = QComboBox()
+        self.cb.setMinimumHeight(38)
+        self.cb.setEditable(True)
+        self.cb.lineEdit().setPlaceholderText("ipp://…  oder  usb://…")
+        self.btn_scan = Button("Suchen", "ghost", self.scan)
+        row.addWidget(self.cb, 1)
+        row.addWidget(self.btn_scan)
+        holder = QWidget()
+        holder.setLayout(row)
+        row.setContentsMargins(0, 0, 0, 0)
+        lay.addLayout(Field("Gerät / Adresse", holder))
+        self.name = LineEdit("", "Name, z. B. Buero_Drucker")
+        lay.addLayout(Field("Name (Buchstaben, Zahlen, _ -)", self.name))
+        self.driver = QComboBox()
+        self.driver.setMinimumHeight(38)
+        for label, val in PRINTER_DRIVERS:
+            self.driver.addItem(tr(label), val)
+        lay.addLayout(Field("Treiber", self.driver))
+        self.note = Label("", "Muted", wrap=True)
+        lay.addWidget(self.note)
+        btns = QHBoxLayout()
+        btns.addStretch(1)
+        btns.addWidget(Button("Abbrechen", "ghost", self.reject))
+        btns.addWidget(Button("Hinzufügen", "primary", self.accept_add))
+        lay.addLayout(btns)
+        self.cb.currentIndexChanged.connect(self._picked)
+
+    def scan(self):
+        self.btn_scan.setEnabled(False)
+        self.note.setText(tr("Suche …"))
+        parent_app = self.parent().app
+
+        def worker():
+            ipp = ""
+            if which("ippfind"):
+                try:
+                    ipp = subprocess.run(["ippfind"], capture_output=True, text=True, timeout=8).stdout
+                except (OSError, subprocess.SubprocessError):
+                    pass
+
+            def got(rc, out, err):
+                self.btn_scan.setEnabled(True)
+                self.found = parse_lpinfo_devices(out if rc == 0 else "", ipp)
+                self.cb.clear()
+                for d in self.found:
+                    self.cb.addItem(d["label"], d["uri"])
+                self.note.setText(tr("{n} Gerät(e) gefunden.").format(n=len(self.found)) if self.found else
+                                  tr("Nichts gefunden – Adresse von Hand eintragen oder prüfen, ob CUPS läuft."))
+            ui(lambda: run_capture_async(["lpinfo", "-v"], got, needs_sudo=True) if parent_app.priv.ensure(self)
+               else got(1, "", ""))
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _picked(self, _i=0):
+        d = self.cb.currentData()
+        if d and not self.name.text():
+            base = re.sub(r"[^A-Za-z0-9_-]", "_", d.split("://", 1)[1].split("?")[0].split("/")[0])[:40]
+            self.name.setText(base or "Drucker")
+
+    def accept_add(self):
+        uri = (self.cb.currentData() or self.cb.currentText()).strip()
+        name = self.name.text().strip()
+        cmd = printer_add_cmd(name, uri, self.driver.currentData())
+        if cmd is None:
+            self.note.setText(tr("Name oder Adresse ungültig (Name: nur Buchstaben, Zahlen, _ und -; Adresse: ipp://, "
+                                 "socket://, lpd://, usb:// …)."))
+            return
+        if name in self.existing:
+            self.note.setText(tr("Einen Drucker mit diesem Namen gibt es schon."))
+            return
+        self.result_cmd = cmd
+        self.accept()
+
+
 class DriversTab(Page):
     def __init__(self, app):
         super().__init__()
@@ -7541,9 +7681,126 @@ class DriversTab(Page):
         out = Panel("Ausgabe")
         self.log = LogView(130)
         out.body.addWidget(self.log)
+        self._build_printer_manager()
         self._build_printer_fix()
         self.lay.addWidget(out)
         self.refresh()
+
+    # ---- Drucker verwalten -----------------------------------------------------
+
+    def _build_printer_manager(self):
+        pm = Panel("Drucker verwalten", [Button("↻", "icon", self.pm_refresh, "Neu einlesen")])
+        pm.body.addWidget(Label("Drucker hinzufügen, zum Standard machen, pausieren oder entfernen – ohne "
+                                "system-config-printer. Dafür muss CUPS laufen (siehe oben „Drucksystem“).",
+                                "Hint", wrap=True))
+        self.pm_list = QListWidget()
+        self.pm_list.setMinimumHeight(110)
+        pm.body.addWidget(self.pm_list)
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        self.pm_buttons = {}
+        for key, text, cb in (("add", "Drucker hinzufügen …", self.pm_add), ("default", "Als Standard", self.pm_default),
+                              ("toggle", "Pausieren / Fortsetzen", self.pm_toggle),
+                              ("test", "Testseite", self.pm_test), ("cancel", "Aufträge abbrechen", self.pm_cancel),
+                              ("remove", "Entfernen", self.pm_remove)):
+            b = Button(text, "primary" if key == "add" else ("danger" if key == "remove" else "ghost"), cb)
+            self.pm_buttons[key] = b
+            row.addWidget(b)
+        row.addStretch(1)
+        pm.body.addLayout(row)
+        paper = QHBoxLayout()
+        paper.setSpacing(8)
+        self.pm_paper = QComboBox()
+        self.pm_paper.setMinimumHeight(38)
+        for size in ("A4", "A3", "A5", "Letter", "Legal"):
+            self.pm_paper.addItem(size, size)
+        paper.addWidget(Label("Standard-Papierformat".upper(), "FieldLabel"))
+        paper.addWidget(self.pm_paper)
+        paper.addWidget(Button("Setzen", "ghost", self.pm_set_paper))
+        paper.addStretch(1)
+        pm.body.addLayout(paper)
+        self.lay.addWidget(pm)
+        self.pm_printers, self.pm_default_name = [], ""
+        self.pm_refresh()
+
+    def pm_refresh(self):
+        def worker():
+            printers, default = parse_lpstat_printers(_lp_out(["lpstat", "-p", "-d"]))
+            ui(lambda: self._pm_apply(printers, default))
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _pm_apply(self, printers, default):
+        self.pm_printers, self.pm_default_name = printers, default
+        keep = self.pm_selected()
+        self.pm_list.clear()
+        for p in printers:
+            it = QListWidgetItem(f"{p['name']}  ·  {tr(p['state'])}" + ("  ★ " + tr("Standard") if p["name"] == default
+                                                                     else ""))
+            it.setData(Qt.UserRole, p["name"])
+            self.pm_list.addItem(it)
+            if p["name"] == keep:
+                self.pm_list.setCurrentItem(it)
+        if printers and self.pm_list.currentRow() < 0:
+            self.pm_list.setCurrentRow(0)
+        if not printers:
+            self.pm_list.addItem(tr("Noch kein Drucker eingerichtet – „Drucker hinzufügen …“."))
+            self.pm_list.item(0).setFlags(Qt.NoItemFlags)
+
+    def pm_selected(self):
+        it = self.pm_list.currentItem()
+        return it.data(Qt.UserRole) if it else None
+
+    def _pm_run(self, cmd, sudo, done_text):
+        if self.busy or (sudo and not self.app.priv.ensure(self)):
+            return
+        self.busy = True
+
+        def done():
+            self.busy = False
+            self.pm_refresh()
+            self.pf_refresh()
+            self.app.set_status(done_text)
+        run_sequence([{"cmd": cmd, "needs_sudo": sudo, "label": ("sudo " if sudo else "") + " ".join(cmd)}], self.log,
+                     on_all_done=done)
+
+    def pm_add(self):
+        dlg = PrinterAddDialog(self, [p["name"] for p in self.pm_printers])
+        if dlg.exec() and dlg.result_cmd:
+            self._pm_run(dlg.result_cmd, True, tr("Drucker hinzugefügt."))
+
+    def pm_default(self):
+        n = self.pm_selected()
+        if n:
+            self._pm_run(["lpadmin", "-d", n], True, tr("Standarddrucker geändert."))
+
+    def pm_toggle(self):
+        n = self.pm_selected()
+        p = next((x for x in self.pm_printers if x["name"] == n), None)
+        if n and p:
+            self._pm_run(["cupsdisable" if p["enabled"] else "cupsenable", n], True,
+                         tr("Drucker pausiert.") if p["enabled"] else tr("Drucker läuft wieder."))
+
+    def pm_test(self):
+        n = self.pm_selected()
+        if n:
+            self._pm_run(["lp", "-d", n, "/usr/share/cups/data/testprint"], False, tr("Testseite gesendet."))
+
+    def pm_cancel(self):
+        n = self.pm_selected()
+        if n:
+            self._pm_run(["cancel", "-a", n], False, tr("Aufträge abgebrochen."))
+
+    def pm_remove(self):
+        n = self.pm_selected()
+        if n and ask_confirm(self, "Drucker entfernen", tr("Drucker „{n}“ entfernen?").format(n=n), "Entfernen",
+                             danger=True):
+            self._pm_run(["lpadmin", "-x", n], True, tr("Drucker entfernt."))
+
+    def pm_set_paper(self):
+        n = self.pm_selected()
+        size = self.pm_paper.currentData()
+        if n and size and re.fullmatch(r"[A-Za-z0-9]{2,10}", size):
+            self._pm_run(["lpadmin", "-p", n, "-o", f"PageSize={size}"], True, tr("Papierformat gesetzt."))
 
     # ---- Drucker reparieren (weiße Seiten, Filterfehler) ----------------------
 

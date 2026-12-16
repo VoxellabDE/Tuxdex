@@ -2,6 +2,10 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.20.0
+
+- Neu: **Drucker verwalten** (Treiber → Drucker): Drucker auflisten, **Drucker hinzufügen** (im Netzwerk/per USB suchen über `ippfind`/`lpinfo` oder Adresse eintippen; treiberlos mit IPP Everywhere oder generischer Treiber), Standarddrucker festlegen, pausieren/fortsetzen, Testseite drucken, Aufträge abbrechen, Standard-Papierformat setzen und Drucker entfernen – ohne `system-config-printer`. „Drucker reparieren“ steht direkt darunter.
+
 ## 1.19.1
 
 - Behoben: Der Speedtest zeigte eine viel zu hohe Antwortzeit (z. B. 2160 ms), weil jede Messung eine neue Verbindung aufbaute (DNS, TLS, evtl. hängender IPv6-Weg). Jetzt wird über eine offene IPv4-Verbindung gemessen und der Verbindungsaufbau nicht mitgezählt – der Wert ist mit einem Ping vergleichbar.
