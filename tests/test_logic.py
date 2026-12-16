@@ -975,3 +975,17 @@ def test_start_request_from_widget(tx):
     assert tx.start_request(["--update-now"]) == ("update", True)
     assert tx.start_request(["--page", "boese"]) == (None, False)
     assert tx.start_request([]) == (None, False)
+
+
+def test_update_panel_save_keeps_changes_from_other_pages(tx, tmp_path, monkeypatch):
+    import copy
+    import types
+    monkeypatch.setattr(tx, "SETTINGS_FILE", str(tmp_path / "s.json"))
+    tx.save_settings({"update_sources": {"pacman": True, "aur": True, "flatpak": True}, "repo": "a/b"})
+    panel = types.SimpleNamespace(settings=tx.load_settings())
+    panel._snapshot = copy.deepcopy(panel.settings)                  # Kopie beim Start (alle Quellen an)
+    tx.save_settings({"update_sources": {"pacman": True, "aur": False, "flatpak": True}})   # Nutzer wählt AUR ab
+    panel.settings["repo"] = "x/y"                                   # das Panel ändert nur das Repository
+    tx.UpdatePanel._save(panel)
+    st = tx.load_settings()
+    assert st["repo"] == "x/y" and st["update_sources"]["aur"] is False   # Auswahl bleibt erhalten

@@ -2,6 +2,10 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.27.13
+
+- Fix: the **selected update sources** (Pacman / Flatpak / AUR) were reset after an update – an old copy of the settings (kept by Settings → Updating) overwrote them. It now saves only what it changed itself, which also protects the AUR helper and other settings.
+
 ## 1.27.12
 
 - The update widget **mirrors the sources ticked in Tuxdex** (Updates → Sources): deselected sources (e.g. AUR) are not queried, counted or listed. It picks the change up on the next check (“Check now” or the interval); the AUR helper chosen in Tuxdex is used.

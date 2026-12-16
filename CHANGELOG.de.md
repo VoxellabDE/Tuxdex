@@ -2,6 +2,10 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.27.13
+
+- Fix: die **gewählten Update-Quellen** (Pacman / Flatpak / AUR) sprangen nach einem Update wieder auf „alle“ – eine alte Kopie der Einstellungen (aus Einstellungen → Aktualisierung) hat sie überschrieben. Sie speichert jetzt nur noch, was sie selbst geändert hat; das schützt auch den AUR-Helper und andere Einstellungen.
+
 ## 1.27.12
 
 - Das Update-Widget **übernimmt die in Tuxdex angehakten Quellen** (Updates → Quellen): abgewählte Quellen (z. B. AUR) werden nicht abgefragt, gezählt oder aufgelistet. Die Änderung gilt ab der nächsten Prüfung („Jetzt prüfen“ oder Intervall); der in Tuxdex gewählte AUR-Helper wird verwendet.

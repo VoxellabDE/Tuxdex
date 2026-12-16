@@ -22,6 +22,7 @@ Start:
     python3 tuxdex.py      (oder nach der Installation: tuxdex)
 """
 
+import copy
 import glob
 import html
 import os
@@ -745,7 +746,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.27.12"
+APP_VERSION = "1.27.13"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -21541,6 +21542,7 @@ class UpdatePanel(QWidget):
         super().__init__()
         self.app = app
         self.settings = load_settings()
+        self._snapshot = copy.deepcopy(self.settings)
         self.remote_version = None
         self.remote_sha = None
         lay = QVBoxLayout(self)
@@ -21667,6 +21669,14 @@ class UpdatePanel(QWidget):
 
     # ---- Einstellungen ------------------------------------------------------
 
+    def _save(self):
+        """Nur das speichern, was dieses Panel selbst geändert hat. Die Kopie in self.settings ist beim Start entstanden –
+        sie ganz zu schreiben würde Änderungen anderer Seiten (z. B. die Update-Quellen) mit alten Werten überschreiben."""
+        changed = {k: v for k, v in self.settings.items() if self._snapshot.get(k, object()) != v}
+        if changed:
+            save_settings(changed)
+            self._snapshot.update(copy.deepcopy(changed))
+
     def _update_last_btn(self):
         d = self.settings.get("local_dir", "")
         self.b_last.setVisible(bool(d) and os.path.isdir(d))
@@ -21681,7 +21691,7 @@ class UpdatePanel(QWidget):
             return
         self.settings["repo"] = repo
         self.repo_edit.setText(repo)
-        save_settings(self.settings)
+        self._save()
         self.app.set_status("Update-Quelle gespeichert.")
         if repo:
             self.check()
@@ -21697,7 +21707,7 @@ class UpdatePanel(QWidget):
             self.channel.set(self.branches.index(old))
             return
         self.settings["branch"] = branch
-        save_settings(self.settings)
+        self._save()
         self.app.set_status("Beta-Versionen aktiv." if branch == "beta" else "Stabile Version ausgewählt.")
         self._show_channel_info()
         self.check()
@@ -21711,7 +21721,7 @@ class UpdatePanel(QWidget):
         known = {b: v for b, v in vers.items() if v}
         if known and known != (self.settings.get("channels") or {}):
             self.settings["channels"] = {**(self.settings.get("channels") or {}), **known}
-            save_settings(self.settings)
+            self._save()
             if hasattr(self.app, "refresh_version_labels"):
                 self.app.refresh_version_labels()
 
@@ -21727,11 +21737,11 @@ class UpdatePanel(QWidget):
     def _auto_changed(self, on):
         self.settings["auto_check"] = on
         self.cb_ask.setEnabled(on)
-        save_settings(self.settings)
+        self._save()
 
     def _ask_changed(self, on):
         self.settings["ask_on_start"] = on
-        save_settings(self.settings)
+        self._save()
 
     # ---- regelmäßige Prüfung bei geöffnetem Fenster --------------------------------
     def _restart_poll(self):
@@ -21746,7 +21756,7 @@ class UpdatePanel(QWidget):
     def _poll_changed(self, on):
         self.settings["poll_check"] = on
         self.poll_edit.setEnabled(on)
-        save_settings(self.settings)
+        self._save()
         self._restart_poll()
 
     def _poll_secs_changed(self):
@@ -21756,7 +21766,7 @@ class UpdatePanel(QWidget):
             secs = int(self.settings.get("poll_secs", 30))
         self.poll_edit.setText(str(secs))
         self.settings["poll_secs"] = secs
-        save_settings(self.settings)
+        self._save()
         self._restart_poll()
 
     def _poll(self):
@@ -22023,7 +22033,7 @@ class UpdatePanel(QWidget):
         self._start_progress()
         self._prog(5, "Hole neueste Version (git pull) …")
         self.settings["local_dir"] = d
-        save_settings(self.settings)
+        self._save()
         self._update_last_btn()
         self.log.show()
         if os.path.isdir(os.path.join(d, ".git")) and which("git"):
