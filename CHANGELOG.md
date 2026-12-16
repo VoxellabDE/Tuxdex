@@ -2,6 +2,11 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.27.14
+
+- Removed the **selective update** (tick boxes, “Install selection”, select all/none): Arch does not support partial updates. “Start update” always updates everything from the ticked sources.
+- Update widget: the time now reads **“◷ now”**, then **“◷ last 5 min”** (instead of “checked just now”).
+
 ## 1.27.13
 
 - Fix: the **selected update sources** (Pacman / Flatpak / AUR) were reset after an update – an old copy of the settings (kept by Settings → Updating) overwrote them. It now saves only what it changed itself, which also protects the AUR helper and other settings.

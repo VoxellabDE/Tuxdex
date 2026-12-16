@@ -2,6 +2,11 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.27.14
+
+- **Teil-Updates entfernt** (Kästchen, „Auswahl installieren“, Alle/Keine auswählen): Arch unterstützt keine Teil-Updates. „Update starten“ aktualisiert immer alles aus den angehakten Quellen.
+- Update-Widget: Die Zeit steht jetzt als **„◷ jetzt“**, danach **„◷ zuletzt 5 min“** (statt „geprüft gerade eben“).
+
 ## 1.27.13
 
 - Fix: die **gewählten Update-Quellen** (Pacman / Flatpak / AUR) sprangen nach einem Update wieder auf „alle“ – eine alte Kopie der Einstellungen (aus Einstellungen → Aktualisierung) hat sie überschrieben. Sie speichert jetzt nur noch, was sie selbst geändert hat; das schützt auch den AUR-Helper und andere Einstellungen.

@@ -746,7 +746,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.27.13"
+APP_VERSION = "1.27.14"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -3419,20 +3419,7 @@ class UpdaterTab(Page):
             self.sort_col, self.sort_asc = sv[0], bool(sv[1])
         self.empty_label = Label("Noch nicht geprüft – „Auf Updates prüfen“ klicken.", "Muted")
         lst.body.addWidget(self.empty_label)
-        self.deselected = set()                              # abgewählte Updates: {"Quelle\0Name"}
-        self.sel_bar = QWidget()
-        sb = QHBoxLayout(self.sel_bar)
-        sb.setContentsMargins(0, 0, 0, 0)
-        sb.setSpacing(8)
-        self.sel_label = Label("", "Muted")
-        sb.addWidget(self.sel_label)
-        sb.addStretch(1)
-        sb.addWidget(Button("Alle auswählen", "ghost", lambda: self._select_all(True)))
-        sb.addWidget(Button("Keine auswählen", "ghost", lambda: self._select_all(False)))
-        lst.body.addWidget(self.sel_bar)
-        self.sel_bar.hide()
         lst.body.addWidget(self.table)
-        self.table.itemChanged.connect(self._on_check)
         self.table.hide()
         self.lay.addWidget(lst, 1)
 
@@ -3517,9 +3504,7 @@ class UpdaterTab(Page):
             for c, v in enumerate((u["name"], u["source"], u["old"], u["new"], date, who, hint, size)):
                 it = QTableWidgetItem(v)
                 if c == 0:
-                    it.setFlags((it.flags() | Qt.ItemIsUserCheckable) & ~Qt.ItemIsEditable)
-                    it.setCheckState(Qt.Unchecked if self._ukey(u) in self.deselected else Qt.Checked)
-                    it.setData(Qt.UserRole + 1, self._ukey(u))
+                    it.setFlags(it.flags() & ~Qt.ItemIsEditable & ~Qt.ItemIsUserCheckable)
                 if u["kind"] == "major" and c in (0, 3, 6):
                     it.setForeground(danger)
                 elif u["kind"] == "system" and c in (0, 6):
@@ -3578,12 +3563,12 @@ class UpdaterTab(Page):
         if reboot:
             lines.append(f'<span style="color:{COLORS["muted"]}">Nach dem Update ist ein Neustart nötig '
                          f'({names(reboot)}).</span>')
-        chosen_ups = [u for u in ups if self._ukey(u) not in self.deselected]
+        chosen_ups = ups
         dl_total = sum(u.get("dl") or 0 for u in chosen_ups)
         if dl_total:
             aur_n = sum(1 for u in chosen_ups if u["source"] == "AUR")
             extra = tr(" + {n} AUR-Pakete (werden gebaut)").format(n=aur_n) if aur_n else ""
-            lines.append(f'<span style="color:{COLORS["muted"]}">' + tr("Download gesamt" if len(chosen_ups) == len(ups) else "Download gesamt (Auswahl)")
+            lines.append(f'<span style="color:{COLORS["muted"]}">' + tr("Download gesamt")
                          + f': {fmt_bytes(dl_total)}{extra}</span>')
         self.major_note.setTextFormat(Qt.RichText)
         self.major_note.setText("<br>".join(lines))
@@ -3591,9 +3576,7 @@ class UpdaterTab(Page):
         self.table.setMinimumHeight(min(max(n, 3), 12) * 30 + 44)
 
         self.table.setVisible(n > 0)
-        self.sel_bar.setVisible(n > 0)
         self.empty_label.setVisible(n == 0)
-        self._update_selection_ui(ups)
         if self.checked_at is not None and n == 0:
             self.empty_label.setText("Keine Updates verfügbar – das System ist aktuell.")
         if not light:
@@ -3673,41 +3656,9 @@ class UpdaterTab(Page):
         save_settings({"update_sort": [col, self.sort_asc]})
         self._render(light=True)
 
-    @staticmethod
-    def _ukey(u):
-        return f"{u['source']}\0{u['name']}"
-
     def _shown_updates(self):
         shown = self._enabled_sources()
         return [u for u in self.updates if u["source"] in shown]
-
-    def selected_updates(self):
-        """Angezeigte Updates, die angehakt sind."""
-        return [u for u in self._shown_updates() if self._ukey(u) not in self.deselected]
-
-    def _update_selection_ui(self, ups=None):
-        ups = self._shown_updates() if ups is None else ups
-        n_sel = sum(1 for u in ups if self._ukey(u) not in self.deselected)
-        self.sel_label.setText(tr("{a} von {b} ausgewählt").format(a=n_sel, b=len(ups)))
-        if self.run is None:
-            self.btn_update.setText("Update starten" if n_sel == len(ups) else
-                                    tr("Auswahl installieren ({n})").format(n=n_sel))
-
-    def _on_check(self, item):
-        if item.column() != 0:
-            return
-        key = item.data(Qt.UserRole + 1)
-        if not key:
-            return
-        (self.deselected.discard if item.checkState() == Qt.Checked else self.deselected.add)(key)
-        self._update_selection_ui()
-        if self.run is None:
-            self._render(light=True)                     # Summe der Downloads neu berechnen
-
-    def _select_all(self, on):
-        for u in self._shown_updates():
-            (self.deselected.discard if on else self.deselected.add)(self._ukey(u))
-        self._render(light=True)
 
     def _cell_clicked(self, row, col):
         if col != 5:
@@ -3963,44 +3914,6 @@ class UpdaterTab(Page):
         if not (pacman or aur or flatpak):
             show_info(self, "Nichts ausgewählt", "Bitte mindestens eine Quelle auswählen.")
             return
-        shown_ups = self._shown_updates()
-        sel = self.selected_updates()
-        partial = bool(shown_ups) and len(sel) < len(shown_ups)
-        if partial:
-            if not sel:
-                show_info(self, "Nichts ausgewählt", "Bitte mindestens ein Update ankreuzen.")
-                return
-            sel_pac = [u["name"] for u in sel if u["source"] == "Pacman" and _PKG_NAME_RE.match(u["name"])]
-            sel_aur = [u["name"] for u in sel if u["source"] == "AUR" and _PKG_NAME_RE.match(u["name"])]
-            sel_fp = [u["name"] for u in sel if u["source"] == "Flatpak" and _PKG_NAME_RE.match(u["name"])]
-            pacman, aur, flatpak = bool(sel_pac), bool(sel_aur) and aur, bool(sel_fp) and flatpak
-            risky = [u["name"] for u in sel if u["kind"] or u["source"] == "Pacman"]
-            text = (tr("{n} von {m} Updates installieren?").format(n=len(sel), m=len(shown_ups))
-                    + "\n\n" + tr("Achtung, Teil-Update: Arch unterstützt es nicht, nur einzelne Pakete zu aktualisieren "
-                                   "– Programme können mit nicht aktualisierten Bibliotheken kaputtgehen. Die "
-                                   "Paketliste wird dabei nicht neu geladen; schlägt der Download fehl, einfach alles "
-                                   "aktualisieren.") if risky else tr("{n} von {m} Updates installieren?").format(n=len(sel), m=len(shown_ups)))
-            if not ask_confirm(self, "Auswahl installieren", text, "Installieren", danger=bool(risky)):
-                return
-            if (pacman or aur) and not self.app.priv.ensure(self):
-                return
-            steps = []
-            snap = snapshot_before_update_step() if (pacman or aur) else None
-            if snap:
-                steps.append(snap)
-            track = self._on_update_line
-            if aur:
-                steps.append({"cmd": [aur, "-S", "--needed", "--"] + sel_pac + sel_aur, "needs_sudo": False,
-                              "interactive": True, "on_line": track,
-                              "label": f"{aur} -S --needed " + " ".join(sel_pac + sel_aur)})
-            elif sel_pac:
-                steps.append({"cmd": ["pacman", "-S", "--needed", "--"] + sel_pac, "needs_sudo": True,
-                              "interactive": True, "on_line": track, "label": "sudo pacman -S --needed " + " ".join(sel_pac)})
-            if flatpak:
-                steps.append({"cmd": ["flatpak", "update", "-y"] + sel_fp, "needs_sudo": False, "interactive": True,
-                              "label": "flatpak update " + " ".join(sel_fp)})
-            self._start_run(steps, {u["name"] for u in sel if u["source"] in ("Pacman", "AUR")})
-            return
         text = "System jetzt aktualisieren?"
         majors = [u["name"] for u in self.updates if u["kind"] == "major"]
         if majors:
@@ -4061,7 +3974,7 @@ class UpdaterTab(Page):
                 self.monitor = None
             self.monitor_title.setText("Letztes Update")      # Verlauf und Werte bleiben zum Nachsehen stehen
             self.btn_update.setEnabled(True)
-            self._update_selection_ui()
+            self.btn_update.setText("Update starten")
             if self.sig_state == "checking":
                 self._set_signature("ok")
             elif self.sig_state == "failed":

@@ -44,7 +44,7 @@ PlasmoidItem {
             "Checking for updates \u2026": "Pr\u00fcfe auf Updates \u2026", "System is up to date": "System ist aktuell",
             "update": "Update", "updates": "Updates", "new update": "neues Update", "new updates": "neue Updates",
             " \u00b7 kernel included": " \u00b7 inkl. Kernel", " \u00b7 major included": " \u00b7 inkl. Major-Update",
-            "never": "nie", "just now": "gerade eben", "now": "jetzt", "checked ": "gepr\u00fcft ",
+            "never": "nie", "now": "jetzt",
             "Kernel update included": "Kernel-Update enthalten", "Major update included": "Major-Update enthalten",
             "Reboot needed after the update": "Nach dem Update ist ein Neustart n\u00f6tig",
             "Open updates": "Updates \u00f6ffnen", "Arch news": "Arch-News", "Later": "Sp\u00e4ter",
@@ -70,12 +70,13 @@ PlasmoidItem {
     toolTipMainText: ""
     toolTipSubText: ""
 
-    function ago(t) {
-        if (!t) return root.t("never")
-        var m = Math.max(0, Math.round((Date.now() / 1000 - t) / 60))
-        if (m < 1) return root.t("just now")
-        return root.de ? "vor " + (m < 60 ? m + " Min." : Math.round(m / 60) + " Std.")
-                       : (m < 60 ? m + " min ago" : Math.round(m / 60) + " h ago")
+    // "now" or "last 5 min" (clock symbol is added where it is shown)
+    function ago(ts) {
+        if (!ts) return root.t("never")
+        var m = Math.max(0, Math.round((Date.now() / 1000 - ts) / 60))
+        if (m < 1) return root.t("now")
+        var span = m < 60 ? m + " min" : Math.round(m / 60) + (root.de ? " Std." : " h")
+        return (root.de ? "zuletzt " : "last ") + span
     }
 
     // Plain text only: package names/versions can never break out of a quoted shell argument
@@ -384,7 +385,7 @@ PlasmoidItem {
                     Layout.fillWidth: true
                 }
                 Text {
-                    text: root.toast ? root.t("now") : root.t("checked ") + root.ago(root.u.time)
+                    text: "\u25f7 " + (root.toast ? root.t("now") : root.ago(root.u.time))
                     color: root.muted
                     font.pixelSize: 12
                 }
