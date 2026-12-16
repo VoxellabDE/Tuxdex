@@ -1262,3 +1262,68 @@ def test_install_selection_filters_unknown_packages(tx, qapp, monkeypatch):
     finally:
         tab.deleteLater()
         _pump(qapp, 0.1)
+
+
+def test_terminal_runs_a_real_shell_and_saves_sessions(tx, qapp, tmp_path, monkeypatch):
+    pytest.importorskip("pyte")
+    tx.set_language("de")
+    monkeypatch.setattr(tx, "SETTINGS_FILE", str(tmp_path / "s.json"))
+
+    class App:
+        def set_status(self, t):
+            self.status = t
+
+        def show_sys_updates(self, n, i):
+            pass
+
+        class priv:
+            @staticmethod
+            def ensure(w):
+                return True
+    app = App()
+    tab = tx.TerminalTab(app)
+    try:
+        assert tab.tabs.count() == 1
+        v = tab.new_tab(cwd=str(tmp_path), argv=["/bin/sh", "-c", "printf '\\033[31mHALLO\\033[0m Welt\\n'; pwd; sleep 5"])
+        for _ in range(40):
+            _pump(qapp, 0.05)
+            if "Welt" in v.text() and str(tmp_path) in v.text():
+                break
+        assert "HALLO Welt" in v.text() and str(tmp_path) in v.text()                  # Ausgabe der Shell kommt an
+        assert v.vt.buffer[0][0].fg == "red"                                         # Farbe wurde verstanden
+        v.grab()                                                                         # Zeichnen läuft ohne Fehler
+        # Eingabe geht an die Shell
+        w = tab.new_tab(argv=["/bin/sh"])
+        _pump(qapp, 0.3)
+        w.session.write(b"echo $((6*7))\r")
+        for _ in range(40):
+            _pump(qapp, 0.05)
+            if "\n42" in "\n" + w.text():
+                break
+        assert "42" in w.text()
+        # Sitzung speichern / laden
+        tab.save_session("Test")
+        assert [len(t) for t in tx.term_sessions().values()] == [3]
+        assert tx.term_sessions()["Test"][1]["cwd"] == str(tmp_path)
+        tab.load_session("Test")
+        assert tab.tabs.count() == 3
+        tab.delete_session("Test")
+        assert "Test" not in tx.term_sessions()
+        # Aussehen: Theme wechseln, Hintergrundbild ohne Fehler
+        tx.term_save({"theme": "Dracula", "bg_image": "/gibt/es/nicht.png"})
+        tab.apply_all()
+        assert tab.views()[0].colors["bg"] == "#282a36" and tab.views()[0]._pix is None
+        dlg = tx.TermSettingsDialog(tab, tx.term_config(), lambda cfg: None)
+        dlg.theme.setCurrentText("Nord")
+        dlg.size.setValue(13)
+        cfg = dlg.collect()
+        assert cfg["theme"] == "Nord" and cfg["size"] == 13
+        dlg.deleteLater()
+        for i in range(tab.tabs.count() - 1, -1, -1):
+            tab.close_tab(i)
+        assert tab.tabs.count() == 1                                                      # nie ohne Tab
+    finally:
+        for v in tab.views():
+            v.close_session()
+        tab.deleteLater()
+        _pump(qapp, 0.1)

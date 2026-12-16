@@ -2,6 +2,13 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.26.0
+
+- Neu: **Konsole** (eigenes Modul, im Profil „Experte“ / auf Wunsch): ein eingebautes Terminal für den Linux-Alltag – echte Shell in einem Pseudo-Terminal mit Farben (256 + True Color), fett/kursiv/unterstrichen, Verlauf, Auswahl und Kopieren (Strg+Umschalt+C / V, Mittelklick), Mausrad, Größenanpassung und Cursortasten-Modi.
+- **Anpassen** der Konsole: 8 Themes (Tuxdex Dark, Dracula, Nord, Solarized dunkel/hell, Gruvbox, Monokai, Matrix) oder eigene Farben (Hintergrund, Text, Cursor, Auswahl und alle 16 ANSI-Farben), Schrift, Größe und Zeilenabstand, **Hintergrundbild** mit einstellbarer Abdunkelung, Cursor-Form, Länge des Verlaufs und Shell.
+- **Mehrere Tabs** (verschiebbar, zeigen den aktuellen Ordner) und **gespeicherte Sitzungen**: offene Tabs samt Ordnern unter einem Namen speichern, später laden oder löschen; auf Wunsch wird beim Öffnen die letzte Sitzung wiederhergestellt.
+- Neue Abhängigkeit: `python-pyte` (Terminal-Emulation, in den Arch-Paketquellen); das Modul bietet die Installation an, falls es fehlt.
+
 ## 1.25.0
 
 - Neu: **Ersteinrichtung** in Seiten zum Weiterklicken: Willkommen (Tuxdex wird durch dein Feedback und die Ideen der Community vorangetrieben, mit Link), **Profil** – Minimal, Normal, Experte oder Personalisiert (jedes Modul selbst wählen) –, **Woher kommst du** (Windows / neu bei Linux / erfahren; Windows-Umsteiger werden gleich gefragt, ob sie ihre Daten importieren wollen, und landen danach in „Windows-Daten“), **Wofür nutzt du den PC** (Gamer, Entwickler, Büro, Medien, Admin) und danach **Vorschläge** passender Programme, die in einem Rutsch installiert werden (pacman + Flatpak, nicht vorhandene Pakete werden übersprungen, nichts ohne Bestätigung).

@@ -217,13 +217,13 @@ def _show_fatal_error(title, message):
 try:
     from PySide6.QtCore import QObject, Qt, Signal, Slot, QTimer, QSize, QRectF, QEvent, QPoint, QPointF
     from PySide6.QtGui import (QColor, QFont, QFontDatabase, QPainter, QPainterPath, QPen, QTextCharFormat,
-                               QTextCursor, QIcon, QPixmap, QPalette)
+                               QTextCursor, QIcon, QPixmap, QPalette, QFontMetricsF, QCursor)
     from PySide6.QtWidgets import (
         QApplication, QWidget, QFrame, QLabel, QPushButton, QHBoxLayout, QVBoxLayout,
         QGridLayout, QStackedWidget, QPlainTextEdit, QLineEdit, QCheckBox, QComboBox,
         QListWidget, QListWidgetItem, QAbstractItemView, QHeaderView, QTableWidget, QTableWidgetItem,
         QTreeWidget, QTreeWidgetItem, QLayout,
-        QSlider, QDialog, QMessageBox, QScrollArea, QSizePolicy, QFileDialog, QRadioButton, QButtonGroup,
+        QSlider, QDialog, QMessageBox, QScrollArea, QSizePolicy, QFileDialog, QRadioButton, QButtonGroup, QTabWidget, QSpinBox, QFontComboBox,
     )
 except Exception as e:
     log_caught("Modul")
@@ -622,6 +622,7 @@ MODULES = [
     ("restore", "Wiederherstellung", "#7fd1b9"),
     ("swap", "Swap", "#6cc56f"),
     ("tasks", "Taskmanager", "#b5d86b"),
+    ("terminal", "Konsole", "#7dcfff"),
     ("fans", "Lüfter", "#6ec6e8"),
     ("antivirus", "Antivirus", "#a98bf0"),
     ("network", "Netzwerk", "#4fc3f7"),
@@ -648,6 +649,7 @@ MODULE_INFO = {
     "restore": "System-Snapshots vor Updates und Zurücksetzen per Klick (snapper oder Timeshift).",
     "swap": "Auslagerungsspeicher (Swapfile, zram) einrichten. Für Fortgeschrittene.",
     "tasks": "Laufende Programme, Leistung, Autostart und Bootzeit.",
+    "terminal": "Eingebaute Konsole mit Tabs, Themes, eigenen Farben, Hintergrundbild und speicherbaren Sitzungen.",
     "fans": "Lüfterdrehzahlen und Temperaturen ansehen, Lüfter fest einstellen oder eine eigene Lüfterkurve festlegen.",
     "antivirus": "ClamAV-Virenscanner. Auf Linux-Desktops wenig nützlich – vor allem für Server und "
                  "Dateien, die an Windows-Rechner weitergehen.",
@@ -677,6 +679,7 @@ MODULE_ICONS = {key: _ICON_WRAP % body for key, body in {
     "restore": '<path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v4.5h4.5"/><path d="M12 8v4l3 2"/>',
     "swap": '<path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/>',
     "tasks": '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
+    "terminal": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/>',
     "fans": '<circle cx="12" cy="12" r="1.8"/><path d="M12 10.2C11 6 12 3 14.5 3.5s2 4.3-.8 6.4M13.8 12c4-1.4 7-.4 7 2.2s-4 3-6.6 1M12 13.8c1 4.2 0 7.2-2.5 6.7s-2-4.3.8-6.4M10.2 12c-4 1.4-7 .4-7-2.2s4-3 6.6-1"/>',
     "antivirus": '<path d="M9 8a3 3 0 0 1 6 0v1H9z"/><rect x="8" y="9" width="8" height="10" rx="4"/>'
                  '<path d="M4 11l4 1M20 11l-4 1M4 17l4-1M20 17l-4-1M12 9v10M9 5L7.5 3.5M15 5l1.5-1.5"/>',
@@ -685,7 +688,7 @@ MODULE_ICONS = {key: _ICON_WRAP % body for key, body in {
     "users": '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',
 }.items()}
 MODULES_CORE = {"update"}
-MODULES_OFF_BY_DEFAULT = {"swap", "antivirus", "users"}
+MODULES_OFF_BY_DEFAULT = {"swap", "antivirus", "users", "terminal"}
 
 
 def nav_mode(settings=None):
@@ -739,7 +742,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.25.0"
+APP_VERSION = "1.26.0"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -22216,6 +22219,9 @@ SEARCH_INDEX = (
     ("windows", "Windows-Daten übernehmen", "windows daten übernehmen dokumente laufwerk ntfs"),
     ("antivirus", "Virenscanner (ClamAV)", "antivirus virus clamav scan quarantäne"),
     ("users", "Benutzer anlegen und verwalten", "benutzer user konto anlegen passwort gruppe"),
+    ("terminal", "Konsole (Terminal) benutzen", "konsole terminal shell bash zsh befehl kommandozeile console"),
+    ("terminal", "Konsolen-Design: Farben, Themes, Hintergrundbild", "konsole terminal theme farben hintergrund schrift font design"),
+    ("terminal", "Konsolen-Sitzungen speichern und laden", "konsole terminal tabs sitzung session speichern laden"),
     ("settings", "Sprache (Deutsch / English)", "sprache language deutsch english"),
     ("settings", "Module ein-/ausblenden und Reihenfolge", "module reihenfolge sortieren ausblenden drag"),
     ("settings", "Tuxdex-Update und Kanal (Stabil / Beta)", "tuxdex update version kanal beta stabil app"),
@@ -23464,6 +23470,7 @@ class SettingsPage(Page):
             "backup": "Snapshots, Spiegel und komprimierte Archive – auf mehrere Ziele gleichzeitig",
             "swap": "Fallback-Speicher (Swapfile) und Swappiness",
             "tasks": "Prozesse, Leistung, Hardware- und Netzwerkinfos",
+            "terminal": "Eingebaute Konsole: Tabs, Themes, Farben, Hintergrundbild, Sitzungen speichern",
             "antivirus": "ClamAV: Signaturen, Scans, Quarantäne",
             "network": "Speedtest, offene Ports, IP, Leak-Test, Mullvad VPN, Firewall",
             "security": "Sicherheits-Check und Checkliste für Wartung, Datenschutz und Performance",
@@ -23575,6 +23582,859 @@ class TabButton(QFrame):
     def mousePressEvent(self, e):
         if e.button() == Qt.LeftButton:
             self.on_click()
+
+
+# ---- Konsole: eingebautes Terminal (PTY + pyte) mit Themes, Hintergrund, Tabs und Sitzungen ----------------------
+
+def _pyte():
+    try:
+        import pyte
+        return pyte
+    except ImportError:
+        return None
+
+
+TERM_ANSI = ("black", "red", "green", "brown", "blue", "magenta", "cyan", "white")
+TERM_THEMES = {
+    "Tuxdex Dark": ("#0e1113", "#e6edf0", "#2fb3a3", "#2f3c43",
+                    "#1c2327 #ee6b6b #4cc38a #f0b35a #5aa6f0 #c6a0f6 #4fcfbf #cfd8dc "
+                    "#5f717a #ff8585 #6ee0a3 #ffd07a #7cbcff #dcb8ff #7be6d8 #ffffff"),
+    "Dracula": ("#282a36", "#f8f8f2", "#f8f8f2", "#44475a",
+                "#21222c #ff5555 #50fa7b #f1fa8c #bd93f9 #ff79c6 #8be9fd #f8f8f2 "
+                "#6272a4 #ff6e6e #69ff94 #ffffa5 #d6acff #ff92df #a4ffff #ffffff"),
+    "Nord": ("#2e3440", "#d8dee9", "#88c0d0", "#434c5e",
+             "#3b4252 #bf616a #a3be8c #ebcb8b #81a1c1 #b48ead #88c0d0 #e5e9f0 "
+             "#4c566a #bf616a #a3be8c #ebcb8b #81a1c1 #b48ead #8fbcbb #eceff4"),
+    "Solarized Dark": ("#002b36", "#839496", "#93a1a1", "#073642",
+                       "#073642 #dc322f #859900 #b58900 #268bd2 #d33682 #2aa198 #eee8d5 "
+                       "#002b36 #cb4b16 #586e75 #657b83 #839496 #6c71c4 #93a1a1 #fdf6e3"),
+    "Solarized Hell": ("#fdf6e3", "#657b83", "#586e75", "#eee8d5",
+                       "#073642 #dc322f #859900 #b58900 #268bd2 #d33682 #2aa198 #eee8d5 "
+                       "#002b36 #cb4b16 #586e75 #657b83 #839496 #6c71c4 #93a1a1 #fdf6e3"),
+    "Gruvbox Dark": ("#282828", "#ebdbb2", "#ebdbb2", "#504945",
+                     "#282828 #cc241d #98971a #d79921 #458588 #b16286 #689d6a #a89984 "
+                     "#928374 #fb4934 #b8bb26 #fabd2f #83a598 #d3869b #8ec07c #ebdbb2"),
+    "Monokai": ("#272822", "#f8f8f2", "#f8f8f0", "#49483e",
+                "#272822 #f92672 #a6e22e #f4bf75 #66d9ef #ae81ff #a1efe4 #f8f8f2 "
+                "#75715e #f92672 #a6e22e #f4bf75 #66d9ef #ae81ff #a1efe4 #f9f8f5"),
+    "Matrix": ("#000000", "#00ff41", "#00ff41", "#003b00",
+               "#000000 #008f11 #00ff41 #66ff66 #00aa2a #00cc66 #00e676 #ccffcc "
+               "#003b00 #00b315 #39ff14 #99ff99 #00c853 #00e676 #69f0ae #eaffea"),
+}
+TERM_CUSTOM = "Eigenes"
+TERM_DEFAULTS = {"theme": "Tuxdex Dark", "custom": {}, "font": "Monospace", "size": 11, "spacing": 100,
+                 "bg_image": "", "bg_dim": 60, "cursor": "block", "scrollback": 5000, "shell": "", "restore": False}
+_HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def term_theme(name):
+    """(Hintergrund, Vordergrund, Cursor, Auswahl, [16 Farben]) eines eingebauten Themes."""
+    bg, fg, cur, sel, pal = TERM_THEMES.get(name, TERM_THEMES["Tuxdex Dark"])
+    return {"bg": bg, "fg": fg, "cursor": cur, "selection": sel, "palette": pal.split()}
+
+
+def term_config(settings=None):
+    """Konsolen-Einstellungen, gegen Unsinn geprüft und mit Standardwerten ergänzt."""
+    st = settings if settings is not None else load_settings()
+    raw = st.get("terminal") if isinstance(st.get("terminal"), dict) else {}
+    cfg = dict(TERM_DEFAULTS)
+    if raw.get("theme") in TERM_THEMES or raw.get("theme") == TERM_CUSTOM:
+        cfg["theme"] = raw["theme"]
+    for k, lo, hi in (("size", 6, 40), ("spacing", 80, 200), ("bg_dim", 0, 100), ("scrollback", 100, 100000)):
+        v = raw.get(k)
+        if isinstance(v, int) and not isinstance(v, bool):
+            cfg[k] = max(lo, min(hi, v))
+    if raw.get("cursor") in ("block", "underline", "bar"):
+        cfg["cursor"] = raw["cursor"]
+    for k in ("font", "bg_image", "shell"):
+        if isinstance(raw.get(k), str) and len(raw[k]) < 400:
+            cfg[k] = raw[k]
+    cfg["restore"] = bool(raw.get("restore"))
+    custom = raw.get("custom") if isinstance(raw.get("custom"), dict) else {}
+    clean = {k: custom[k] for k in ("bg", "fg", "cursor", "selection") if _HEX.match(str(custom.get(k, "")))}
+    pal = custom.get("palette")
+    if isinstance(pal, list) and len(pal) == 16 and all(_HEX.match(str(c)) for c in pal):
+        clean["palette"] = list(pal)
+    cfg["custom"] = clean
+    return cfg
+
+
+def term_colors(cfg):
+    """Wirksame Farben: eingebautes Theme oder „Eigenes“ (fehlende Werte kommen aus Tuxdex Dark)."""
+    base = term_theme("Tuxdex Dark")
+    if cfg["theme"] == TERM_CUSTOM:
+        base.update(cfg["custom"])
+        return base
+    return term_theme(cfg["theme"])
+
+
+def term_save(partial):
+    st = load_settings()
+    cur = dict(st.get("terminal") if isinstance(st.get("terminal"), dict) else {})
+    cur.update(partial)
+    save_settings({"terminal": cur})
+
+
+def term_sessions():
+    st = load_settings().get("terminal_sessions")
+    out = {}
+    for name, tabs in (st.items() if isinstance(st, dict) else []):
+        if isinstance(name, str) and isinstance(tabs, list):
+            good = [{"cwd": t["cwd"]} for t in tabs if isinstance(t, dict) and isinstance(t.get("cwd"), str)]
+            if good:
+                out[name[:60]] = good
+    return out
+
+
+def term_key_bytes(key, text, ctrl=False, alt=False, shift=False, app_cursor=False):
+    """Bytes, die eine Taste an die Shell schickt (xterm-Folgen). Leer = Taste wird nicht weitergegeben."""
+    mod = 1 + (1 if shift else 0) + (2 if alt else 0) + (4 if ctrl else 0)
+    cursor = {Qt.Key_Up: "A", Qt.Key_Down: "B", Qt.Key_Right: "C", Qt.Key_Left: "D", Qt.Key_Home: "H", Qt.Key_End: "F"}
+    if key in cursor:
+        return (f"\x1b[1;{mod}{cursor[key]}" if mod > 1 else
+                (f"\x1bO{cursor[key]}" if app_cursor else f"\x1b[{cursor[key]}")).encode()
+    tilde = {Qt.Key_Insert: 2, Qt.Key_Delete: 3, Qt.Key_PageUp: 5, Qt.Key_PageDown: 6, Qt.Key_F5: 15, Qt.Key_F6: 17,
+             Qt.Key_F7: 18, Qt.Key_F8: 19, Qt.Key_F9: 20, Qt.Key_F10: 21, Qt.Key_F11: 23, Qt.Key_F12: 24}
+    if key in tilde:
+        return (f"\x1b[{tilde[key]};{mod}~" if mod > 1 else f"\x1b[{tilde[key]}~").encode()
+    fkeys = {Qt.Key_F1: "P", Qt.Key_F2: "Q", Qt.Key_F3: "R", Qt.Key_F4: "S"}
+    if key in fkeys:
+        return (f"\x1b[1;{mod}{fkeys[key]}" if mod > 1 else f"\x1bO{fkeys[key]}").encode()
+    if key in (Qt.Key_Return, Qt.Key_Enter):
+        return b"\x1b\r" if alt else b"\r"
+    if key == Qt.Key_Backspace:
+        return b"\x1b\x7f" if alt else (b"\x08" if ctrl else b"\x7f")
+    if key == Qt.Key_Tab:
+        return b"\t"
+    if key == Qt.Key_Backtab:
+        return b"\x1b[Z"
+    if key == Qt.Key_Escape:
+        return b"\x1b"
+    if ctrl and key == Qt.Key_Space:
+        return b"\x00"
+    if text and (text >= " " or "\x01" <= text[0] <= "\x1a") and text != "\x7f":
+        data = text.encode("utf-8", "replace")
+        return b"\x1b" + data if alt and not ctrl else data
+    return b""
+
+
+class TerminalSession:
+    """Eine Shell in einem Pseudo-Terminal. Daten kommen über `on_data(bytes)`, das Ende über `on_exit()`."""
+
+    def __init__(self, on_data, on_exit, cwd=None, shell=None, argv=None, cols=80, rows=24):
+        import fcntl
+        import pty
+        import struct
+        import termios
+        self.on_data, self.on_exit, self.alive = on_data, on_exit, True
+        master, slave = pty.openpty()
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+        env = dict(os.environ, TERM="xterm-256color", COLORTERM="truecolor")
+        for k in ("TUXDEX_TESTING",):
+            env.pop(k, None)
+        shell = shell or os.environ.get("SHELL") or "/bin/bash"
+        cwd = cwd if cwd and os.path.isdir(cwd) else os.path.expanduser("~")
+        self.proc = subprocess.Popen(argv or [shell], stdin=slave, stdout=slave, stderr=slave, cwd=cwd, env=env,
+                                     close_fds=True, start_new_session=True,
+                                     preexec_fn=lambda: fcntl.ioctl(0, termios.TIOCSCTTY, 0))
+        os.close(slave)
+        self.fd = master
+        os.set_blocking(master, False)
+        from PySide6.QtCore import QSocketNotifier
+        self.notifier = QSocketNotifier(master, QSocketNotifier.Read)
+        self.notifier.activated.connect(self._readable)
+
+    def _readable(self, *_):
+        try:
+            data = os.read(self.fd, 65536)
+        except BlockingIOError:
+            return
+        except OSError:
+            data = b""
+        if data:
+            self.on_data(data)
+        else:
+            self._ended()
+
+    def _ended(self):
+        if self.alive:
+            self.alive = False
+            self.notifier.setEnabled(False)
+            self.on_exit()
+
+    def write(self, data):
+        if self.alive and data:
+            try:
+                os.write(self.fd, data)
+            except OSError:
+                pass
+
+    def resize(self, cols, rows):
+        if self.alive:
+            import fcntl
+            import struct
+            import termios
+            try:
+                fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+            except OSError:
+                pass
+
+    def cwd(self):
+        try:
+            return os.readlink(f"/proc/{self.proc.pid}/cwd")
+        except OSError:
+            return ""
+
+    def close(self):
+        self.alive = False
+        try:
+            self.notifier.setEnabled(False)
+        except RuntimeError:
+            pass
+        try:
+            os.killpg(self.proc.pid, signal.SIGHUP)
+        except (OSError, ProcessLookupError):
+            pass
+        try:
+            os.close(self.fd)
+        except OSError:
+            pass
+        try:
+            self.proc.wait(timeout=0.3)
+        except Exception:
+            try:
+                os.killpg(self.proc.pid, signal.SIGKILL)
+            except (OSError, ProcessLookupError):
+                pass
+
+
+class TerminalView(QWidget):
+    """Zeichnet den Bildschirm von pyte (Farben, Rückwärtsblättern, Auswahl, Cursor, Hintergrundbild)."""
+    exited = Signal()
+    title_changed = Signal()
+
+    def __init__(self, cfg, cwd=None, argv=None):
+        super().__init__()
+        self.pyte = _pyte()
+        self.setFocusPolicy(Qt.StrongFocus)
+        self.setAttribute(Qt.WA_InputMethodEnabled, True)
+        self.setMouseTracking(False)
+        self.cols, self.rows, self.offset, self.sel = 80, 24, 0, None
+        self.cursor_on, self._pix = True, None
+        self.apply_config(cfg)
+        self.vt = self.pyte.HistoryScreen(self.cols, self.rows, history=cfg["scrollback"], ratio=0.5)
+        self.stream = self.pyte.ByteStream(self.vt)
+        self._timer = QTimer(self)
+        self._timer.setSingleShot(True)
+        self._timer.timeout.connect(self.update)
+        self._blink = QTimer(self)
+        self._blink.timeout.connect(self._toggle_cursor)
+        self._blink.start(550)
+        self.session = TerminalSession(self._feed, self._ended, cwd=cwd, shell=cfg["shell"] or None, argv=argv,
+                                       cols=self.cols, rows=self.rows)
+
+    # ---- Aussehen ----
+    def apply_config(self, cfg):
+        self.cfg, self.colors = cfg, term_colors(cfg)
+        self.font_ = QFont(cfg["font"])
+        self.font_.setStyleHint(QFont.Monospace)
+        self.font_.setPointSizeF(cfg["size"])
+        fm = QFontMetricsF(self.font_)
+        self.cw = max(1.0, fm.horizontalAdvance("M"))
+        self.ch = max(1.0, fm.height() * cfg["spacing"] / 100)
+        self.ascent = fm.ascent() + (self.ch - fm.height()) / 2
+        self._pix = QPixmap(cfg["bg_image"]) if cfg["bg_image"] and os.path.isfile(cfg["bg_image"]) else None
+        if self._pix is not None and self._pix.isNull():
+            self._pix = None
+        self.palette16 = [QColor(c) for c in self.colors["palette"]]
+        self.fg_default, self.bg_default = QColor(self.colors["fg"]), QColor(self.colors["bg"])
+        if hasattr(self, "vt"):
+            self._fit()
+        self.update()
+
+    def _fit(self):
+        cols = max(10, int(self.width() / self.cw))
+        rows = max(3, int(self.height() / self.ch))
+        if (cols, rows) != (self.cols, self.rows):
+            self.cols, self.rows = cols, rows
+            self.vt.resize(rows, cols)
+            if hasattr(self, "session"):
+                self.session.resize(cols, rows)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._fit()
+
+    # ---- Daten ----
+    def _feed(self, data):
+        self.stream.feed(data)
+        if self.vt.title:
+            self.title_changed.emit()
+        self._timer.start(16)
+
+    def _ended(self):
+        self.stream.feed(("\r\n[" + tr("Sitzung beendet – Tab schließen oder neuen öffnen") + "]\r\n").encode())
+        self.update()
+        self.exited.emit()
+
+    def _toggle_cursor(self):
+        self.cursor_on = not self.cursor_on or not self.hasFocus()
+        self.update()
+
+    def close_session(self):
+        self._blink.stop()
+        self.session.close()
+
+    # ---- Farben ----
+    def _color(self, name, fg):
+        if name == "default":
+            return self.fg_default if fg else self.bg_default
+        bright = name.startswith("bright")
+        base = name[6:] if bright else name
+        if base in TERM_ANSI:
+            return self.palette16[TERM_ANSI.index(base) + (8 if bright else 0)]
+        if _HEX.match("#" + name):
+            return QColor("#" + name)
+        return self.fg_default if fg else self.bg_default
+
+    def _cell_colors(self, ch):
+        fg_name = ch.fg
+        if ch.bold and fg_name in TERM_ANSI:
+            fg_name = "bright" + fg_name                      # fett + Grundfarbe = helle Variante (wie xterm)
+        fg, bg = self._color(fg_name, True), self._color(ch.bg, False)
+        return (bg, fg) if ch.reverse else (fg, bg)
+
+    # ---- Zeichnen ----
+    def _row(self, absidx):
+        hist = self.vt.history.top
+        n = len(hist)
+        if absidx < n:
+            return hist[absidx]
+        return self.vt.buffer[absidx - n] if absidx - n < self.rows else {}
+
+    def paintEvent(self, e):
+        p = QPainter(self)
+        p.fillRect(self.rect(), self.bg_default)
+        if self._pix is not None:
+            scaled = self._pix.scaled(self.size(), Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
+            p.drawPixmap((self.width() - scaled.width()) // 2, (self.height() - scaled.height()) // 2, scaled)
+            veil = QColor(self.bg_default)
+            veil.setAlphaF(self.cfg["bg_dim"] / 100)
+            p.fillRect(self.rect(), veil)
+        p.setFont(self.font_)
+        first = len(self.vt.history.top) - self.offset
+        sel = self._sel_range()
+        for y in range(self.rows):
+            absidx = first + y
+            row = self._row(absidx)
+            top = y * self.ch
+            x = 0
+            while x < self.cols:                               # Hintergründe gleicher Farbe zusammenfassen
+                ch = row[x] if row else None
+                bg = self._cell_colors(ch)[1] if ch else self.bg_default
+                run = x + 1
+                while run < self.cols and row and self._cell_colors(row[run])[1] == bg:
+                    run += 1
+                if bg != self.bg_default or (self._pix is None and False):
+                    p.fillRect(QRectF(x * self.cw, top, (run - x) * self.cw + 0.5, self.ch + 0.5), bg)
+                x = run
+            if sel and sel[0][0] <= absidx <= sel[1][0]:       # Auswahl
+                c0 = sel[0][1] if absidx == sel[0][0] else 0
+                c1 = sel[1][1] if absidx == sel[1][0] else self.cols - 1
+                p.fillRect(QRectF(c0 * self.cw, top, (c1 - c0 + 1) * self.cw, self.ch), QColor(self.colors["selection"]))
+            if not row:
+                continue
+            for x in range(self.cols):
+                ch = row[x]
+                if ch.data == " " and not ch.underscore and not ch.strikethrough:
+                    continue
+                fg = self._cell_colors(ch)[0]
+                f = QFont(self.font_)
+                if ch.bold or ch.italics or ch.underscore or ch.strikethrough:
+                    f.setBold(ch.bold)
+                    f.setItalic(ch.italics)
+                    f.setUnderline(ch.underscore)
+                    f.setStrikeOut(ch.strikethrough)
+                    p.setFont(f)
+                p.setPen(fg)
+                if ch.data != " ":
+                    p.drawText(QPointF(x * self.cw, top + self.ascent), ch.data)
+                elif ch.underscore:
+                    p.drawLine(QPointF(x * self.cw, top + self.ch - 2), QPointF((x + 1) * self.cw, top + self.ch - 2))
+                if ch.bold or ch.italics or ch.underscore or ch.strikethrough:
+                    p.setFont(self.font_)
+        # Cursor
+        c = self.vt.cursor
+        if self.offset == 0 and not c.hidden and c.y < self.rows and (self.cursor_on or not self.hasFocus()):
+            cur = QColor(self.colors["cursor"])
+            r = QRectF(c.x * self.cw, c.y * self.ch, self.cw, self.ch)
+            if not self.hasFocus():
+                p.setPen(QPen(cur, 1))
+                p.setBrush(Qt.NoBrush)
+                p.drawRect(r.adjusted(0.5, 0.5, -0.5, -0.5))
+            elif self.cfg["cursor"] == "block":
+                cur.setAlpha(190)
+                p.fillRect(r, cur)
+                ch = self.vt.buffer[c.y][c.x]
+                if ch.data.strip():
+                    p.setPen(self.bg_default)
+                    p.drawText(QPointF(r.x(), r.y() + self.ascent), ch.data)
+            elif self.cfg["cursor"] == "underline":
+                p.fillRect(QRectF(r.x(), r.bottom() - 2, r.width(), 2), cur)
+            else:
+                p.fillRect(QRectF(r.x(), r.y(), 2, r.height()), cur)
+        p.end()
+
+    # ---- Eingabe ----
+    def keyPressEvent(self, e):
+        m = e.modifiers()
+        ctrl, shift, alt = bool(m & Qt.ControlModifier), bool(m & Qt.ShiftModifier), bool(m & Qt.AltModifier)
+        if ctrl and shift and e.key() == Qt.Key_C:
+            self.copy()
+            return
+        if ctrl and shift and e.key() == Qt.Key_V:
+            self.paste()
+            return
+        if shift and e.key() in (Qt.Key_PageUp, Qt.Key_PageDown):
+            self.scroll_by(self.rows - 1 if e.key() == Qt.Key_PageUp else -(self.rows - 1))
+            return
+        data = term_key_bytes(e.key(), e.text(), ctrl, alt, shift, 32 in self.vt.mode)
+        if data:
+            self.offset = 0
+            self.sel = None
+            self.session.write(data)
+            self.update()
+        else:
+            super().keyPressEvent(e)
+
+    def focusNextPrevChild(self, nxt):
+        return False                                            # Tab gehört der Shell
+
+    def inputMethodEvent(self, e):
+        if e.commitString():
+            self.session.write(e.commitString().encode("utf-8", "replace"))
+
+    def focusInEvent(self, e):
+        self.cursor_on = True
+        super().focusInEvent(e)
+        self.update()
+
+    def focusOutEvent(self, e):
+        super().focusOutEvent(e)
+        self.update()
+
+    def scroll_by(self, n):
+        maxoff = len(self.vt.history.top)
+        self.offset = max(0, min(maxoff, self.offset + n))
+        self.update()
+
+    def wheelEvent(self, e):
+        self.scroll_by(3 if e.angleDelta().y() > 0 else -3)
+        e.accept()
+
+    def _cell_at(self, pos):
+        x = max(0, min(self.cols - 1, int(pos.x() / self.cw)))
+        y = max(0, min(self.rows - 1, int(pos.y() / self.ch)))
+        return len(self.vt.history.top) - self.offset + y, x
+
+    def _sel_range(self):
+        if not self.sel or self.sel[0] == self.sel[1]:
+            return None
+        a, b = self.sel
+        return (a, b) if a <= b else (b, a)
+
+    def mousePressEvent(self, e):
+        self.setFocus()
+        if e.button() == Qt.LeftButton:
+            c = self._cell_at(e.position())
+            self.sel = (c, c)
+            self.update()
+        elif e.button() == Qt.MiddleButton:
+            self.paste(primary=True)
+        elif e.button() == Qt.RightButton:
+            self._menu(e.globalPosition().toPoint())
+
+    def mouseMoveEvent(self, e):
+        if e.buttons() & Qt.LeftButton and self.sel:
+            self.sel = (self.sel[0], self._cell_at(e.position()))
+            self.update()
+
+    def mouseReleaseEvent(self, e):
+        if e.button() == Qt.LeftButton and self._sel_range():
+            QApplication.clipboard().setText(self.selected_text(), QApplication.clipboard().Mode.Selection)
+
+    def selected_text(self):
+        rng = self._sel_range()
+        if not rng:
+            return ""
+        (r0, c0), (r1, c1) = rng
+        lines = []
+        for r in range(r0, r1 + 1):
+            row = self._row(r)
+            a = c0 if r == r0 else 0
+            b = c1 if r == r1 else self.cols - 1
+            lines.append("".join(row[x].data for x in range(a, b + 1)).rstrip() if row else "")
+        return "\n".join(lines)
+
+    def copy(self):
+        text = self.selected_text()
+        if text:
+            QApplication.clipboard().setText(text)
+
+    def paste(self, primary=False):
+        cb = QApplication.clipboard()
+        text = cb.text(cb.Mode.Selection if primary else cb.Mode.Clipboard)
+        if text:
+            self.session.write(text.replace("\r\n", "\n").replace("\n", "\r").encode("utf-8", "replace"))
+
+    def _menu(self, pos):
+        from PySide6.QtWidgets import QMenu
+        m = QMenu(self)
+        m.addAction(tr("Kopieren"), self.copy)
+        m.addAction(tr("Einfügen"), self.paste)
+        m.addAction(tr("Alles auswählen"), self._select_all)
+        m.addAction(tr("Löschen (Bildschirm)"), lambda: self.session.write(b"\x0c"))
+        m.exec(pos)
+
+    def _select_all(self):
+        n = len(self.vt.history.top)
+        self.sel = ((0, 0), (n + self.rows - 1, self.cols - 1))
+        self.update()
+
+    def text(self):
+        """Gesamter sichtbare + gespeicherte Text (für Tests und „Alles kopieren“)."""
+        n = len(self.vt.history.top)
+        return "\n".join("".join(self._row(r)[x].data for x in range(self.cols)).rstrip() for r in range(n + self.rows))
+
+
+class TermSettingsDialog(QDialog):
+    """Aussehen der Konsole: Theme, eigene Farben, Schrift, Hintergrundbild, Cursor, Verlauf, Shell."""
+
+    def __init__(self, parent, cfg, on_apply):
+        super().__init__(parent)
+        self.setWindowTitle("Konsole anpassen")
+        self.cfg = json.loads(json.dumps(cfg))
+        self.on_apply = on_apply
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(28, 24, 28, 20)
+        lay.setSpacing(10)
+        spacer = QWidget()
+        spacer.setFixedSize(560, 0)
+        lay.addWidget(spacer)
+        lay.addWidget(Label("Konsole anpassen", "DialogTitle"))
+        self.theme = QComboBox()
+        self.theme.addItems(list(TERM_THEMES) + [TERM_CUSTOM])
+        self.theme.setCurrentText(self.cfg["theme"])
+        self.theme.currentTextChanged.connect(self._theme_changed)
+        lay.addLayout(Field("Thema", self.theme))
+        # Farben
+        self.color_btns = {}
+        grid = QGridLayout()
+        grid.setSpacing(6)
+        for i, (key, label) in enumerate((("bg", "Hintergrund"), ("fg", "Text"), ("cursor", "Cursor"),
+                                          ("selection", "Auswahl"))):
+            b = Button("", "ghost", lambda _=False, k=key: self._pick(k))
+            self.color_btns[key] = b
+            grid.addWidget(Label(tr(label).upper(), "FieldLabel"), 0, i)
+            grid.addWidget(b, 1, i)
+        lay.addLayout(grid)
+        lay.addWidget(Label("16 Farben (ANSI)".upper(), "FieldLabel"))
+        pal = QGridLayout()
+        pal.setSpacing(4)
+        self.pal_btns = []
+        for i in range(16):
+            b = Button("", "ghost", lambda _=False, n=i: self._pick("p%d" % n))
+            b.setFixedSize(54, 28)
+            self.pal_btns.append(b)
+            pal.addWidget(b, i // 8, i % 8)
+        lay.addLayout(pal)
+        # Schrift
+        frow = QHBoxLayout()
+        self.font = QFontComboBox()
+        self.font.setFontFilters(QFontComboBox.MonospacedFonts)
+        self.font.setCurrentFont(QFont(self.cfg["font"]))
+        self.size = QSpinBox()
+        self.size.setRange(6, 40)
+        self.size.setValue(self.cfg["size"])
+        self.spacing = QSpinBox()
+        self.spacing.setRange(80, 200)
+        self.spacing.setSuffix(" %")
+        self.spacing.setValue(self.cfg["spacing"])
+        frow.addLayout(Field("Schrift", self.font), 3)
+        frow.addLayout(Field("Größe", self.size), 1)
+        frow.addLayout(Field("Zeilenabstand", self.spacing), 1)
+        lay.addLayout(frow)
+        # Hintergrundbild
+        brow = QHBoxLayout()
+        self.bg_label = Label("", "Muted")
+        brow.addWidget(self.bg_label, 1)
+        brow.addWidget(Button("Bild wählen …", "ghost", self._choose_bg))
+        brow.addWidget(Button("Entfernen", "ghost", self._clear_bg))
+        lay.addLayout(Field("Hintergrundbild", QWidget()) if False else brow)
+        self.dim = QSlider(Qt.Horizontal)
+        self.dim.setRange(0, 100)
+        self.dim.setValue(self.cfg["bg_dim"])
+        lay.addLayout(Field("Abdunkeln (Lesbarkeit)", self.dim))
+        # Verhalten
+        rrow = QHBoxLayout()
+        self.cursor = QComboBox()
+        for key, txt in (("block", "Block"), ("underline", "Unterstrich"), ("bar", "Strich")):
+            self.cursor.addItem(tr(txt), key)
+        self.cursor.setCurrentIndex(max(0, self.cursor.findData(self.cfg["cursor"])))
+        self.scroll = QSpinBox()
+        self.scroll.setRange(100, 100000)
+        self.scroll.setSingleStep(1000)
+        self.scroll.setValue(self.cfg["scrollback"])
+        rrow.addLayout(Field("Cursor", self.cursor), 1)
+        rrow.addLayout(Field("Verlauf (Zeilen)", self.scroll), 1)
+        lay.addLayout(rrow)
+        self.shell = LineEdit(self.cfg["shell"], tr("Standard: $SHELL"))
+        lay.addLayout(Field("Shell (leer = Standard)", self.shell))
+        self.restore = QCheckBox(tr("Beim Öffnen die letzte Sitzung (Tabs und Ordner) wiederherstellen"))
+        self.restore.setChecked(self.cfg["restore"])
+        lay.addWidget(self.restore)
+        btns = QHBoxLayout()
+        btns.addStretch(1)
+        btns.addWidget(Button("Schließen", "ghost", self.accept))
+        btns.addWidget(Button("Übernehmen", "primary", self.apply))
+        lay.addLayout(btns)
+        self._paint()
+
+    def _effective(self):
+        return term_colors({"theme": self.cfg["theme"], "custom": self.cfg["custom"]})
+
+    def _paint(self):
+        col = self._effective()
+        for key, b in self.color_btns.items():
+            self._tint(b, col[key])
+        for i, b in enumerate(self.pal_btns):
+            self._tint(b, col["palette"][i])
+        self.bg_label.setText(self.cfg["bg_image"] or tr("kein Bild"))
+
+    @staticmethod
+    def _tint(btn, color):
+        c = QColor(color)
+        text = "#000" if c.lightness() > 140 else "#fff"
+        btn.setStyleSheet(f"background:{color}; color:{text}; border:1px solid #5f717a; border-radius:6px;")
+        btn.setText(color)
+
+    def _theme_changed(self, name):
+        if name != TERM_CUSTOM and self.cfg["theme"] == TERM_CUSTOM:
+            pass
+        self.cfg["theme"] = name
+        self._paint()
+
+    def _pick(self, key):
+        from PySide6.QtWidgets import QColorDialog
+        col = self._effective()
+        cur = col["palette"][int(key[1:])] if key.startswith("p") else col[key]
+        c = QColorDialog.getColor(QColor(cur), self, tr("Farbe wählen"))
+        if not c.isValid():
+            return
+        custom = {**{k: col[k] for k in ("bg", "fg", "cursor", "selection")}, "palette": list(col["palette"])}
+        custom.update({k: v for k, v in self.cfg["custom"].items() if k != "palette"})
+        custom["palette"] = list(self.cfg["custom"].get("palette", col["palette"]))
+        if key.startswith("p"):
+            custom["palette"][int(key[1:])] = c.name()
+        else:
+            custom[key] = c.name()
+        self.cfg["custom"] = custom
+        self.cfg["theme"] = TERM_CUSTOM                          # Farben von Hand geändert → „Eigenes“
+        self.theme.blockSignals(True)
+        self.theme.setCurrentText(TERM_CUSTOM)
+        self.theme.blockSignals(False)
+        self._paint()
+
+    def _choose_bg(self):
+        path, _ = QFileDialog.getOpenFileName(self, tr("Hintergrundbild wählen"), os.path.expanduser("~"),
+                                              "Bilder (*.png *.jpg *.jpeg *.webp *.bmp)")
+        if path:
+            self.cfg["bg_image"] = path
+            self._paint()
+
+    def _clear_bg(self):
+        self.cfg["bg_image"] = ""
+        self._paint()
+
+    def collect(self):
+        self.cfg.update({"font": self.font.currentFont().family(), "size": self.size.value(),
+                         "spacing": self.spacing.value(), "bg_dim": self.dim.value(),
+                         "cursor": self.cursor.currentData(), "scrollback": self.scroll.value(),
+                         "shell": self.shell.text().strip(), "restore": self.restore.isChecked()})
+        return self.cfg
+
+    def apply(self):
+        self.on_apply(self.collect())
+
+
+class TerminalTab(Page):
+    """Konsole mit mehreren Tabs, Themes und speicherbaren Sitzungen."""
+
+    def __init__(self, app):
+        super().__init__()
+        self.app = app
+        self.badge = StatusBadge("off", "Bereit")
+        self.lay.addLayout(page_header("Konsole", self.badge))
+        if _pyte() is None:
+            self.lay.addWidget(Label("Für die Konsole fehlt das Paket python-pyte (Terminal-Emulation).", "Muted",
+                                     wrap=True))
+            row = QHBoxLayout()
+            row.addWidget(Button("python-pyte installieren", "primary", self._install_pyte))
+            row.addStretch(1)
+            self.lay.addLayout(row)
+            self.tabs = None
+            return
+        cfg = term_config()
+        bar = QHBoxLayout()
+        bar.setSpacing(8)
+        bar.addWidget(Button("+ Neuer Tab", "primary", lambda: self.new_tab(), "Ctrl+Shift+T"))
+        self.theme_cb = QComboBox()
+        self.theme_cb.addItems(list(TERM_THEMES) + [TERM_CUSTOM])
+        self.theme_cb.setCurrentText(cfg["theme"])
+        self.theme_cb.setMinimumHeight(36)
+        self.theme_cb.currentTextChanged.connect(self._theme_picked)
+        bar.addWidget(Label("Thema".upper(), "FieldLabel"))
+        bar.addWidget(self.theme_cb)
+        bar.addWidget(Button("Anpassen …", "ghost", self.customize, "Farben, Schrift, Hintergrundbild, Cursor …"))
+        bar.addWidget(Button("Sitzungen …", "ghost", self.sessions_menu, "Tabs und Ordner speichern und laden"))
+        bar.addStretch(1)
+        self.lay.addLayout(bar)
+        self.tabs = QTabWidget()
+        self.tabs.setTabsClosable(True)
+        self.tabs.setMovable(True)
+        self.tabs.setDocumentMode(True)
+        self.tabs.setMinimumHeight(560)
+        self.tabs.tabCloseRequested.connect(self.close_tab)
+        self.lay.addWidget(self.tabs, 1)
+        self._counter = 0
+        last = load_settings().get("terminal_last")
+        if cfg["restore"] and isinstance(last, list) and last:
+            for t in last[:12]:
+                if isinstance(t, dict):
+                    self.new_tab(cwd=t.get("cwd"))
+        if not self.tabs.count():
+            self.new_tab()
+        self._title_timer = QTimer(self)
+        self._title_timer.timeout.connect(self._update_titles)
+        self._title_timer.start(2000)
+        QApplication.instance().aboutToQuit.connect(self.save_last)
+
+    # ---- Tabs ----
+    def new_tab(self, cwd=None, argv=None):
+        view = TerminalView(term_config(), cwd=cwd, argv=argv)
+        self._counter += 1
+        i = self.tabs.addTab(view, f"{tr('Konsole')} {self._counter}")
+        self.tabs.setCurrentIndex(i)
+        view.exited.connect(lambda v=view: self._session_ended(v))
+        view.setFocus()
+        return view
+
+    def _session_ended(self, view):
+        i = self.tabs.indexOf(view)
+        if i >= 0:
+            self.tabs.setTabText(i, self.tabs.tabText(i) + " ✕")
+
+    def close_tab(self, i):
+        view = self.tabs.widget(i)
+        self.tabs.removeTab(i)
+        view.close_session()
+        view.deleteLater()
+        if not self.tabs.count():
+            self.new_tab()
+
+    def views(self):
+        return [self.tabs.widget(i) for i in range(self.tabs.count())]
+
+    def _update_titles(self):
+        for i, v in enumerate(self.views()):
+            cwd = v.session.cwd()
+            if cwd and v.session.alive:
+                home = os.path.expanduser("~")
+                self.tabs.setTabText(i, "~" if cwd == home else os.path.basename(cwd.rstrip("/")) or "/")
+
+    # ---- Aussehen ----
+    def _theme_picked(self, name):
+        term_save({"theme": name})
+        self.apply_all()
+
+    def apply_all(self):
+        cfg = term_config()
+        for v in self.views():
+            v.apply_config(cfg)
+
+    def customize(self):
+        def on_apply(cfg):
+            term_save({k: cfg[k] for k in ("theme", "custom", "font", "size", "spacing", "bg_image", "bg_dim", "cursor",
+                                            "scrollback", "shell", "restore")})
+            self.theme_cb.blockSignals(True)
+            self.theme_cb.setCurrentText(term_config()["theme"])
+            self.theme_cb.blockSignals(False)
+            self.apply_all()
+        TermSettingsDialog(self, term_config(), on_apply).exec()
+
+    # ---- Sitzungen ----
+    def current_session(self):
+        return [{"cwd": v.session.cwd() or os.path.expanduser("~")} for v in self.views()]
+
+    def save_last(self):
+        try:
+            if self.tabs and self.tabs.count():
+                save_settings({"terminal_last": self.current_session()})
+        except RuntimeError:
+            pass
+
+    def sessions_menu(self):
+        from PySide6.QtWidgets import QMenu
+        m = QMenu(self)
+        m.addAction(tr("Aktuelle Sitzung speichern …"), self.save_session)
+        saved = term_sessions()
+        if saved:
+            load = m.addMenu(tr("Laden"))
+            delete = m.addMenu(tr("Löschen"))
+            for name in sorted(saved):
+                load.addAction(name, lambda n=name: self.load_session(n))
+                delete.addAction(name, lambda n=name: self.delete_session(n))
+        m.exec(QCursor.pos())
+
+    def save_session(self, name=None):
+        if name is None:
+            from PySide6.QtWidgets import QInputDialog
+            name, ok = QInputDialog.getText(self, tr("Sitzung speichern"), tr("Name der Sitzung:"))
+            if not ok:
+                return
+        name = (name or "").strip()[:60]
+        if not name:
+            return
+        allsess = term_sessions()
+        allsess[name] = self.current_session()
+        save_settings({"terminal_sessions": allsess})
+        self.app.set_status(tr("Sitzung „{n}“ gespeichert ({t} Tabs).").format(n=name, t=len(allsess[name])))
+
+    def load_session(self, name):
+        tabs = term_sessions().get(name)
+        if not tabs:
+            return
+        for i in range(self.tabs.count() - 1, -1, -1):
+            self.close_tab(i)
+        for t in tabs:
+            self.new_tab(cwd=t["cwd"])
+        # close_tab hat vorher einen leeren Tab angelegt – überzählige Starttabs entfernen
+        while self.tabs.count() > len(tabs):
+            self.close_tab(0)
+        self.app.set_status(tr("Sitzung „{n}“ geladen.").format(n=name))
+
+    def delete_session(self, name):
+        allsess = term_sessions()
+        allsess.pop(name, None)
+        save_settings({"terminal_sessions": allsess})
+
+    def _install_pyte(self):
+        if not self.app.priv.ensure(self):
+            return
+        run_capture_async(["pacman", "-S", "--needed", "--noconfirm", "python-pyte"],
+                          lambda rc, o, e: show_info(self, "Konsole", "python-pyte ist installiert – bitte Tuxdex neu "
+                                                     "starten." if rc == 0 else (e or o)[-300:]), needs_sudo=True,
+                          timeout=300)
 
 
 class MainWindow(QWidget):
@@ -23697,7 +24557,7 @@ class MainWindow(QWidget):
         # bis dahin steht ein leerer Platzhalter im Stack, damit die Indizes stimmen.
         self.page_classes = {
             "update": UpdaterTab, "software": SoftwareTab, "flatpak": FlatpakTab, "swap": SwapTab, "restore": RestoreTab, "setup": SetupTab, "drivers": DriversTab, "printer": PrinterTab, "diagnose": DiagnoseTab, "kernel": KernelTab, "windows": WindowsTab,
-            "disks": DisksTab, "flash": FlashTab, "storage": StorageTab, "backup": BackupTab, "tasks": TaskTab, "fans": FansTab, "antivirus": AntivirusTab,
+            "disks": DisksTab, "flash": FlashTab, "storage": StorageTab, "backup": BackupTab, "tasks": TaskTab, "terminal": TerminalTab, "fans": FansTab, "antivirus": AntivirusTab,
             "network": NetworkTab, "security": SecurityTab, "users": UsersTab,
         }
         self.tabs = []

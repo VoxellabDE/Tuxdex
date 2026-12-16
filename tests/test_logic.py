@@ -927,3 +927,35 @@ def test_config_import_rejects_garbage_and_sanitizes(tx, tmp_path):
     assert "module_sort" not in sections["modules"] and "profile" not in sections["modules"]
     assert sections["backup"] == {"mode": "snapshot"} and "unbekannt" not in sections
     assert sections["autoupdate"]["pacman"] is False and sections["autoupdate"]["hour"] == 4
+
+
+# ---- Konsole ---------------------------------------------------------------------------------
+
+def test_terminal_config_themes_and_keys(tx):
+    cfg = tx.term_config({})
+    assert cfg["theme"] == "Tuxdex Dark" and cfg["size"] == 11 and cfg["cursor"] == "block"
+    for name in tx.TERM_THEMES:                                                       # jedes Theme ist vollständig
+        t = tx.term_theme(name)
+        assert len(t["palette"]) == 16 and all(tx._HEX.match(c) for c in t["palette"] + [t["bg"], t["fg"], t["cursor"], t["selection"]])
+    bad = tx.term_config({"terminal": {"theme": "gibtsnicht", "size": 999, "cursor": "x", "scrollback": 5, "bg_image": 5,
+                                       "custom": {"bg": "rot", "fg": "#112233", "palette": ["#fff"] * 3}}})
+    assert bad["theme"] == "Tuxdex Dark" and bad["size"] == 40 and bad["cursor"] == "block" and bad["scrollback"] == 100
+    assert bad["bg_image"] == "" and bad["custom"] == {"fg": "#112233"}
+    mine = tx.term_config({"terminal": {"theme": "Eigenes", "custom": {"bg": "#101010", "palette": ["#000000"] * 16}}})
+    col = tx.term_colors(mine)
+    assert col["bg"] == "#101010" and col["fg"] == tx.term_theme("Tuxdex Dark")["fg"] and col["palette"][3] == "#000000"
+    K = tx.Qt
+    assert tx.term_key_bytes(K.Key_Up, "") == b"\x1b[A" and tx.term_key_bytes(K.Key_Up, "", app_cursor=True) == b"\x1bOA"
+    assert tx.term_key_bytes(K.Key_Left, "", ctrl=True) == b"\x1b[1;5D" and tx.term_key_bytes(K.Key_Delete, "") == b"\x1b[3~"
+    assert tx.term_key_bytes(K.Key_Return, "\r") == b"\r" and tx.term_key_bytes(K.Key_Backspace, "\x7f") == b"\x7f"
+    assert tx.term_key_bytes(K.Key_C, "\x03", ctrl=True) == b"\x03"                   # Strg+C = Abbruch
+    assert tx.term_key_bytes(K.Key_A, "a", alt=True) == b"\x1ba" and tx.term_key_bytes(K.Key_Adiaeresis, "ä") == "ä".encode()
+    assert tx.term_key_bytes(K.Key_F5, "") == b"\x1b[15~" and tx.term_key_bytes(K.Key_F1, "") == b"\x1bOP"
+    assert tx.term_key_bytes(K.Key_Shift, "") == b""                                  # reine Umschalttaste sendet nichts
+
+
+def test_terminal_sessions_are_validated(tx, tmp_path, monkeypatch):
+    monkeypatch.setattr(tx, "SETTINGS_FILE", str(tmp_path / "s.json"))
+    tx.save_settings({"terminal_sessions": {"Arbeit": [{"cwd": "/tmp"}, {"cwd": 5}, "x"], "leer": [],
+                                            "kaputt": "x"}})
+    assert tx.term_sessions() == {"Arbeit": [{"cwd": "/tmp"}]}

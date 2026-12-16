@@ -2,6 +2,13 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.26.0
+
+- New: **Console** (own module, in the Expert profile / on request): a built-in terminal for everyday Linux use – real shell in a pseudo-terminal with colours (256 + true colour), bold/italic/underline, scrollback, selection and copy (Ctrl+Shift+C / V, middle-click), mouse wheel, resizing and cursor-key modes.
+- Console **customisation**: 8 themes (Tuxdex Dark, Dracula, Nord, Solarized dark/light, Gruvbox, Monokai, Matrix) or your own colours (background, text, cursor, selection and all 16 ANSI colours), font, size and line spacing, **background image** with adjustable dimming, cursor style, scrollback length and shell.
+- **Multiple tabs** (movable, shows the current folder) and **saved sessions**: save the open tabs with their folders under a name, load or delete them later; optionally restore the last session on opening.
+- New dependency: `python-pyte` (terminal emulation, in the Arch repositories); the module offers to install it if missing.
+
 ## 1.25.0
 
 - New: **first-run setup** in pages you click through: welcome (Tuxdex is driven by your feedback and the community's ideas, with a link), **profile** – Minimal, Normal, Expert or Custom (pick every module yourself) –, **where you come from** (Windows / new to Linux / experienced; Windows users are asked right away whether to import their data and land in “Windows data” afterwards), **what you use the PC for** (gamer, developer, office, media, admin) and then **suggestions** of matching programs that are installed in one go (pacman + Flatpak, packages that do not exist are skipped, nothing without confirmation).
