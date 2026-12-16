@@ -745,7 +745,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.27.3"
+APP_VERSION = "1.27.4"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -22887,6 +22887,31 @@ class ConfigChoiceDialog(QDialog):
         return [sid for sid, cb in self.boxes.items() if cb.isChecked()]
 
 
+def ask_language(parent):
+    """Erste Frage der Einrichtung: Sprache. Gibt "de" oder "en" zurück (None, wenn geschlossen). Der Text ist bewusst
+    zweisprachig und läuft nicht durch die Übersetzung."""
+    dlg = QDialog(parent)
+    dlg.setWindowTitle("Tuxdex")
+    lay = QVBoxLayout(dlg)
+    lay.setContentsMargins(28, 24, 28, 22)
+    lay.setSpacing(12)
+    lay.addWidget(Label("Language / Sprache", "DialogTitle"))
+    lay.addWidget(Label("Choose your language · Wähle deine Sprache", "Muted"))
+    box = {"code": None}
+    row = QHBoxLayout()
+    row.setSpacing(10)
+    for code, name in (("en", "English"), ("de", "Deutsch")):
+        b = Button(name, "primary" if code == LANG else "ghost")
+        b.setMinimumWidth(150)
+        b.setMinimumHeight(44)
+        b.clicked.connect(lambda _=False, c=code: (box.__setitem__("code", c), dlg.accept()))
+        row.addWidget(b)
+    lay.addLayout(row)
+    lay.addWidget(Label("You can change it later in Settings. · Später unter Einstellungen änderbar.", "Hint"))
+    dlg.exec()
+    return box["code"]
+
+
 class SetupWizard(QDialog):
     """Einrichtung in Seiten zum Weiterklicken: Willkommen (Feedback & Community) → Profil → (Module) → Fertig."""
     WELCOME, PROFILE, MODULES, ORIGIN, USES, SUGGEST, DONE = range(7)
@@ -24878,6 +24903,7 @@ class TerminalTab(Page):
 class MainWindow(QWidget):
     def __init__(self):
         super().__init__()
+        self._win_lang = LANG
         self.setObjectName("Root")
         self.setWindowTitle("Tuxdex")
         self.resize(1240, 900)
@@ -25351,7 +25377,12 @@ class MainWindow(QWidget):
         self.settings_page.refresh_modules()
 
     def run_first_setup(self):
-        """Willkommensdialog bei der ersten Benutzung: Profil wählen."""
+        """Willkommensdialog bei der ersten Benutzung: erst Sprache, dann Profil wählen."""
+        want = ask_language(self)
+        if want in ("de", "en") and want != LANG:
+            set_language(want)                                  # der Assistent erscheint gleich in der neuen Sprache
+        if want in ("de", "en"):
+            save_settings({"lang": want})
         dlg = SetupWizard(self)
         dlg.exec()
         if dlg.profile:
@@ -25367,6 +25398,11 @@ class MainWindow(QWidget):
                 self.open_module("windows")                     # die Installation läuft im Hintergrund weiter
         else:
             save_settings({"setup_done": True})
+        if want in ("de", "en") and want != self._lang_at_start():
+            QTimer.singleShot(0, lambda: self.switch_language(want))   # Hauptfenster in der gewählten Sprache neu aufbauen
+
+    def _lang_at_start(self):
+        return getattr(self, "_win_lang", LANG)
 
     def open_module(self, key):
         """Springt in ein Modul (auch aus einem anderen heraus)."""

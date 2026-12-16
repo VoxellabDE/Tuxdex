@@ -1353,3 +1353,24 @@ def test_iso_builder_tab_builds_profile_without_saving_secrets(tx, qapp, tmp_pat
     assert tab.collect()["desktop"] == "xfce"
     tab._remove_wifi(tab.wifi_rows[0])
     assert tab.collect()["wifi"] == []
+
+
+def test_first_setup_asks_language_first(tx, qapp, tmp_path, monkeypatch):
+    monkeypatch.setattr(tx, "SETTINGS_FILE", str(tmp_path / "s.json"))
+    asked = []
+    monkeypatch.setattr(tx, "ask_language", lambda parent: asked.append(1) or "de")
+
+    class Dlg:
+        profile = None
+
+        def __init__(self, parent):
+            asked.append(tx.LANG)
+
+        def exec(self):
+            pass
+    monkeypatch.setattr(tx, "SetupWizard", Dlg)
+    win = tx.MainWindow.__new__(tx.MainWindow)
+    win._win_lang = "de"
+    tx.MainWindow.run_first_setup(win)
+    assert asked == [1, "de"]                                  # erst Sprache, Assistent danach in dieser Sprache
+    assert tx.load_settings().get("lang") == "de"

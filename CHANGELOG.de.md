@@ -2,6 +2,10 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.27.4
+
+- Der Einrichtungsassistent beginnt jetzt mit der **Sprachwahl** (English / Deutsch); Assistent und Hauptfenster wechseln sofort.
+
 ## 1.27.3
 
 - Der Einrichtungsassistent (Profil, Module, Nutzung) erscheint jetzt **einmalig auch bei bestehenden Installationen**, die ihn noch nicht gesehen haben; Schließen lässt alles unverändert. Jederzeit unter Einstellungen → Profil und Konfiguration → Einrichtungsassistent.

@@ -2,6 +2,10 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.27.4
+
+- The setup assistant now starts with **choosing the language** (English / Deutsch); the assistant and the main window switch right away.
+
 ## 1.27.3
 
 - The setup assistant (profile, modules, uses) now also appears **once for existing installs** that have not seen it yet; closing it keeps everything as is. Always available under Settings → Profile and configuration → Setup assistant.
