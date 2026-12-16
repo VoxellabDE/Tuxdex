@@ -230,3 +230,10 @@ def test_check_updates_respects_selected_sources(mt):
     r = mt.check_updates(run=run, have=have, settings={"update_sources": {"pacman": False, "aur": False, "flatpak": True}})
     assert r["count"] == 1 and "checkupdates" not in calls
     assert mt.update_sources({}) == {"pacman": True, "aur": True, "flatpak": True}
+
+
+def test_sources_stamp_cli(mt, monkeypatch, capsys):
+    monkeypatch.setattr(mt, "tuxdex_settings",
+                        lambda path="": {"update_sources": {"pacman": True, "aur": False, "flatpak": True}, "aur_helper": "yay"})
+    assert mt.main(["sources"]) == 0
+    assert capsys.readouterr().out.strip() == "101:yay"          # ändert sich, sobald in Tuxdex eine Quelle umgestellt wird

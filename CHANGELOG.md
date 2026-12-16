@@ -2,6 +2,12 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.28.0
+
+- Update widget **follows the source selection live**: when you tick or untick Pacman / AUR / Flatpak (or change the AUR helper) in Tuxdex, the widget re-checks within a few seconds – no reload needed.
+- **Console redesign**: rounded corners with inner padding, **browser-style tabs** (rounded, active tab in the console colour, small × per tab), the pointless “Ready” badge is gone.
+- **Animated backgrounds** behind the console text: Matrix rain, stars, particle network, embers and a synthwave grid – each theme has its default (Matrix = rain), selectable under Customize → Animated background. New theme **Synthwave**. The text is cached, so the animation stays light on the CPU; it pauses when the window is inactive.
+
 ## 1.27.14
 
 - Removed the **selective update** (tick boxes, “Install selection”, select all/none): Arch does not support partial updates. “Start update” always updates everything from the ticked sources.

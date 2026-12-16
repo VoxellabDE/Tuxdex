@@ -2,6 +2,12 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.28.0
+
+- Das Update-Widget **folgt der Quellen-Auswahl sofort**: Wer in Tuxdex Pacman / AUR / Flatpak an- oder abhakt (oder den AUR-Helper ändert), bei dem prüft das Widget innerhalb weniger Sekunden neu – kein Neuladen nötig.
+- **Konsole überarbeitet**: abgerundete Ecken mit Innenabstand, **Tabs wie im Browser** (abgerundet, aktiver Tab in der Konsolenfarbe, kleines × pro Tab); das sinnlose „Bereit“-Symbol ist weg.
+- **Animierte Hintergründe** hinter dem Konsolentext: Matrix-Regen, Sterne, Partikel-Netz, Glut und Synthwave-Gitter – jedes Theme hat seinen Standard (Matrix = Regen), wählbar unter Anpassen → Animierter Hintergrund. Neues Theme **Synthwave**. Der Text wird zwischengespeichert, die Animation bleibt also CPU-schonend; bei inaktivem Fenster pausiert sie.
+
 ## 1.27.14
 
 - **Teil-Updates entfernt** (Kästchen, „Auswahl installieren“, Alle/Keine auswählen): Arch unterstützt keine Teil-Updates. „Update starten“ aktualisiert immer alles aus den angehakten Quellen.

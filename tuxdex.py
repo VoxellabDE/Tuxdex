@@ -24,8 +24,10 @@ Start:
 
 import copy
 import glob
+import math
 import html
 import os
+import random
 import pwd
 import re
 import shlex
@@ -218,13 +220,13 @@ def _show_fatal_error(title, message):
 try:
     from PySide6.QtCore import QObject, Qt, Signal, Slot, QTimer, QSize, QRectF, QEvent, QPoint, QPointF
     from PySide6.QtGui import (QColor, QFont, QFontDatabase, QPainter, QPainterPath, QPen, QTextCharFormat,
-                               QTextCursor, QIcon, QPixmap, QPalette, QFontMetricsF, QCursor)
+                               QTextCursor, QIcon, QPixmap, QPalette, QFontMetricsF, QCursor, QRadialGradient)
     from PySide6.QtWidgets import (
         QApplication, QWidget, QFrame, QLabel, QPushButton, QHBoxLayout, QVBoxLayout,
         QGridLayout, QStackedWidget, QPlainTextEdit, QLineEdit, QCheckBox, QComboBox,
         QListWidget, QListWidgetItem, QAbstractItemView, QHeaderView, QTableWidget, QTableWidgetItem,
         QTreeWidget, QTreeWidgetItem, QLayout,
-        QSlider, QDialog, QMessageBox, QScrollArea, QSizePolicy, QFileDialog, QRadioButton, QButtonGroup, QTabWidget, QSpinBox, QFontComboBox,
+        QSlider, QDialog, QMessageBox, QScrollArea, QSizePolicy, QFileDialog, QRadioButton, QButtonGroup, QTabWidget, QSpinBox, QFontComboBox, QTabBar, QToolButton,
     )
 except Exception as e:
     log_caught("Modul")
@@ -746,7 +748,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.27.14"
+APP_VERSION = "1.28.0"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -23637,9 +23639,18 @@ TERM_THEMES = {
                "#000000 #008f11 #00ff41 #66ff66 #00aa2a #00cc66 #00e676 #ccffcc "
                "#003b00 #00b315 #39ff14 #99ff99 #00c853 #00e676 #69f0ae #eaffea"),
 }
+TERM_THEMES["Synthwave"] = (
+    "#1a0b2e", "#f5e9ff", "#ff2a6d", "#3a1c5e",
+    "#1a0b2e #ff2a6d #05ffa1 #fffb96 #01c8ee #b967ff #05ffa1 #f5e9ff "
+    "#3b2160 #ff6b9d #5dffc0 #fffdbb #55dcff #d09bff #7dffd1 #ffffff")
+# Animierte Hintergründe: Schlüssel, Anzeigename; je Theme ein Standard
+TERM_ANIMS = (("auto", "Passend zum Thema"), ("off", "Aus"), ("rain", "Matrix-Regen"), ("stars", "Sterne"),
+              ("net", "Partikel-Netz"), ("embers", "Glut"), ("grid", "Synthwave-Gitter"))
+TERM_THEME_ANIM = {"Tuxdex Dark": "net", "Dracula": "stars", "Nord": "stars", "Gruvbox Dark": "embers",
+                   "Monokai": "net", "Matrix": "rain", "Synthwave": "grid"}
 TERM_CUSTOM = "Eigenes"
 TERM_DEFAULTS = {"theme": "Tuxdex Dark", "custom": {}, "font": "Monospace", "size": 11, "spacing": 100,
-                 "bg_image": "", "bg_dim": 60, "cursor": "block", "scrollback": 5000, "shell": "", "restore": False}
+                 "bg_image": "", "bg_dim": 60, "anim": "auto", "cursor": "block", "scrollback": 5000, "shell": "", "restore": False}
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
@@ -23662,6 +23673,8 @@ def term_config(settings=None):
             cfg[k] = max(lo, min(hi, v))
     if raw.get("cursor") in ("block", "underline", "bar"):
         cfg["cursor"] = raw["cursor"]
+    if raw.get("anim") in [k for k, _t in TERM_ANIMS]:
+        cfg["anim"] = raw["anim"]
     for k in ("font", "bg_image", "shell"):
         if isinstance(raw.get(k), str) and len(raw[k]) < 400:
             cfg[k] = raw[k]
@@ -23673,6 +23686,12 @@ def term_config(settings=None):
         clean["palette"] = list(pal)
     cfg["custom"] = clean
     return cfg
+
+
+def term_anim_kind(cfg):
+    """Welcher animierte Hintergrund läuft: gewählt, sonst der des Themes (Eigenes/ohne Eintrag: keiner)."""
+    a = cfg.get("anim", "auto")
+    return TERM_THEME_ANIM.get(cfg["theme"], "off") if a == "auto" else a
 
 
 def term_colors(cfg):
@@ -23824,6 +23843,135 @@ class TerminalSession:
                 pass
 
 
+class TermBackdrop:
+    """Animierter Hintergrund hinter dem Konsolentext (nur Dekoration, bewusst dezent)."""
+    GLYPHS = "ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉ0123456789ABCDEF<>/\\|:+=*"
+
+    def __init__(self, kind, color, accent):
+        self.kind, self.t = kind, 0.0
+        self.color, self.accent = QColor(color), QColor(accent)
+        self.rng = random.Random(7)
+        self.size = (0, 0)
+        self.items = []
+
+    def resize(self, w, h):
+        if (w, h) == self.size:
+            return
+        self.size = (w, h)
+        r, k = self.rng, self.kind
+        if k == "rain":
+            n = max(1, int(w / 15))
+            self.items = [{"y": -r.random() * h, "v": 70 + r.random() * 150, "len": 8 + int(r.random() * 10)} for _ in range(n)]
+        elif k == "stars":
+            self.items = [{"x": r.random() * w, "y": r.random() * h, "r": 0.6 + r.random() * 1.6, "v": 3 + r.random() * 10,
+                           "ph": r.random() * 6.28, "sp": 0.6 + r.random() * 1.6} for _ in range(90)]
+        elif k == "net":
+            self.items = [{"x": r.random() * w, "y": r.random() * h, "vx": (r.random() - .5) * 36, "vy": (r.random() - .5) * 36}
+                          for _ in range(42)]
+        elif k == "embers":
+            self.items = [{"x": r.random() * w, "y": r.random() * h, "v": 14 + r.random() * 40, "r": 0.8 + r.random() * 1.8,
+                           "ph": r.random() * 6.28, "fq": 0.5 + r.random()} for _ in range(55)]
+        else:
+            self.items = []
+
+    def step(self, dt):
+        self.t += dt
+        w, h = self.size
+        k = self.kind
+        for it in self.items:
+            if k == "rain":
+                it["y"] += it["v"] * dt
+                if it["y"] - it["len"] * 16 > h:
+                    it["y"] = -self.rng.random() * h * 0.3
+                    it["v"] = 70 + self.rng.random() * 150
+            elif k == "stars":
+                it["y"] += it["v"] * dt
+                it["x"] -= it["v"] * 0.3 * dt
+                if it["y"] > h:
+                    it["y"], it["x"] = -2, self.rng.random() * w
+                if it["x"] < -2:
+                    it["x"] = w + 2
+            elif k == "net":
+                it["x"] += it["vx"] * dt
+                it["y"] += it["vy"] * dt
+                if not 0 <= it["x"] <= w:
+                    it["vx"] = -it["vx"]
+                if not 0 <= it["y"] <= h:
+                    it["vy"] = -it["vy"]
+            elif k == "embers":
+                it["y"] -= it["v"] * dt
+                it["x"] += math.sin(self.t * it["fq"] + it["ph"]) * 10 * dt
+                if it["y"] < -4:
+                    it["y"], it["x"] = h + 4, self.rng.random() * w
+
+    def _c(self, base, alpha):
+        c = QColor(base)
+        c.setAlpha(max(0, min(255, int(alpha))))
+        return c
+
+    def paint(self, p, w, h):
+        self.resize(w, h)
+        k = self.kind
+        if k == "rain":
+            f = QFont("Monospace")
+            f.setStyleHint(QFont.Monospace)
+            f.setPixelSize(13)
+            p.setFont(f)
+            g = self.GLYPHS
+            for c, col in enumerate(self.items):
+                x = c * 15
+                for i in range(col["len"]):
+                    y = col["y"] - i * 16
+                    if not 0 <= y < h:
+                        continue
+                    fade = (1 - i / col["len"]) ** 1.6
+                    p.setPen(self._c("#d8ffd8" if i == 0 else self.color, 150 * fade if i else 170))
+                    p.drawText(QPointF(x, y), g[(c * 31 + int(y / 16) * 17 + int(self.t * (2 + i % 3))) % len(g)])
+        elif k == "stars":
+            p.setPen(Qt.NoPen)
+            for it in self.items:
+                a = 90 + 80 * math.sin(self.t * it["sp"] + it["ph"])
+                p.setBrush(self._c(self.accent, a))
+                p.drawEllipse(QPointF(it["x"], it["y"]), it["r"], it["r"])
+        elif k == "net":
+            pts = self.items
+            for i, a in enumerate(pts):
+                for b in pts[i + 1:]:
+                    d = math.hypot(a["x"] - b["x"], a["y"] - b["y"])
+                    if d < 130:
+                        p.setPen(QPen(self._c(self.accent, 80 * (1 - d / 130)), 1))
+                        p.drawLine(QPointF(a["x"], a["y"]), QPointF(b["x"], b["y"]))
+            p.setPen(Qt.NoPen)
+            p.setBrush(self._c(self.accent, 150))
+            for a in pts:
+                p.drawEllipse(QPointF(a["x"], a["y"]), 1.8, 1.8)
+        elif k == "embers":
+            p.setPen(Qt.NoPen)
+            for it in self.items:
+                life = max(0.0, min(1.0, it["y"] / h))
+                p.setBrush(self._c(self.accent, 40 + 170 * life * (0.6 + 0.4 * math.sin(self.t * 3 + it["ph"]))))
+                p.drawEllipse(QPointF(it["x"], it["y"]), it["r"], it["r"])
+        elif k == "grid":
+            hor = h * 0.58
+            grad = QRadialGradient(QPointF(w / 2, hor), min(w, h) * 0.55)
+            grad.setColorAt(0, self._c(self.accent, 70))
+            grad.setColorAt(1, self._c(self.accent, 0))
+            p.setPen(Qt.NoPen)
+            p.setBrush(grad)
+            p.drawEllipse(QPointF(w / 2, hor), min(w, h) * 0.55, min(w, h) * 0.3)
+            n = 14
+            shift = (self.t * 0.5) % 1.0
+            for kx in range(-12, 13):
+                x2 = w / 2 + kx * w * 0.16
+                p.setPen(QPen(self._c(self.color, 70), 1))
+                p.drawLine(QPointF(w / 2 + kx * w * 0.012, hor), QPointF(x2, h))
+            for j in range(n):
+                z = (j + shift) / n
+                y = hor + (h - hor) * z * z
+                p.setPen(QPen(self._c(self.color, 30 + 90 * z), 1))
+                p.drawLine(QPointF(0, y), QPointF(w, y))
+
+
 class TerminalView(QWidget):
     """Zeichnet den Bildschirm von pyte (Farben, Rückwärtsblättern, Auswahl, Cursor, Hintergrundbild)."""
     exited = Signal()
@@ -23837,12 +23985,15 @@ class TerminalView(QWidget):
         self.setMouseTracking(False)
         self.cols, self.rows, self.offset, self.sel = 80, 24, 0, None
         self.cursor_on, self._pix = True, None
+        self._text_pix, self._dirty, self.backdrop = None, True, None
+        self._anim_timer = QTimer(self)
+        self._anim_timer.timeout.connect(self._anim_step)
         self.apply_config(cfg)
         self.vt = self.pyte.HistoryScreen(self.cols, self.rows, history=cfg["scrollback"], ratio=0.5)
         self.stream = self.pyte.ByteStream(self.vt)
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
-        self._timer.timeout.connect(self.update)
+        self._timer.timeout.connect(self.refresh)
         self._blink = QTimer(self)
         self._blink.timeout.connect(self._toggle_cursor)
         self._blink.start(550)
@@ -23864,13 +24015,35 @@ class TerminalView(QWidget):
             self._pix = None
         self.palette16 = [QColor(c) for c in self.colors["palette"]]
         self.fg_default, self.bg_default = QColor(self.colors["fg"]), QColor(self.colors["bg"])
+        kind = term_anim_kind(cfg)
+        if kind == "off":
+            self.backdrop = None
+            self._anim_timer.stop()
+        else:
+            accent = self.colors["palette"][11] if kind == "embers" else self.colors["cursor"]
+            base = self.colors["palette"][12] if kind == "grid" else self.colors["fg"]
+            self.backdrop = TermBackdrop(kind, base, accent)
+            self._anim_timer.start(50)
         if hasattr(self, "vt"):
             self._fit()
+        self.refresh()
+
+    PAD = 14                 # Innenabstand um den Text; die Ecken der Fläche sind abgerundet
+    RADIUS = 12
+
+    def refresh(self):
+        """Inhalt hat sich geändert: Text-Zwischenbild neu zeichnen."""
+        self._dirty = True
         self.update()
 
+    def _anim_step(self):
+        if self.backdrop is not None and self.isVisible() and self.window().isActiveWindow():
+            self.backdrop.step(0.05)
+            self.update()
+
     def _fit(self):
-        cols = max(10, int(self.width() / self.cw))
-        rows = max(3, int(self.height() / self.ch))
+        cols = max(10, int((self.width() - 2 * self.PAD) / self.cw))
+        rows = max(3, int((self.height() - 2 * self.PAD) / self.ch))
         if (cols, rows) != (self.cols, self.rows):
             self.cols, self.rows = cols, rows
             self.vt.resize(rows, cols)
@@ -23880,6 +24053,7 @@ class TerminalView(QWidget):
     def resizeEvent(self, e):
         super().resizeEvent(e)
         self._fit()
+        self._dirty = True
 
     # ---- Daten ----
     def _feed(self, data):
@@ -23890,7 +24064,7 @@ class TerminalView(QWidget):
 
     def _ended(self):
         self.stream.feed(("\r\n[" + tr("Sitzung beendet – Tab schließen oder neuen öffnen") + "]\r\n").encode())
-        self.update()
+        self.refresh()
         self.exited.emit()
 
     def _toggle_cursor(self):
@@ -23930,6 +24104,10 @@ class TerminalView(QWidget):
 
     def paintEvent(self, e):
         p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        path = QPainterPath()
+        path.addRoundedRect(QRectF(self.rect()), self.RADIUS, self.RADIUS)
+        p.setClipPath(path)
         p.fillRect(self.rect(), self.bg_default)
         if self._pix is not None:
             scaled = self._pix.scaled(self.size(), Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
@@ -23937,6 +24115,26 @@ class TerminalView(QWidget):
             veil = QColor(self.bg_default)
             veil.setAlphaF(self.cfg["bg_dim"] / 100)
             p.fillRect(self.rect(), veil)
+        if self.backdrop is not None:
+            self.backdrop.paint(p, self.width(), self.height())
+        # Text kommt aus einem Zwischenbild: die Animation zeichnet oft neu, der Text nur bei Änderungen
+        dpr = self.devicePixelRatioF()
+        if self._dirty or self._text_pix is None or self._text_pix.size() != (self.size() * dpr):
+            self._text_pix = QPixmap(self.size() * dpr)
+            self._text_pix.setDevicePixelRatio(dpr)
+            self._text_pix.fill(Qt.transparent)
+            tp = QPainter(self._text_pix)
+            tp.setRenderHint(QPainter.TextAntialiasing)
+            tp.translate(self.PAD, self.PAD)
+            self._paint_text(tp)
+            tp.end()
+            self._dirty = False
+        p.drawPixmap(0, 0, self._text_pix)
+        p.translate(self.PAD, self.PAD)
+        self._paint_cursor(p)
+        p.end()
+
+    def _paint_text(self, p):
         p.setFont(self.font_)
         first = len(self.vt.history.top) - self.offset
         sel = self._sel_range()
@@ -23979,6 +24177,8 @@ class TerminalView(QWidget):
                     p.drawLine(QPointF(x * self.cw, top + self.ch - 2), QPointF((x + 1) * self.cw, top + self.ch - 2))
                 if ch.bold or ch.italics or ch.underscore or ch.strikethrough:
                     p.setFont(self.font_)
+
+    def _paint_cursor(self, p):
         # Cursor
         c = self.vt.cursor
         if self.offset == 0 and not c.hidden and c.y < self.rows and (self.cursor_on or not self.hasFocus()):
@@ -23999,7 +24199,6 @@ class TerminalView(QWidget):
                 p.fillRect(QRectF(r.x(), r.bottom() - 2, r.width(), 2), cur)
             else:
                 p.fillRect(QRectF(r.x(), r.y(), 2, r.height()), cur)
-        p.end()
 
     # ---- Eingabe ----
     def keyPressEvent(self, e):
@@ -24042,15 +24241,15 @@ class TerminalView(QWidget):
     def scroll_by(self, n):
         maxoff = len(self.vt.history.top)
         self.offset = max(0, min(maxoff, self.offset + n))
-        self.update()
+        self.refresh()
 
     def wheelEvent(self, e):
         self.scroll_by(3 if e.angleDelta().y() > 0 else -3)
         e.accept()
 
     def _cell_at(self, pos):
-        x = max(0, min(self.cols - 1, int(pos.x() / self.cw)))
-        y = max(0, min(self.rows - 1, int(pos.y() / self.ch)))
+        x = max(0, min(self.cols - 1, int((pos.x() - self.PAD) / self.cw)))
+        y = max(0, min(self.rows - 1, int((pos.y() - self.PAD) / self.ch)))
         return len(self.vt.history.top) - self.offset + y, x
 
     def _sel_range(self):
@@ -24064,7 +24263,7 @@ class TerminalView(QWidget):
         if e.button() == Qt.LeftButton:
             c = self._cell_at(e.position())
             self.sel = (c, c)
-            self.update()
+            self.refresh()
         elif e.button() == Qt.MiddleButton:
             self.paste(primary=True)
         elif e.button() == Qt.RightButton:
@@ -24073,7 +24272,7 @@ class TerminalView(QWidget):
     def mouseMoveEvent(self, e):
         if e.buttons() & Qt.LeftButton and self.sel:
             self.sel = (self.sel[0], self._cell_at(e.position()))
-            self.update()
+            self.refresh()
 
     def mouseReleaseEvent(self, e):
         if e.button() == Qt.LeftButton and self._sel_range():
@@ -24115,7 +24314,7 @@ class TerminalView(QWidget):
     def _select_all(self):
         n = len(self.vt.history.top)
         self.sel = ((0, 0), (n + self.rows - 1, self.cols - 1))
-        self.update()
+        self.refresh()
 
     def text(self):
         """Gesamter sichtbare + gespeicherte Text (für Tests und „Alles kopieren“)."""
@@ -24204,6 +24403,11 @@ class TermSettingsDialog(QDialog):
         rrow.addLayout(Field("Cursor", self.cursor), 1)
         rrow.addLayout(Field("Verlauf (Zeilen)", self.scroll), 1)
         lay.addLayout(rrow)
+        self.anim = QComboBox()
+        for key, txt in TERM_ANIMS:
+            self.anim.addItem(tr(txt), key)
+        self.anim.setCurrentIndex(max(0, self.anim.findData(self.cfg.get("anim", "auto"))))
+        lay.addLayout(Field("Animierter Hintergrund", self.anim))
         self.shell = LineEdit(self.cfg["shell"], tr("Standard: $SHELL"))
         lay.addLayout(Field("Shell (leer = Standard)", self.shell))
         self.restore = QCheckBox(tr("Beim Öffnen die letzte Sitzung (Tabs und Ordner) wiederherstellen"))
@@ -24275,7 +24479,7 @@ class TermSettingsDialog(QDialog):
     def collect(self):
         self.cfg.update({"font": self.font.currentFont().family(), "size": self.size.value(),
                          "spacing": self.spacing.value(), "bg_dim": self.dim.value(),
-                         "cursor": self.cursor.currentData(), "scrollback": self.scroll.value(),
+                         "cursor": self.cursor.currentData(), "scrollback": self.scroll.value(), "anim": self.anim.currentData(),
                          "shell": self.shell.text().strip(), "restore": self.restore.isChecked()})
         return self.cfg
 
@@ -24704,7 +24908,7 @@ class TerminalTab(Page):
         super().__init__()
         self.app = app
         self.badge = StatusBadge("off", "Bereit")
-        self.lay.addLayout(page_header("Konsole", self.badge))
+        self.lay.addLayout(page_header("Konsole", self.badge) if _pyte() is None else page_header("Konsole"))
         if _pyte() is None:
             self.lay.addWidget(Label("Für die Konsole fehlt das Paket python-pyte (Terminal-Emulation).", "Muted",
                                      wrap=True))
@@ -24730,11 +24934,15 @@ class TerminalTab(Page):
         bar.addStretch(1)
         self.lay.addLayout(bar)
         self.tabs = QTabWidget()
-        self.tabs.setTabsClosable(True)
+        self.tabs.setObjectName("TermTabs")
+        self.tabs.setTabsClosable(False)                      # eigener Schließen-Knopf je Tab (Browser-Stil)
         self.tabs.setMovable(True)
         self.tabs.setDocumentMode(True)
+        self.tabs.tabBar().setExpanding(False)
+        self.tabs.tabBar().setDrawBase(False)
         self.tabs.setMinimumHeight(560)
-        self.tabs.tabCloseRequested.connect(self.close_tab)
+        self.tabs.currentChanged.connect(lambda _i: self._style_tabs())
+        self._style_tabs()
         self.lay.addWidget(self.tabs, 1)
         self._counter = 0
         last = load_settings().get("terminal_last")
@@ -24754,6 +24962,13 @@ class TerminalTab(Page):
         view = TerminalView(term_config(), cwd=cwd, argv=argv)
         self._counter += 1
         i = self.tabs.addTab(view, f"{tr('Konsole')} {self._counter}")
+        close = QToolButton()
+        close.setText("×")
+        close.setObjectName("TermTabClose")
+        close.setCursor(Qt.PointingHandCursor)
+        close.setToolTip(tr("Tab schließen"))
+        close.clicked.connect(lambda _=False, v=view: self.close_tab(self.tabs.indexOf(v)))
+        self.tabs.tabBar().setTabButton(i, QTabBar.RightSide, close)
         self.tabs.setCurrentIndex(i)
         view.exited.connect(lambda v=view: self._session_ended(v))
         view.setFocus()
@@ -24791,11 +25006,28 @@ class TerminalTab(Page):
         cfg = term_config()
         for v in self.views():
             v.apply_config(cfg)
+        self._style_tabs()
+
+    def _style_tabs(self):
+        """Tabs wie im Browser: abgerundete Reiter, der aktive hat die Farbe der Konsolenfläche."""
+        bg = term_colors(term_config())["bg"]
+        self.tabs.setStyleSheet(f"""
+            #TermTabs::pane {{ border: none; background: transparent; top: 4px; }}
+            #TermTabs QTabBar {{ background: transparent; }}
+            #TermTabs QTabBar::tab {{ background: {COLORS["bg2"]}; color: {COLORS["muted"]}; padding: 8px 8px 8px 16px;
+                margin: 4px 3px 0 0; min-width: 120px; max-width: 220px; border: none;
+                border-top-left-radius: 10px; border-top-right-radius: 10px; }}
+            #TermTabs QTabBar::tab:hover {{ background: {COLORS["bg3"]}; color: {COLORS["ink"]}; }}
+            #TermTabs QTabBar::tab:selected {{ background: {bg}; color: {COLORS["ink"]}; margin-top: 0; padding-top: 12px; }}
+            #TermTabClose {{ border: none; border-radius: 9px; color: {COLORS["muted"]}; background: transparent;
+                font-size: 15px; min-width: 18px; min-height: 18px; max-width: 18px; max-height: 18px; padding: 0 0 2px 0; }}
+            #TermTabClose:hover {{ background: {COLORS["bg3"]}; color: {COLORS["danger"]}; }}
+        """)
 
     def customize(self):
         def on_apply(cfg):
             term_save({k: cfg[k] for k in ("theme", "custom", "font", "size", "spacing", "bg_image", "bg_dim", "cursor",
-                                            "scrollback", "shell", "restore")})
+                                            "scrollback", "shell", "restore", "anim")})
             self.theme_cb.blockSignals(True)
             self.theme_cb.setCurrentText(term_config()["theme"])
             self.theme_cb.blockSignals(False)

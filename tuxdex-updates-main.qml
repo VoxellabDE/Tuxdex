@@ -146,6 +146,22 @@ PlasmoidItem {
         }
     }
 
+    // Watches the sources ticked in Tuxdex (Updates -> Sources): when they change, check again right away
+    property string sourcesStamp: ""
+    P5Support.DataSource {
+        id: sourcesWatch
+        engine: "executable"
+        connectedSources: ["python3 /usr/lib/tuxdex/tuxdex_metrics.py sources"]
+        interval: 4000
+        onNewData: function (source, data) {
+            if (data["exit code"] === undefined) return
+            var stamp = String(data["stdout"] || "").trim()
+            if (stamp === "") return
+            if (root.sourcesStamp !== "" && stamp !== root.sourcesStamp) root.checkNow()
+            root.sourcesStamp = stamp
+        }
+    }
+
     // Starts commands (Tuxdex, browser) – each source is removed again after it has run
     P5Support.DataSource {
         id: launcher

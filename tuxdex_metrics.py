@@ -472,6 +472,10 @@ def main(argv=None):
     if argv[:1] == ["updates"]:
         print(json.dumps(check_updates()))
         return 0
+    if argv[:1] == ["sources"]:          # Kennung der in Tuxdex gewählten Update-Quellen: das Widget prüft damit, ob neu geprüft werden muss
+        src = update_sources()
+        print("".join("1" if src[k] else "0" for k in ("pacman", "aur", "flatpak")) + ":" + (tuxdex_settings().get("aur_helper") or ""))
+        return 0
     if argv[:1] == ["ping"]:
         print(json.dumps(ping_host(argv[1] if len(argv) > 1 else "1.1.1.1")))
         return 0

@@ -8,6 +8,14 @@ Pflege: python3 tools/i18n_extract.py zeigt fehlende und überflüssige Einträg
 
 EN = {
     'ja': 'yes',
+    'Tab schließen': 'Close tab',
+    'Animierter Hintergrund': 'Animated background',
+    'Synthwave-Gitter': 'Synthwave grid',
+    'Glut': 'Embers',
+    'Partikel-Netz': 'Particle network',
+    'Sterne': 'Stars',
+    'Matrix-Regen': 'Matrix rain',
+    'Passend zum Thema': 'Matching the theme',
     'Plasma konnte nicht neu gestartet werden.': 'Plasma could not be restarted.',
     'Plasma wird neu gestartet, damit aktualisierte Tuxdex-Widgets geladen werden. Leiste und Desktop flackern kurz – offene Fenster bleiben.': 'Plasma will restart so updated Tuxdex widgets are loaded. Panel and desktop flicker briefly – open windows stay.',
     'Leert den Plasma-Cache und startet die Leiste neu – nötig, wenn ein Tuxdex-Widget nach einem Update noch alt aussieht.': 'Clears the Plasma cache and restarts the panel – needed when a Tuxdex widget still looks old after an update.',

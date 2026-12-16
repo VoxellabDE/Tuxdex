@@ -1423,3 +1423,37 @@ def test_first_setup_then_opens_requested_page(tx, qapp, tmp_path, monkeypatch):
     win.open_module = opened.append
     tx.MainWindow.run_first_setup(win)
     assert opened == ["update"]              # Widget-Wunsch geht nach dem Assistenten nicht verloren
+
+
+def test_terminal_animations_and_rounded_view(tx, qapp, tmp_path, monkeypatch):
+    pytest.importorskip("pyte")
+    from PySide6.QtGui import QImage, QPainter
+    monkeypatch.setattr(tx, "SETTINGS_FILE", str(tmp_path / "s.json"))
+    assert tx.term_anim_kind({"theme": "Matrix", "anim": "auto"}) == "rain"
+    assert tx.term_anim_kind({"theme": "Eigenes", "anim": "auto"}) == "off"
+    assert tx.term_anim_kind({"theme": "Matrix", "anim": "off"}) == "off"
+    tx.term_save({"anim": "bogus", "theme": "Synthwave"})
+    assert tx.term_config()["anim"] == "auto"                                   # Unsinn wird verworfen
+    for kind in ("rain", "stars", "net", "embers", "grid"):
+        bd = tx.TermBackdrop(kind, "#00ff41", "#ff2a6d")
+        img = QImage(300, 200, QImage.Format_ARGB32)
+        img.fill(0)
+        p = QPainter(img)
+        bd.paint(p, 300, 200)
+        for _ in range(5):
+            bd.step(0.05)
+            bd.paint(p, 300, 200)
+        p.end()
+        assert not img.isNull()
+    cfg = tx.term_config()
+    cfg["anim"] = "rain"
+    v = tx.TerminalView(cfg, argv=["/bin/sh", "-c", "sleep 3"])
+    try:
+        v.resize(500, 300)
+        assert v.backdrop is not None and v.backdrop.kind == "rain"
+        v.grab()                                                                    # Zeichnen mit Animation und Zwischenbild
+        assert v._cell_at(tx.QPointF(v.PAD + 1, v.PAD + 1)) == (len(v.vt.history.top), 0)   # Innenabstand wird abgezogen
+        v.apply_config({**cfg, "anim": "off"})
+        assert v.backdrop is None
+    finally:
+        v.close_session()
