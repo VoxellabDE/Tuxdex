@@ -2,6 +2,13 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.24.3
+
+- Geändert (Plasma-Widget „Tuxdex Updates“): Hover-Karte und Toast nutzen jetzt wirklich das besprochene Design – eine dunkle, abgerundete Karte in der Tuxdex-Palette mit farbigem Kopf-Abzeichen, großer Überschrift, Chips, Verteilungsbalken, Monospace-Paketliste mit Trennlinien und Knöpfen im Tuxdex-Stil (vorher wurden nur schlichte Plasma-Bedienelemente gezeichnet). Die Farben sind die der App: normal türkis, Kernel/System gelb, Major rot.
+- Behoben: Eine ungültige Schriftgröße im Widget-QML (ein gebrochener `pixelSize`), die Plasma abgelehnt hätte.
+- Geändert: Der Ring in der Leiste hat jetzt **eine Farbe für den ganzen Zustand** statt Bögen – grün (Tuxdex) bei normalen Updates, gelb, wenn Kernel-/System-Pakete dabei sind, rot bei einem Hauptversions-Sprung; ein Häkchen, wenn alles aktuell ist.
+- Neu: Nach einem App-Update, das die Plasma-Widgets installiert hat, bietet Tuxdex an, **Plasma neu zu starten** (leert den QML-Cache und startet `plasmashell` neu, bevorzugt über die systemd-Benutzereinheit), damit die neuen Widgets sofort geladen werden – kein manuelles `kquitapp6 plasmashell; kstart plasmashell` mehr.
+
 ## 1.24.2
 
 - Behoben (Plasma-Widget „Tuxdex Updates“): Bevor die erste Prüfung fertig ist, steht in der Karte jetzt „Checking for updates …“ statt „System is up to date“, und eine fehlgeschlagene Prüfung zeigt den Grund („Check failed: …“), statt stumm zu bleiben. Das Widget-Symbol ist jetzt `system-software-update` (der alte Name fehlt in vielen Icon-Themes und zeigte eine leere Seite).

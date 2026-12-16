@@ -19,10 +19,16 @@ PlasmoidItem {
     readonly property int nMajor: (u.major || []).length            // major version jumps       → red
     readonly property int nNormal: Math.max(0, count - nKernel - nMajor)
     readonly property bool important: nKernel + nMajor > 0
-    readonly property color cNormal: Kirigami.Theme.highlightColor
-    readonly property color cKernel: Kirigami.Theme.neutralTextColor
-    readonly property color cMajor: Kirigami.Theme.negativeTextColor
-    readonly property color tone: nMajor > 0 ? cMajor : (nKernel > 0 ? cKernel : cNormal)
+    // Tuxdex palette (the same colours as in the app): normal = green, kernel/system = yellow, major = red
+    readonly property color cNormal: "#4cc38a"
+    readonly property color cKernel: "#f0b35a"
+    readonly property color cMajor: "#ee6b6b"
+    readonly property color cardBg: "#1c2327"
+    readonly property color cardLine: "#2a353b"
+    readonly property color ink: "#e6edf0"
+    readonly property color muted: "#9aa9b0"
+    readonly property color accent: "#2fb3a3"
+    readonly property color tone: nMajor > 0 ? cMajor : (nKernel > 0 ? cKernel : cNormal)   // red > yellow > green
 
     // Pop-up state: "toast" = the notification design after new updates arrive, otherwise the hover/click card
     property bool toast: false
@@ -151,25 +157,25 @@ PlasmoidItem {
 
     // ---- building blocks ----------------------------------------------------------------------------
 
-    // Ring split into arcs: major (red), kernel/system (yellow), normal (accent) – with the number in the middle
+    // One ring in ONE colour for the whole state: green = normal updates, yellow = kernel/system, red = major.
+    // The number sits in the middle (a check mark when the system is up to date).
     component UpdateRing: Item {
         id: ringItem
         property int total: 0
+        property color toneColor: "white"
+        property color centerColor: "black"
+        property color trackColor: "gray"
+        property bool failed: false
+        // kept so existing call sites stay valid; the ring itself no longer splits into arcs
         property int major: 0
         property int kernel: 0
         property int normal: 0
         property color majorColor: "red"
         property color kernelColor: "yellow"
-        property color normalColor: "teal"
-        property color toneColor: "white"
-        property color centerColor: "black"
-        property color trackColor: "gray"
-        property bool failed: false
+        property color normalColor: "green"
 
-        onTotalChanged: cv.requestPaint()
-        onMajorChanged: cv.requestPaint()
-        onKernelChanged: cv.requestPaint()
-        onNormalChanged: cv.requestPaint()
+        onToneColorChanged: cv.requestPaint()
+        onCenterColorChanged: cv.requestPaint()
         onWidthChanged: cv.requestPaint()
 
         Canvas {
@@ -182,74 +188,68 @@ PlasmoidItem {
                 var c = w / 2
                 var lw = Math.max(3, w * 0.13)
                 var r = c - lw * 0.9
+                var t = ringItem.toneColor
                 // dark middle
-                ctx.fillStyle = Qt.rgba(ringItem.centerColor.r, ringItem.centerColor.g, ringItem.centerColor.b, 0.9)
+                ctx.fillStyle = Qt.rgba(ringItem.centerColor.r, ringItem.centerColor.g, ringItem.centerColor.b, 0.92)
                 ctx.beginPath()
                 ctx.arc(c, c, r, 0, 2 * Math.PI)
                 ctx.fill()
-                // track
-                ctx.lineWidth = lw
-                ctx.strokeStyle = Qt.rgba(ringItem.trackColor.r, ringItem.trackColor.g, ringItem.trackColor.b, 0.28)
+                // soft glow, then the solid ring
+                ctx.globalAlpha = 0.24
+                ctx.lineWidth = lw * 1.9
+                ctx.strokeStyle = t
                 ctx.beginPath()
                 ctx.arc(c, c, r, 0, 2 * Math.PI)
                 ctx.stroke()
-                var parts = [[ringItem.major, ringItem.majorColor], [ringItem.kernel, ringItem.kernelColor],
-                             [ringItem.normal, ringItem.normalColor]]
-                var total = ringItem.major + ringItem.kernel + ringItem.normal
-                if (total <= 0) {
-                    ctx.strokeStyle = ringItem.normalColor
-                    ctx.globalAlpha = 0.55
-                    ctx.beginPath()
-                    ctx.arc(c, c, r, 0, 2 * Math.PI)
-                    ctx.stroke()
-                    return
-                }
-                var used = parts.filter(function (p) { return p[0] > 0 }).length
-                var gap = used > 1 ? 0.12 : 0
-                // important arcs get a minimum length so a single kernel among 35 updates is still clearly visible
-                var minSpan = 0.55
-                var spans = [], rest = 2 * Math.PI
-                for (var k = 0; k < 2; k++) {
-                    var sp = parts[k][0] > 0 ? Math.max(minSpan, 2 * Math.PI * parts[k][0] / total) : 0
-                    spans.push(sp)
-                    rest -= sp
-                }
-                spans.push(parts[2][0] > 0 ? Math.max(rest, 0.3) : 0)
-                var start = -Math.PI / 2
-                for (var i = 0; i < parts.length; i++) {
-                    if (parts[i][0] <= 0) continue
-                    var span = spans[i]
-                    // soft glow, then the solid arc
-                    ctx.globalAlpha = 0.22
-                    ctx.lineWidth = lw * 1.9
-                    ctx.strokeStyle = parts[i][1]
-                    ctx.beginPath()
-                    ctx.arc(c, c, r, start + gap / 2, start + span - gap / 2)
-                    ctx.stroke()
-                    ctx.globalAlpha = 1.0
-                    ctx.lineWidth = lw
-                    ctx.beginPath()
-                    ctx.arc(c, c, r, start + gap / 2, start + span - gap / 2)
-                    ctx.stroke()
-                    start += span
-                }
+                ctx.globalAlpha = 1.0
+                ctx.lineWidth = lw
+                ctx.beginPath()
+                ctx.arc(c, c, r, 0, 2 * Math.PI)
+                ctx.stroke()
             }
         }
         Text {
             anchors.centerIn: parent
-            text: ringItem.failed ? "!" : (ringItem.total > 99 ? "99+" : ringItem.total)
+            text: ringItem.failed ? "!" : (ringItem.total === 0 ? "\u2713" : (ringItem.total > 99 ? "99+" : ringItem.total))
             color: ringItem.toneColor
             font.bold: true
             font.family: "monospace"
-            font.pixelSize: ringItem.width * (text.length >= 3 ? 0.27 : (text.length === 2 ? 0.34 : 0.44))
+            font.pixelSize: Math.round(ringItem.width * (text.length >= 3 ? 0.27 : (text.length === 2 ? 0.34 : 0.44)))
+        }
+    }
+
+    component TuxButton: Rectangle {
+        id: btn
+        property alias text: btnText.text
+        property bool primary: false
+        signal clicked()
+        implicitWidth: btnText.implicitWidth + 28
+        implicitHeight: 32
+        radius: 8
+        color: primary ? "#2fb3a3" : (area.containsMouse ? "#2f3c43" : "#253036")
+        border.width: 1
+        border.color: primary ? "#2fb3a3" : "#2a353b"
+        Text {
+            id: btnText
+            anchors.centerIn: parent
+            color: btn.primary ? "#07201d" : "#e6edf0"
+            font.bold: true
+            font.pixelSize: 13
+        }
+        MouseArea {
+            id: area
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: btn.clicked()
         }
     }
 
     component Chip: Rectangle {
         property alias label: chipText.text
         property color tint: "gray"
-        implicitWidth: chipText.implicitWidth + Kirigami.Units.largeSpacing * 1.6
-        implicitHeight: chipText.implicitHeight + Kirigami.Units.smallSpacing * 1.4
+        implicitWidth: chipText.implicitWidth + 18
+        implicitHeight: chipText.implicitHeight + 8
         radius: height / 2
         color: Qt.rgba(tint.r, tint.g, tint.b, 0.14)
         border.width: 1
@@ -258,7 +258,7 @@ PlasmoidItem {
             id: chipText
             anchors.centerIn: parent
             color: parent.tint
-            font.pixelSize: Kirigami.Theme.defaultFont.pixelSize * 0.9
+            font.pixelSize: 12
         }
     }
 
@@ -285,7 +285,7 @@ PlasmoidItem {
             majorColor: root.cMajor
             kernelColor: root.cKernel
             normalColor: root.cNormal
-            toneColor: root.count === 0 ? Kirigami.Theme.textColor : root.tone
+            toneColor: root.u.error ? root.cMajor : (root.count === 0 ? root.cNormal : root.tone)
             centerColor: Kirigami.Theme.backgroundColor
             trackColor: Kirigami.Theme.textColor
             failed: !!root.u.error
@@ -307,11 +307,16 @@ PlasmoidItem {
 
     // ---- pop-up: toast (new updates) or card (hover / click) -------------------------------------
 
-    fullRepresentation: ColumnLayout {
+    fullRepresentation: Rectangle {
         id: pop
-        Layout.minimumWidth: Kirigami.Units.gridUnit * 21
-        Layout.minimumHeight: Kirigami.Units.gridUnit * (root.toast ? 8 : 12)
-        spacing: Kirigami.Units.smallSpacing
+        Layout.minimumWidth: 400
+        Layout.preferredWidth: 400
+        Layout.minimumHeight: root.toast ? 150 : 300
+        implicitHeight: content.implicitHeight + 28
+        color: root.cardBg
+        radius: 14
+        border.width: 1
+        border.color: root.cardLine
 
         HoverHandler {
             onHoveredChanged: {
@@ -320,18 +325,50 @@ PlasmoidItem {
             }
         }
 
-        // ===== Toast A: ring + text + buttons =====
         ColumnLayout {
-            visible: root.toast
-            Layout.fillWidth: true
-            spacing: Kirigami.Units.largeSpacing
+            id: content
+            anchors.fill: parent
+            anchors.margins: 14
+            spacing: 10
 
+            // ===== header (both modes) =====
             RowLayout {
                 Layout.fillWidth: true
-                spacing: Kirigami.Units.largeSpacing
+                spacing: 8
+                Rectangle {
+                    Layout.preferredWidth: 20
+                    Layout.preferredHeight: 20
+                    radius: 6
+                    color: root.important ? (root.nMajor > 0 ? root.cMajor : root.cKernel) : root.accent
+                    Text {
+                        anchors.centerIn: parent
+                        text: root.important ? "!" : "T"
+                        color: "#07201d"
+                        font.bold: true
+                        font.pixelSize: 12
+                    }
+                }
+                Text {
+                    text: "Tuxdex Updates"
+                    color: root.muted
+                    font.pixelSize: 12
+                    Layout.fillWidth: true
+                }
+                Text {
+                    text: root.toast ? "now" : "checked " + root.ago(root.u.time)
+                    color: root.muted
+                    font.pixelSize: 12
+                }
+            }
+
+            // ===== Toast A: ring + text + buttons =====
+            RowLayout {
+                visible: root.toast
+                Layout.fillWidth: true
+                spacing: 14
                 UpdateRing {
-                    Layout.preferredWidth: Kirigami.Units.gridUnit * 3.4
-                    Layout.preferredHeight: Kirigami.Units.gridUnit * 3.4
+                    Layout.preferredWidth: 54
+                    Layout.preferredHeight: 54
                     total: root.count
                     major: root.nMajor
                     kernel: root.nKernel
@@ -340,114 +377,73 @@ PlasmoidItem {
                     kernelColor: root.cKernel
                     normalColor: root.cNormal
                     toneColor: root.tone
-                    centerColor: Kirigami.Theme.backgroundColor
-                    trackColor: Kirigami.Theme.textColor
+                    centerColor: "#151a1d"
+                    trackColor: root.ink
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 2
-                    PlasmaComponents.Label {
+                    spacing: 3
+                    Text {
                         text: root.nKernel > 0 ? "Kernel update included"
                             : (root.nMajor > 0 ? "Major update included"
                                : root.count + (root.count === 1 ? " new update" : " new updates"))
+                        color: root.important ? root.tone : root.ink
                         font.bold: true
-                        font.pixelSize: Kirigami.Theme.defaultFont.pixelSize * 1.25
-                        color: root.important ? root.tone : Kirigami.Theme.textColor
+                        font.pixelSize: 17
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
                     }
-                    PlasmaComponents.Label {
-                        text: (root.u.items || []).slice(0, 3).map(function (i) { return i.name }).join(" · ")
+                    Text {
+                        text: (root.u.items || []).slice(0, 3).map(function (i) { return i.name }).join(" \u00b7 ")
                               + (root.count > 3 ? " + " + (root.count - 3) + " more" : "")
-                        opacity: 0.8
+                        color: root.muted
+                        font.pixelSize: 13
                         Layout.fillWidth: true
                         elide: Text.ElideRight
                     }
-                    PlasmaComponents.Label {
+                    Text {
                         visible: root.nKernel > 0
                         text: "Reboot needed after the update"
-                        opacity: 0.7
-                        Layout.fillWidth: true
+                        color: root.muted
+                        font.pixelSize: 13
                     }
                 }
             }
             RowLayout {
-                spacing: Kirigami.Units.smallSpacing
-                PlasmaComponents.Button {
-                    text: "Open selection"
-                    icon.name: "system-software-update"
-                    highlighted: true
-                    onClicked: {
-                        launcher.run("tuxdex")
-                        root.expanded = false
-                    }
-                }
-                PlasmaComponents.Button {
-                    visible: root.important
-                    text: "Arch news"
-                    icon.name: "internet-web-browser"
-                    onClicked: launcher.run("xdg-open https://archlinux.org/news/")
-                }
-                PlasmaComponents.Button {
-                    text: "Later"
-                    onClicked: root.expanded = false
-                }
+                visible: root.toast
+                spacing: 8
+                TuxButton { primary: true; text: "Open selection"; onClicked: { launcher.run("tuxdex"); root.expanded = false } }
+                TuxButton { visible: root.important; text: "Arch news"; onClicked: launcher.run("xdg-open https://archlinux.org/news/") }
+                TuxButton { text: "Later"; onClicked: root.expanded = false }
             }
-        }
 
-        // ===== Card B: chips, distribution bar, list =====
-        ColumnLayout {
-            visible: !root.toast
-            Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
-
-            RowLayout {
-                spacing: Kirigami.Units.smallSpacing
-                Kirigami.Icon {
-                    source: "system-software-update"
-                    Layout.preferredWidth: Kirigami.Units.iconSizes.small
-                    Layout.preferredHeight: Kirigami.Units.iconSizes.small
-                }
-                PlasmaComponents.Label {
-                    text: "Tuxdex Updates"
-                    opacity: 0.7
-                    Layout.fillWidth: true
-                }
-                PlasmaComponents.Label {
-                    text: "checked " + root.ago(root.u.time)
-                    opacity: 0.6
-                }
-            }
-            PlasmaComponents.Label {
-                // Shows which widget code is really loaded – Plasma keeps old QML until plasmashell restarts
-                text: "widget " + (Plasmoid.metaData ? Plasmoid.metaData.version : "?")
-                opacity: 0.45
-                font.pixelSize: Kirigami.Theme.defaultFont.pixelSize * 0.8
-            }
-            PlasmaComponents.Label {
+            // ===== Card B: headline, chips, bar, list =====
+            Text {
+                visible: !root.toast
                 text: root.headline
+                color: root.count > 0 && root.important ? root.tone : root.ink
                 font.bold: true
-                font.pixelSize: Kirigami.Theme.defaultFont.pixelSize * 1.3
-                color: root.count > 0 && root.important ? root.tone : Kirigami.Theme.textColor
+                font.pixelSize: 18
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
             }
             Flow {
+                visible: !root.toast && root.count > 0
                 Layout.fillWidth: true
-                spacing: Kirigami.Units.smallSpacing
-                visible: root.count > 0
+                spacing: 6
                 Chip { visible: root.nKernel > 0; tint: root.cKernel; label: root.nKernel + " kernel/system" }
                 Chip { visible: root.nMajor > 0; tint: root.cMajor; label: root.nMajor + " major" }
                 Chip { tint: root.cNormal; label: root.nNormal + " normal" }
-                Chip { visible: root.nKernel > 0; tint: Kirigami.Theme.textColor; label: "⟳ reboot needed" }
-                Chip { tint: Kirigami.Theme.textColor; label: "Pacman " + root.count }
+                Chip { visible: root.nKernel > 0; tint: root.ink; label: "\u27f3 reboot needed" }
+                Chip { tint: root.ink; label: "Pacman " + root.count }
             }
             Rectangle {                                         // distribution bar
-                visible: root.count > 0
+                visible: !root.toast && root.count > 0
                 Layout.fillWidth: true
                 Layout.preferredHeight: 6
                 radius: 3
-                color: Qt.rgba(1, 1, 1, 0.1)
+                color: "#2a353b"
+                clip: true
                 Row {
                     anchors.fill: parent
                     Rectangle { width: parent.width * root.nMajor / Math.max(1, root.count); height: parent.height; color: root.cMajor }
@@ -455,49 +451,64 @@ PlasmoidItem {
                     Rectangle { width: parent.width * root.nNormal / Math.max(1, root.count); height: parent.height; color: root.cNormal }
                 }
             }
-            Repeater {
-                model: (root.u.items || []).slice(0, Plasmoid.configuration.listLength)
-                delegate: RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Kirigami.Units.smallSpacing
-                    Rectangle {
-                        Layout.preferredWidth: 4
-                        Layout.preferredHeight: Kirigami.Units.gridUnit
-                        radius: 2
-                        color: modelData.kind === "major" ? root.cMajor : (modelData.kind ? root.cKernel : root.cNormal)
-                    }
-                    PlasmaComponents.Label {
-                        text: modelData.name
-                        elide: Text.ElideRight
+            ColumnLayout {
+                visible: !root.toast
+                Layout.fillWidth: true
+                spacing: 0
+                Repeater {
+                    model: (root.u.items || []).slice(0, Plasmoid.configuration.listLength)
+                    delegate: Item {
                         Layout.fillWidth: true
-                    }
-                    PlasmaComponents.Label {
-                        text: modelData.old + " → " + modelData.new
-                        opacity: 0.7
+                        implicitHeight: 24
+                        Text {
+                            id: nameText
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width - versionText.implicitWidth - 12
+                            text: modelData.name
+                            elide: Text.ElideRight
+                            color: modelData.kind === "major" ? root.cMajor : (modelData.kind ? root.cKernel : root.ink)
+                            font.family: "monospace"
+                            font.pixelSize: 13
+                        }
+                        Text {
+                            id: versionText
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: modelData.old + " \u2192 " + modelData.new
+                            color: root.muted
+                            font.family: "monospace"
+                            font.pixelSize: 13
+                        }
+                        Rectangle {
+                            anchors.bottom: parent.bottom
+                            width: parent.width
+                            height: 1
+                            color: root.cardLine
+                        }
                     }
                 }
+                Text {
+                    visible: root.count > Plasmoid.configuration.listLength
+                    text: "\u2026 and " + (root.count - Plasmoid.configuration.listLength) + " more"
+                    color: root.muted
+                    font.pixelSize: 12
+                    topPadding: 4
+                }
             }
-            PlasmaComponents.Label {
-                visible: root.count > Plasmoid.configuration.listLength
-                text: "… and " + (root.count - Plasmoid.configuration.listLength) + " more"
-                opacity: 0.7
-            }
-            Item { Layout.fillHeight: true }
+            Item { visible: !root.toast; Layout.fillHeight: true }
             RowLayout {
-                spacing: Kirigami.Units.smallSpacing
-                PlasmaComponents.Button {
-                    text: "Open Tuxdex"
-                    icon.name: "system-software-update"
-                    highlighted: true
-                    onClicked: {
-                        launcher.run("tuxdex")
-                        root.expanded = false
-                    }
-                }
-                PlasmaComponents.Button {
-                    text: "Check now"
-                    icon.name: "view-refresh"
-                    onClicked: root.checkNow()
+                visible: !root.toast
+                spacing: 8
+                TuxButton { primary: true; text: "Open Tuxdex"; onClicked: { launcher.run("tuxdex"); root.expanded = false } }
+                TuxButton { text: "Check now"; onClicked: root.checkNow() }
+                Item { Layout.fillWidth: true }
+                Text {
+                    // Shows which widget code is really loaded – Plasma keeps old QML until plasmashell restarts
+                    text: "widget " + (Plasmoid.metaData ? Plasmoid.metaData.version : "?")
+                    color: root.muted
+                    opacity: 0.6
+                    font.pixelSize: 11
                 }
             }
         }

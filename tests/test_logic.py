@@ -832,3 +832,41 @@ def test_printer_host_url_and_lpoptions(tx):
     assert opts[0]["choices"] == ["Letter", "A4"] and opts[0]["default"] == "A4" and opts[0]["label"] == "Media Size"
     assert tx.printer_option_cmd("HP", "PageSize", "A4") == ["lpadmin", "-p", "HP", "-o", "PageSize=A4"]
     assert tx.printer_option_cmd("HP", "a=b", "x") is None and tx.printer_option_cmd("HP", "k", "x y") is None
+
+
+def test_restart_plasmashell_clears_cache_and_prefers_systemd(tx, tmp_path):
+    cache = tmp_path / "qmlcache"
+    cache.mkdir()
+    (cache / "x.qmlc").write_text("alt")
+
+    class R:
+        def __init__(self, rc):
+            self.returncode = rc
+    calls, spawned = [], []
+
+    def run_ok(cmd, **k):
+        calls.append(cmd)
+        return R(0)
+    assert tx.restart_plasmashell(run_ok, lambda n: "/usr/bin/" + n, str(cache), lambda *a, **k: spawned.append(a)) is True
+    assert not cache.exists() and calls == [["systemctl", "--user", "restart", "plasma-plasmashell.service"]] and not spawned
+    calls.clear()
+    cache.mkdir()
+
+    def run_fail(cmd, **k):
+        calls.append(cmd)
+        return R(1 if cmd[0] == "systemctl" else 0)
+    assert tx.restart_plasmashell(run_fail, lambda n: "/usr/bin/" + n, str(cache), lambda *a, **k: spawned.append(a[0])) is True
+    assert ["kquitapp6", "plasmashell"] in calls and spawned == [["kstart", "plasmashell"]]            # Rückfall
+    assert tx.restart_plasmashell(run_fail, lambda n: None, str(cache), lambda *a, **k: None) is False  # nichts verfügbar
+
+
+def test_plasma_restart_possible_needs_kde_and_widgets(tx, monkeypatch):
+    monkeypatch.setattr(tx.glob, "glob", lambda p: ["/usr/share/plasma/plasmoids/de.voxellab.tuxdex.updates"])
+    monkeypatch.setattr(tx, "which", lambda n: "/usr/bin/" + n)
+    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "KDE")
+    assert tx.plasma_restart_possible() is True
+    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "GNOME")
+    assert tx.plasma_restart_possible() is False
+    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "KDE")
+    monkeypatch.setattr(tx.glob, "glob", lambda p: [])
+    assert tx.plasma_restart_possible() is False

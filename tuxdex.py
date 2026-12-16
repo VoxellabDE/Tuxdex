@@ -739,7 +739,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.24.2"
+APP_VERSION = "1.24.3"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -21342,6 +21342,36 @@ def release_package(repo, version):
     return assets[name], assets[name + ".sig"], name
 
 
+PLASMOID_GLOB = "/usr/share/plasma/plasmoids/de.voxellab.tuxdex.*"
+
+
+def plasma_restart_possible():
+    """True, wenn Tuxdex-Widgets installiert sind und eine Plasma-Sitzung läuft, die sich neu starten lässt."""
+    desktop = os.environ.get("XDG_CURRENT_DESKTOP", "").upper()
+    return bool(glob.glob(PLASMOID_GLOB)) and "KDE" in desktop and bool(which("kquitapp6") or which("systemctl"))
+
+
+def restart_plasmashell(run=subprocess.run, have=None, cache=None, spawn=subprocess.Popen):
+    """Plasma-QML-Cache leeren und plasmashell neu starten, damit neu installierte Widgets geladen werden.
+    Bevorzugt die systemd-Benutzereinheit, sonst kquitapp6 + kstart. Gibt zurück, ob ein Neustart angestoßen wurde."""
+    have = have or which
+    shutil.rmtree(cache or os.path.expanduser("~/.cache/plasmashell/qmlcache"), ignore_errors=True)
+    try:
+        if have("systemctl"):
+            r = run(["systemctl", "--user", "restart", "plasma-plasmashell.service"], capture_output=True, timeout=30)
+            if r.returncode == 0:
+                return True
+        if have("kquitapp6"):
+            run(["kquitapp6", "plasmashell"], capture_output=True, timeout=15)
+            time.sleep(1)
+            spawn(["kstart", "plasmashell"] if have("kstart") else ["plasmashell", "--replace"],
+                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            return True
+    except (OSError, subprocess.SubprocessError):
+        log_caught("restart_plasmashell")
+    return False
+
+
 def fetch_package_sources(repo, ref, dest, progress=None):
     """Lädt PKGBUILD und alle darin unter source=() genannten Dateien einzeln vom Commit `ref`.
     progress(i, n, name) wird nach jeder Datei aufgerufen (aus dem Worker-Thread)."""
@@ -22039,6 +22069,15 @@ class UpdatePanel(QWidget):
             return
         self.badge.set("ok", "Installiert")
         self._prog(100, "Fertig – neue Version installiert")
+        if plasma_restart_possible() and ask_confirm(
+                self, "Plasma-Widgets neu laden",
+                "Die Tuxdex-Widgets (Taskleiste, Desktop) wurden aktualisiert. Plasma behält den alten Code, bis es neu "
+                "startet.\n\nPlasma jetzt neu starten? Leiste und Desktop flackern dabei kurz – offene Fenster bleiben.",
+                "Plasma neu starten"):
+            self.log.append_text("\n$ rm -rf ~/.cache/plasmashell/qmlcache; kquitapp6 plasmashell; kstart plasmashell\n")
+            threading.Thread(target=lambda: ui(lambda ok=restart_plasmashell(): self.log.append_text(
+                "Plasma neu gestartet.\n" if ok else "Plasma konnte nicht neu gestartet werden – bitte von Hand: "
+                "kquitapp6 plasmashell; kstart plasmashell\n")), daemon=True).start()
         if ask_confirm(self, "Aktualisiert", "Die neue Version ist installiert. Tuxdex jetzt neu starten?",
                        "Neu starten"):
             self.app.restart()

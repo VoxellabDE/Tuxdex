@@ -8,6 +8,11 @@ Pflege: python3 tools/i18n_extract.py zeigt fehlende und überflüssige Einträg
 
 EN = {
     'ja': 'yes',
+    'Plasma-Widgets neu laden': 'Reload Plasma widgets',
+    'Die Tuxdex-Widgets (Taskleiste, Desktop) wurden aktualisiert. Plasma behält den alten Code, bis es neu startet.\n\nPlasma jetzt neu starten? Leiste und Desktop flackern dabei kurz – offene Fenster bleiben.': 'The Tuxdex widgets (panel, desktop) were updated. Plasma keeps the old code until it restarts.\n\nRestart Plasma now? The panel and desktop flicker briefly – open windows stay.',
+    'Plasma neu starten': 'Restart Plasma',
+    'Plasma neu gestartet.': 'Plasma restarted.',
+    'Plasma konnte nicht neu gestartet werden – bitte von Hand: kquitapp6 plasmashell; kstart plasmashell': 'Plasma could not be restarted – please do it by hand: kquitapp6 plasmashell; kstart plasmashell',
     'Eigene Reihenfolge': 'Custom order',
     'Alphabetisch': 'Alphabetical',
     'Sortierung': 'Sorting',

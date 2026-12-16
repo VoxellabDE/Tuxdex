@@ -2,6 +2,13 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.24.3
+
+- Changed (Plasma widget “Tuxdex Updates”): the hover card and the toast now really use the agreed design – a dark rounded card in the Tuxdex palette with a coloured header badge, big headline, chips, a distribution bar, a monospace package list with separators and Tuxdex-style buttons (before, only plain Plasma controls were drawn). Colours are the app's: normal teal, kernel/system yellow, major red.
+- Fixed: an invalid font size in the widget QML (a fractional `pixelSize`) that Plasma would have rejected.
+- Changed: the panel ring is now **one colour for the whole state** instead of arcs – green (Tuxdex) for normal updates, yellow when kernel/system packages are among them, red when a major jump is; a check mark when everything is up to date.
+- New: after an app update that installed the Plasma widgets, Tuxdex offers to **restart Plasma** (clears the QML cache and restarts `plasmashell`, preferably via the systemd user unit) so the new widgets load right away – no more manual `kquitapp6 plasmashell; kstart plasmashell`.
+
 ## 1.24.2
 
 - Fixed (Plasma widget “Tuxdex Updates”): before the first check has finished the card now says “Checking for updates …” instead of “System is up to date”, and a failed check shows the reason (“Check failed: …”) instead of staying silent. The widget icon is now `system-software-update` (the old name is missing in many icon themes and showed a blank page).
