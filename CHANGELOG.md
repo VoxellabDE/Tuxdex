@@ -2,6 +2,10 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.27.11
+
+- Update widget pop-up: the **buttons now sit at the top** (right under the headline) so they can never be cut off at the bottom; the list shows 8 rows and scrolls.
+
 ## 1.27.10
 
 - Update widget pop-up: **wider and taller**, buttons wrap instead of being cut off, version label on its own line.

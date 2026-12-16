@@ -2,6 +2,10 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.27.11
+
+- Update-Widget-Popup: die **Knöpfe stehen jetzt oben** (direkt unter der Überschrift) und können unten nicht mehr abgeschnitten werden; die Liste zeigt 8 Zeilen und scrollt.
+
 ## 1.27.10
 
 - Update-Widget-Popup: **breiter und höher**, Knöpfe brechen um statt abgeschnitten zu werden, Versionsangabe in eigener Zeile.

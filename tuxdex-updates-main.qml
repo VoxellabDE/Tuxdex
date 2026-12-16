@@ -459,6 +459,14 @@ PlasmoidItem {
                 wrapMode: Text.WordWrap
             }
             Flow {
+                visible: !root.toast
+                Layout.fillWidth: true
+                spacing: 8
+                TuxButton { visible: root.count > 0; primary: true; text: root.t("Update now"); onClicked: { launcher.run("tuxdex --update-now"); root.expanded = false } }
+                TuxButton { primary: root.count === 0; text: root.t("Open updates"); onClicked: { launcher.run("tuxdex --page update"); root.expanded = false } }
+                TuxButton { text: root.checking ? root.t("Checking \u2026") : root.t("Check now"); onClicked: root.checkNow() }
+            }
+            Flow {
                 visible: !root.toast && root.count > 0
                 Layout.fillWidth: true
                 spacing: 6
@@ -488,7 +496,7 @@ PlasmoidItem {
                 id: pkgList
                 visible: !root.toast
                 Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(count, Math.max(3, Plasmoid.configuration.listLength)) * 24
+                Layout.preferredHeight: Math.min(count, Math.max(3, Math.min(8, Plasmoid.configuration.listLength))) * 24
                 Layout.minimumHeight: 24
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
@@ -520,14 +528,6 @@ PlasmoidItem {
                 }
             }
             Item { visible: !root.toast; Layout.fillHeight: true }
-            Flow {
-                visible: !root.toast
-                Layout.fillWidth: true
-                spacing: 8
-                TuxButton { visible: root.count > 0; primary: true; text: root.t("Update now"); onClicked: { launcher.run("tuxdex --update-now"); root.expanded = false } }
-                TuxButton { primary: root.count === 0; text: root.t("Open updates"); onClicked: { launcher.run("tuxdex --page update"); root.expanded = false } }
-                TuxButton { text: root.checking ? root.t("Checking \u2026") : root.t("Check now"); onClicked: root.checkNow() }
-            }
             Text {
                 visible: !root.toast
                 // Shows which widget code is really loaded – Plasma keeps old QML until plasmashell restarts
