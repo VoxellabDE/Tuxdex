@@ -732,7 +732,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.21.0"
+APP_VERSION = "1.21.1"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -7554,6 +7554,24 @@ def parse_lpstat_printers(text):
     return printers, default
 
 
+def parse_lpstat_accepting(text):
+    """`LC_ALL=C lpstat -a` → {Drucker: nimmt Aufträge an}."""
+    out = {}
+    for line in (text or "").splitlines():
+        m = re.match(r"^(\S+) (not accepting|accepting) requests", line)
+        if m:
+            out[m.group(1)] = m.group(2) == "accepting"
+    return out
+
+
+def printer_description_cmd(name, text):
+    """`lpadmin -p NAME -D TEXT` (Anzeigename, den Browser und Druckdialoge zeigen) – None bei ungültigen Angaben."""
+    text = (text or "").strip()
+    if not _QUEUE_NAME.match(name or "") or not text or len(text) > 80 or re.search(r"[\x00-\x1f\x7f]", text):
+        return None
+    return ["lpadmin", "-p", name, "-D", text]
+
+
 def parse_lpinfo_devices(text, ippfind=""):
     """`lpinfo -v` (+ ippfind-Zeilen) → [{uri, label, kind}] – ohne die generischen Platzhalter-Backends."""
     out, seen = [], set()
@@ -7837,6 +7855,44 @@ def render_report_pdf(path, kind, printer="", paper="A4", sysinfo=None, netinfo=
     return path
 
 
+class PrinterRenameDialog(QDialog):
+    """Drucker umbenennen: Anzeigename (einfach, reicht für Browser/Druckdialoge) oder auch den Systemnamen."""
+
+    def __init__(self, parent, current):
+        super().__init__(parent)
+        self.setWindowTitle("Drucker umbenennen")
+        self.new_name, self.system_name = "", False
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(28, 24, 28, 20)
+        lay.setSpacing(10)
+        spacer = QWidget()
+        spacer.setFixedSize(480, 0)
+        lay.addWidget(spacer)
+        lay.addWidget(Label("Drucker umbenennen", "DialogTitle"))
+        self.edit = LineEdit(current, "Neuer Name")
+        lay.addLayout(Field("Neuer Name", self.edit))
+        self.cb = QCheckBox("Auch den Systemnamen ändern (Warteschlange wird neu angelegt)")
+        lay.addWidget(self.cb)
+        self.note = Label("Standard: nur der Anzeigename ändert sich – so heißt der Drucker im Druckdialog. Der "
+                          "Systemname erlaubt nur Buchstaben, Zahlen, _ und -.", "Muted", wrap=True)
+        lay.addWidget(self.note)
+        btns = QHBoxLayout()
+        btns.addStretch(1)
+        btns.addWidget(Button("Abbrechen", "ghost", self.reject))
+        btns.addWidget(Button("Umbenennen", "primary", self.go))
+        lay.addLayout(btns)
+
+    def go(self):
+        name = self.edit.text().strip()
+        if not name:
+            return
+        if self.cb.isChecked() and not _QUEUE_NAME.match(name):
+            self.note.setText(tr("Systemname: nur Buchstaben, Zahlen, _ und - (bis 60 Zeichen)."))
+            return
+        self.new_name, self.system_name = name, self.cb.isChecked()
+        self.accept()
+
+
 class PrinterAddDialog(QDialog):
     """Drucker hinzufügen: im Netzwerk/per USB suchen oder die Adresse eintippen, Treiber wählen."""
 
@@ -7967,11 +8023,15 @@ class DriversTab(Page):
         self.pm_list = QListWidget()
         self.pm_list.setMinimumHeight(110)
         pm.body.addWidget(self.pm_list)
+        pm.body.addWidget(Label("Fehlt ein Drucker im Druckdialog des Browsers? Dann muss er „bereit“ sein und Aufträge "
+                                "annehmen (kein ⚠) – „Pausieren / Fortsetzen“ stellt beides wieder her. Browser danach "
+                                "komplett beenden und neu öffnen. Der Name im Dialog ist der Anzeigename (siehe "
+                                "„Umbenennen“).", "Hint", wrap=True))
         row = QHBoxLayout()
         row.setSpacing(8)
         self.pm_buttons = {}
         for key, text, cb in (("add", "Drucker hinzufügen …", self.pm_add), ("default", "Als Standard", self.pm_default),
-                              ("toggle", "Pausieren / Fortsetzen", self.pm_toggle),
+                              ("rename", "Umbenennen …", self.pm_rename), ("toggle", "Pausieren / Fortsetzen", self.pm_toggle),
                               ("test", "Testseite", self.pm_test), ("cancel", "Aufträge abbrechen", self.pm_cancel),
                               ("remove", "Entfernen", self.pm_remove)):
             b = Button(text, "primary" if key == "add" else ("danger" if key == "remove" else "ghost"), cb)
@@ -8010,6 +8070,9 @@ class DriversTab(Page):
     def pm_refresh(self):
         def worker():
             printers, default = parse_lpstat_printers(_lp_out(["lpstat", "-p", "-d"]))
+            accepting = parse_lpstat_accepting(_lp_out(["lpstat", "-a"]))
+            for pr in printers:
+                pr["accepting"] = accepting.get(pr["name"], True)
             ui(lambda: self._pm_apply(printers, default))
         threading.Thread(target=worker, daemon=True).start()
 
@@ -8019,7 +8082,8 @@ class DriversTab(Page):
         self.pm_list.clear()
         for p in printers:
             it = QListWidgetItem(f"{p['name']}  ·  {tr(p['state'])}" + ("  ★ " + tr("Standard") if p["name"] == default
-                                                                     else ""))
+                                                                     else "")
+                                 + ("" if p.get("accepting", True) else "  ⚠ " + tr("nimmt keine Aufträge an")))
             it.setData(Qt.UserRole, p["name"])
             self.pm_list.addItem(it)
             if p["name"] == keep:
@@ -8034,7 +8098,8 @@ class DriversTab(Page):
         it = self.pm_list.currentItem()
         return it.data(Qt.UserRole) if it else None
 
-    def _pm_run(self, cmd, sudo, done_text):
+    def _pm_run(self, cmd, sudo, done_text, then=None):
+        """Befehl (und optional ein zweiter) ausführen, danach Listen neu lesen."""
         if self.busy or (sudo and not self.app.priv.ensure(self)):
             return
         self.busy = True
@@ -8044,8 +8109,56 @@ class DriversTab(Page):
             self.pm_refresh()
             self.pf_refresh()
             self.app.set_status(done_text)
-        run_sequence([{"cmd": cmd, "needs_sudo": sudo, "label": ("sudo " if sudo else "") + " ".join(cmd)}], self.log,
-                     on_all_done=done)
+        cmds = [cmd] + ([then] if then else [])
+        run_sequence([{"cmd": c, "needs_sudo": sudo, "label": ("sudo " if sudo else "") + " ".join(c)} for c in cmds],
+                     self.log, on_all_done=done)
+
+    def pm_rename(self):
+        n = self.pm_selected()
+        if not n:
+            return
+        dlg = PrinterRenameDialog(self, n)
+        if not (dlg.exec() and dlg.new_name):
+            return
+        if not dlg.system_name:                              # nur der Anzeigename (das zeigen Browser und Druckdialoge)
+            cmd = printer_description_cmd(n, dlg.new_name)
+            if cmd is None:
+                show_error(self, "Umbenennen", tr("Ungültiger Name (höchstens 80 Zeichen, keine Steuerzeichen)."))
+                return
+            self._pm_run(cmd, True, tr("Anzeigename geändert."))
+            return
+        self._pm_rename_queue(n, dlg.new_name)
+
+    def _pm_rename_queue(self, old, new):
+        """Echte Umbenennung: CUPS kann Warteschlangen nicht umbenennen – also neu anlegen (gleiche Adresse und, falls
+        vorhanden, derselbe Treiber), Standard übernehmen, alte entfernen."""
+        uri = self.pf_uris.get(old, "")
+        if not _QUEUE_NAME.match(new) or new in [p["name"] for p in self.pm_printers] or not _PRINTER_URI.match(uri):
+            show_error(self, "Umbenennen", tr("Der neue Name ist ungültig oder schon vergeben, oder die Adresse des "
+                                              "Druckers ist unbekannt. Lass das Häkchen beim Systemnamen weg."))
+            return
+        if self.busy or not self.app.priv.ensure(self):
+            return
+        self.busy = True
+        was_default = old == self.pm_default_name
+        ppd = f"/etc/cups/ppd/{old}.ppd"
+
+        def finish(ok):
+            self.busy = False
+            self.pm_refresh()
+            self.pf_refresh()
+            self.app.set_status(tr("Drucker umbenannt.") if ok else tr("Umbenennen fehlgeschlagen – der alte Drucker "
+                                                                       "bleibt."))
+
+        def create(have_ppd):
+            drv = ["-P", ppd] if have_ppd else ["-m", "everywhere"]
+            steps = [["lpadmin", "-p", new, "-E", "-v", uri] + drv]
+            if was_default:
+                steps.append(["lpadmin", "-d", new])
+            steps.append(["lpadmin", "-x", old])
+            run_sequence([{"cmd": c, "needs_sudo": True, "label": "sudo " + " ".join(c)} for c in steps], self.log,
+                         on_all_done=lambda: finish(True))
+        run_capture_async(["test", "-f", ppd], lambda rc, o, e: create(rc == 0), needs_sudo=True)
 
     def pm_add(self):
         dlg = PrinterAddDialog(self, [p["name"] for p in self.pm_printers])
@@ -8061,8 +8174,10 @@ class DriversTab(Page):
         n = self.pm_selected()
         p = next((x for x in self.pm_printers if x["name"] == n), None)
         if n and p:
-            self._pm_run(["cupsdisable" if p["enabled"] else "cupsenable", n], True,
-                         tr("Drucker pausiert.") if p["enabled"] else tr("Drucker läuft wieder."))
+            if p["enabled"] and p.get("accepting", True):
+                self._pm_run(["cupsdisable", n], True, tr("Drucker pausiert."))
+            else:                                            # fortsetzen: aktivieren UND Aufträge annehmen
+                self._pm_run(["cupsenable", n], True, tr("Drucker läuft wieder."), then=["cupsaccept", n])
 
     def pm_test(self):
         n = self.pm_selected()

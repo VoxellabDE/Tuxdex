@@ -986,3 +986,51 @@ def test_report_pdfs_render_and_print(tx, qapp, tmp_path, monkeypatch):
     finally:
         tab.deleteLater()
         _pump(qapp, 0.1)
+
+
+def test_printer_rename_and_accepting(tx, qapp, monkeypatch):
+    tx.set_language("de")
+    monkeypatch.setattr(tx, "hardware_facts", lambda: {"pci": [], "usb": [], "pac": set(), "kernel": "linux",
+                                                       "rfkill": {}, "bt_if": []})
+    outs = {"lpstat -p -d": "printer XP-342 is idle.  enabled since x\nsystem default destination: XP-342\n",
+            "lpstat -a": "XP-342 not accepting requests since x\n", "lpstat -e": "XP-342\n",
+            "lpstat -v": "device for XP-342: ipp://10.0.0.7/ipp/print\n"}
+    monkeypatch.setattr(tx, "_lp_out", lambda cmd: next((v for k, v in outs.items() if " ".join(cmd).startswith(k)), ""))
+    seqs = []
+    monkeypatch.setattr(tx, "run_sequence", lambda steps, log, on_all_done=None: seqs.append([s["cmd"] for s in steps]) or object())
+    monkeypatch.setattr(tx, "run_capture_async", lambda args, cb, needs_sudo=False, timeout=60: cb(0, "", ""))
+
+    class Priv:
+        def ensure(self, w):
+            return True
+
+    class App:
+        priv = Priv()
+
+        def set_status(self, t):
+            pass
+
+        def show_sys_updates(self, n, i):
+            pass
+    tab = tx.DriversTab(App())
+    try:
+        _pump(qapp, 0.6)
+        assert "nimmt keine Aufträge an" in tab.pm_list.item(0).text()
+        tab.pm_toggle()                                                 # Fortsetzen = aktivieren + Aufträge annehmen
+        assert seqs[-1] == [["cupsenable", "XP-342"], ["cupsaccept", "XP-342"]]
+        tab.busy = False
+        tab._pm_rename_queue("XP-342", "Buero")                          # echte Umbenennung: neu anlegen, Standard, alt weg
+        assert seqs[-1] == [["lpadmin", "-p", "Buero", "-E", "-v", "ipp://10.0.0.7/ipp/print", "-P", "/etc/cups/ppd/XP-342.ppd"],
+                            ["lpadmin", "-d", "Buero"], ["lpadmin", "-x", "XP-342"]]
+        tab.busy = False
+        dlg = tx.PrinterRenameDialog(tab, "XP-342")
+        dlg.edit.setText("Mein Drucker")
+        dlg.go()
+        assert dlg.new_name == "Mein Drucker" and not dlg.system_name
+        dlg.cb.setChecked(True)
+        dlg.go()
+        assert "Systemname" in dlg.note.text() and dlg.system_name is False        # Leerzeichen im Systemnamen abgelehnt
+        dlg.deleteLater()
+    finally:
+        tab.deleteLater()
+        _pump(qapp, 0.1)

@@ -2,6 +2,11 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.21.1
+
+- Neu (Drucker verwalten): **Umbenennen** – ändert den Anzeigenamen (den Browser und Druckdialoge zeigen) oder wahlweise den Systemnamen (die Warteschlange wird mit gleicher Adresse und gleichem Treiber neu angelegt, der Standard bleibt, die alte wird entfernt).
+- Neu: Die Druckerliste markiert Warteschlangen, die **keine Aufträge annehmen** (⚠) – solche Drucker fehlen im Druckdialog des Browsers. „Pausieren / Fortsetzen“ aktiviert den Drucker jetzt auch wieder für Aufträge.
+
 ## 1.21.0
 
 - Neu: **Tuxdex-Seiten zum Drucken** (Treiber → Drucker verwalten → „Seite drucken“): eine gestaltete **Tuxdex-Testseite** (Farbbalken CMYK/RGB, Verläufe, 21 Graustufen, Linien- und Rastertest, Schriftgrößen-Leiter, Sonderzeichen, Eckmarken, dazu Drucker- und Systeminfos), ein **Netzwerkbericht** (Schnittstellen, IPs, Gateway, DNS, Routen, offene Ports) und ein **Systembericht** (Hardware, Laufwerke, Pakete). Drucken oder als PDF-Vorschau öffnen. Die Testseite läuft durch den PDF-Filter (ghostscript) und hilft so auch bei der Ursachensuche für weiße Seiten – neuer Knopf „2b · Tuxdex-Testseite“ bei „Drucker reparieren“.

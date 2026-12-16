@@ -807,3 +807,11 @@ def test_printer_manager_parsers(tx):
     for bad in (("a b", "ipp://a/b", "everywhere"), ("HP", "file:///etc/passwd", "everywhere"),
                 ("HP", "ipp://a/b", "-o evil"), ("HP", "ipp://a/b", "drv:///x;rm")):
         assert tx.printer_add_cmd(*bad) is None
+
+
+def test_printer_accepting_and_description(tx):
+    assert tx.parse_lpstat_accepting("XP-342 accepting requests since Mon\nAlt not accepting requests since Tue - Paused\n") == {
+        "XP-342": True, "Alt": False}
+    assert tx.printer_description_cmd("XP-342", "Büro Drucker") == ["lpadmin", "-p", "XP-342", "-D", "Büro Drucker"]
+    for bad in (("a b", "x"), ("XP", ""), ("XP", "x" * 81), ("XP", "a\nb")):
+        assert tx.printer_description_cmd(*bad) is None

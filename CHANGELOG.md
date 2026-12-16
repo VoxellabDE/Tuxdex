@@ -2,6 +2,11 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.21.1
+
+- New (Manage printers): **Rename** – changes the display name (what browsers and print dialogs show) or, optionally, the system name (the queue is re-created with the same address and driver, the default is kept, the old one removed).
+- New: the printer list marks queues that are **not accepting jobs** (⚠) – such printers are missing in the browser's print dialog. “Pause / resume” now enables the printer *and* accepts jobs again.
+
 ## 1.21.0
 
 - New: **Tuxdex pages to print** (Drivers → Manage printers → “Print page”): a designed **Tuxdex test page** (colour bars CMYK/RGB, gradients, 21 gray steps, line and grid test, text-size ladder, special characters, corner marks, plus printer and system info), a **network report** (interfaces, IPs, gateway, DNS, routes, open ports) and a **system report** (hardware, drives, packages). Print or open as PDF preview. The test page goes through the PDF filter (ghostscript), so it also helps to find the cause of blank pages – new button “2b · Tuxdex test page” in “Repair printer”.
