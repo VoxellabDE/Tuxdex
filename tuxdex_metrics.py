@@ -347,6 +347,22 @@ def _autoupdate():
     return mod
 
 
+def tuxdex_settings(path="~/.config/tuxdex/settings.json"):
+    try:
+        with open(os.path.expanduser(path), encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def update_sources(settings=None):
+    """Quellen, die in Tuxdex unter „Quellen“ angehakt sind: {'pacman': bool, 'aur': bool, 'flatpak': bool} (Standard: alle)."""
+    st = tuxdex_settings() if settings is None else settings
+    saved = st.get("update_sources") if isinstance(st.get("update_sources"), dict) else {}
+    return {k: bool(saved.get(k, True)) for k in ("pacman", "aur", "flatpak")}
+
+
 def tuxdex_language(path="~/.config/tuxdex/settings.json"):
     """Sprache aus den Tuxdex-Einstellungen ('de' | 'en'), sonst leer (dann nimmt das Widget die Systemsprache)."""
     try:
@@ -357,9 +373,9 @@ def tuxdex_language(path="~/.config/tuxdex/settings.json"):
     return lang if lang in ("de", "en") else ""
 
 
-def aur_updates(run, have, au):
+def aur_updates(run, have, au, preferred=None):
     """AUR-Updates über paru/yay -Qua (nur Abfrage) → [(name, alt, neu)]; ohne Helfer oder bei Fehler leer."""
-    helper = next((h for h in ("paru", "yay") if have(h)), None)
+    helper = next((h for h in ([preferred] if preferred else []) + ["paru", "yay"] if have(h)), None)
     if not helper:
         return []
     try:
@@ -387,34 +403,39 @@ def flatpak_updates(run, have):
     return out
 
 
-def check_updates(run=subprocess.run, have=shutil.which, limit=300):
-    """Ausstehende Updates (pacman über `checkupdates`, dazu AUR und Flatpak; ändert nichts am System):
-    {time, count, pacman, aur, flatpak, kernel, major, items[{name, old, new, kind, source}], error}."""
+def check_updates(run=subprocess.run, have=shutil.which, limit=300, sources=None, settings=None):
+    """Ausstehende Updates der in Tuxdex angehakten Quellen (pacman über `checkupdates`, AUR, Flatpak; ändert nichts
+    am System): {time, count, pacman, aur, flatpak, kernel, major, items[{name, old, new, kind, source}], error}."""
+    st = tuxdex_settings() if settings is None else settings
+    src = update_sources(st) if sources is None else sources
     out = {"time": int(time.time()), "count": 0, "kernel": [], "major": [], "items": [], "error": None,
-           "lang": tuxdex_language()}
-    if not have("checkupdates"):
-        out["error"] = "checkupdates fehlt (Paket pacman-contrib)"
-        return out
-    try:
-        p = run(["checkupdates"], capture_output=True, text=True, timeout=180, env={**os.environ, "LC_ALL": "C"})
-    except (OSError, subprocess.SubprocessError) as e:
-        out["error"] = str(e)[:100]
-        return out
-    if p.returncode not in (0, 2):
-        out["error"] = (p.stderr or p.stdout or "Fehler").strip()[-100:]
-        return out
+           "lang": tuxdex_language(), "sources": src}
     au = _autoupdate()
-    for name, old, new in au.parse_update_list(p.stdout):
-        kind = au.classify_update(name, old, new)
-        out["count"] += 1
-        if kind == "system":
-            out["kernel"].append(name)
-        elif kind == "major":
-            out["major"].append(name)
-        if len(out["items"]) < limit:
-            out["items"].append({"name": name, "old": old, "new": new, "kind": kind, "source": "pacman"})
+    if src["pacman"]:
+        if not have("checkupdates"):
+            out["error"] = "checkupdates fehlt (Paket pacman-contrib)"
+            return out
+        try:
+            p = run(["checkupdates"], capture_output=True, text=True, timeout=180, env={**os.environ, "LC_ALL": "C"})
+        except (OSError, subprocess.SubprocessError) as e:
+            out["error"] = str(e)[:100]
+            return out
+        if p.returncode not in (0, 2):
+            out["error"] = (p.stderr or p.stdout or "Fehler").strip()[-100:]
+            return out
+        for name, old, new in au.parse_update_list(p.stdout):
+            kind = au.classify_update(name, old, new)
+            out["count"] += 1
+            if kind == "system":
+                out["kernel"].append(name)
+            elif kind == "major":
+                out["major"].append(name)
+            if len(out["items"]) < limit:
+                out["items"].append({"name": name, "old": old, "new": new, "kind": kind, "source": "pacman"})
     out["pacman"] = out["count"]
-    for source, entries in (("aur", aur_updates(run, have, au)), ("flatpak", flatpak_updates(run, have))):
+    extra = (("aur", lambda: aur_updates(run, have, au, st.get("aur_helper"))), ("flatpak", lambda: flatpak_updates(run, have)))
+    for source, fetch in extra:
+        entries = fetch() if src[source] else []
         out[source] = len(entries)
         out["count"] += len(entries)
         for name, old, new in entries:

@@ -208,3 +208,25 @@ def test_check_updates_counts_aur_and_flatpak(mt):
     # ohne Helfer/flatpak bleibt es beim Pacman-Wert
     r = mt.check_updates(run=run, have=lambda n: "/usr/bin/checkupdates" if n == "checkupdates" else None)
     assert r["count"] == 1 and r["aur"] == 0 and r["flatpak"] == 0
+
+
+def test_check_updates_respects_selected_sources(mt):
+    import types
+    calls = []
+
+    def run(cmd, **kw):
+        calls.append(cmd[0])
+        if cmd[0] == "checkupdates":
+            return types.SimpleNamespace(returncode=2, stdout="linux 6.1-1 -> 6.2-1\n", stderr="")
+        if cmd[0] in ("paru", "yay"):
+            return types.SimpleNamespace(returncode=0, stdout="yay 13.0-1 -> 13.1-1\n", stderr="")
+        return types.SimpleNamespace(returncode=0, stdout="org.x.Y\t1\n", stderr="")
+    have = lambda n: "/usr/bin/" + n                              # noqa: E731
+    st = {"update_sources": {"pacman": True, "aur": False, "flatpak": True}}
+    r = mt.check_updates(run=run, have=have, settings=st)
+    assert (r["pacman"], r["aur"], r["flatpak"], r["count"]) == (1, 0, 1, 2)
+    assert "paru" not in calls and "yay" not in calls              # abgewählte Quelle wird gar nicht abgefragt
+    calls.clear()
+    r = mt.check_updates(run=run, have=have, settings={"update_sources": {"pacman": False, "aur": False, "flatpak": True}})
+    assert r["count"] == 1 and "checkupdates" not in calls
+    assert mt.update_sources({}) == {"pacman": True, "aur": True, "flatpak": True}

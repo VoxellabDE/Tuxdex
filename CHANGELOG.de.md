@@ -2,6 +2,10 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.27.12
+
+- Das Update-Widget **übernimmt die in Tuxdex angehakten Quellen** (Updates → Quellen): abgewählte Quellen (z. B. AUR) werden nicht abgefragt, gezählt oder aufgelistet. Die Änderung gilt ab der nächsten Prüfung („Jetzt prüfen“ oder Intervall); der in Tuxdex gewählte AUR-Helper wird verwendet.
+
 ## 1.27.11
 
 - Update-Widget-Popup: die **Knöpfe stehen jetzt oben** (direkt unter der Überschrift) und können unten nicht mehr abgeschnitten werden; die Liste zeigt 8 Zeilen und scrollt.

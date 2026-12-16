@@ -474,7 +474,7 @@ PlasmoidItem {
                 Chip { visible: root.nMajor > 0; tint: root.cMajor; label: root.nMajor + " " + root.t("major") }
                 Chip { tint: root.cNormal; label: root.nNormal + " " + root.t("normal") }
                 Chip { visible: root.nKernel > 0; tint: root.ink; label: root.t("\u27f3 reboot needed") }
-                Chip { tint: root.ink; label: "Pacman " + (root.u.pacman !== undefined ? root.u.pacman : root.count) }
+                Chip { visible: root.u.sources ? root.u.sources.pacman : true; tint: root.ink; label: "Pacman " + (root.u.pacman !== undefined ? root.u.pacman : root.count) }
                 Chip { visible: (root.u.aur || 0) > 0; tint: root.ink; label: "AUR " + root.u.aur }
                 Chip { visible: (root.u.flatpak || 0) > 0; tint: root.ink; label: "Flatpak " + root.u.flatpak }
             }
