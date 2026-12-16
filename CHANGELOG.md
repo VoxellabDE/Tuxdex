@@ -2,6 +2,11 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.27.6
+
+- Update widget: **“Check now” works again** (the engine did not re-run an unchanged command) and shows “Checking …” while it runs.
+- “Open updates” / “Update now” from the widget land on the **Updates page** even when the setup assistant or a language switch happens first (previously the dashboard).
+
 ## 1.27.5
 
 - Installing the suggestions from the setup assistant now shows a **progress bar in the bottom bar** with “Installing: 3 of 12” (pacman packages incl. dependencies, then Flatpaks one by one).

@@ -73,9 +73,13 @@ PlasmoidItem {
         }
     }
 
+    // The executable engine does not re-run an unchanged command, so every manual check gets a unique (shell-comment) suffix
+    property int checkSeq: 0
+    property bool checking: false
     function checkNow() {
-        checker.connectedSources = []
-        checker.connectedSources = [root.command]
+        checking = true
+        checkSeq++
+        checker.connectedSources = [root.command + " #" + checkSeq]
     }
 
     onExpandedChanged: {
@@ -92,6 +96,7 @@ PlasmoidItem {
         interval: Plasmoid.configuration.interval * 60000
         onNewData: function (source, data) {
             var parsed
+            if (data["exit code"] !== undefined) root.checking = false
             try {
                 parsed = JSON.parse(String(data["stdout"] || ""))
             } catch (e) {
@@ -493,7 +498,7 @@ PlasmoidItem {
                 spacing: 8
                 TuxButton { visible: root.count > 0; primary: true; text: "Update now"; onClicked: { launcher.run("tuxdex --update-now"); root.expanded = false } }
                 TuxButton { primary: root.count === 0; text: "Open updates"; onClicked: { launcher.run("tuxdex --page update"); root.expanded = false } }
-                TuxButton { text: "Check now"; onClicked: root.checkNow() }
+                TuxButton { text: root.checking ? "Checking \u2026" : "Check now"; onClicked: root.checkNow() }
                 Item { Layout.fillWidth: true }
                 Text {
                     // Shows which widget code is really loaded – Plasma keeps old QML until plasmashell restarts

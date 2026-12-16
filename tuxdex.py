@@ -745,7 +745,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.27.5"
+APP_VERSION = "1.27.6"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -25424,6 +25424,8 @@ class MainWindow(QWidget):
                 self.open_module("windows")                     # die Installation läuft im Hintergrund weiter
         else:
             save_settings({"setup_done": True})
+        if getattr(self, "_start_page", None):
+            self.open_module(self._start_page)                  # z. B. vom Update-Widget angefordert; bleibt beim Sprachwechsel erhalten
         if want in ("de", "en") and want != self._lang_at_start():
             QTimer.singleShot(0, lambda: self.switch_language(want))   # Hauptfenster in der gewählten Sprache neu aufbauen
 
@@ -25552,10 +25554,12 @@ def main():
     win.setFocusPolicy(Qt.ClickFocus)
     win.show()
     win.setFocus()
-    if (first_run or not load_settings().get("setup_done")) and not os.environ.get("TUXDEX_TESTING"):
-        QTimer.singleShot(500, win.run_first_setup)          # Profil wählen: Minimal / Normal / Experte / Personalisiert
     page, now = start_request(sys.argv[1:])
-    if page and not os.environ.get("TUXDEX_TESTING"):
+    win._start_page = page
+    setup_needed = (first_run or not load_settings().get("setup_done")) and not os.environ.get("TUXDEX_TESTING")
+    if setup_needed:
+        QTimer.singleShot(500, win.run_first_setup)          # danach springt run_first_setup zur gewünschten Seite
+    elif page and not os.environ.get("TUXDEX_TESTING"):
         QTimer.singleShot(400, lambda: win.open_module(page))
         if now:
             QTimer.singleShot(1800, lambda: win.page("update").start_update())

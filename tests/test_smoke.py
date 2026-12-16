@@ -1417,3 +1417,24 @@ def test_setup_install_selection_reports_progress(tx, qapp, tmp_path, monkeypatc
     assert jobs[-1] == (6, 7)
     captured["done"]()
     assert jobs[-1] == "hide"
+
+
+def test_first_setup_then_opens_requested_page(tx, qapp, tmp_path, monkeypatch):
+    monkeypatch.setattr(tx, "SETTINGS_FILE", str(tmp_path / "s.json"))
+    monkeypatch.setattr(tx, "ask_language", lambda parent: "en")
+
+    class Dlg:
+        profile = None
+
+        def __init__(self, parent):
+            pass
+
+        def exec(self):
+            pass
+    monkeypatch.setattr(tx, "SetupWizard", Dlg)
+    opened = []
+    win = tx.MainWindow.__new__(tx.MainWindow)
+    win._win_lang, win._start_page = "en", "update"
+    win.open_module = opened.append
+    tx.MainWindow.run_first_setup(win)
+    assert opened == ["update"]              # Widget-Wunsch geht nach dem Assistenten nicht verloren
