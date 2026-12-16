@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import os
+import re
 
 import pytest
 
@@ -75,6 +76,8 @@ def test_collect_is_json_and_handles_missing_hardware(mt, tmp_path):
 def test_widget_files_are_valid_and_packaged(prefix, plugin_id):
     meta = json.load(open(os.path.join(ROOT, f"tuxdex-{prefix}-metadata.json")))
     assert meta["KPlugin"]["Id"] == plugin_id and meta["KPackageStructure"] == "Plasma/Applet"
+    app_ver = re.search(r'^APP_VERSION = "([\d.]+)"', open(os.path.join(ROOT, "tuxdex.py"), encoding="utf-8").read(), re.M).group(1)
+    assert meta["KPlugin"]["Version"] == app_ver                         # das Widget zeigt diese Version an
     import xml.dom.minidom
     dom = xml.dom.minidom.parse(os.path.join(ROOT, f"tuxdex-{prefix}-main.xml"))
     entries = {e.getAttribute("name") for e in dom.getElementsByTagName("entry")}

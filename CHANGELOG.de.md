@@ -2,6 +2,10 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.24.1
+
+- Geändert (Plasma-Widget „Tuxdex Updates“): Die Ring-Spur folgt jetzt der Textfarbe der Leiste (auf hellen und dunklen Leisten sichtbar). Die Hover-Karte zeigt die geladene Widget-Version („widget 1.24.1“) – Plasma behält altes QML im Speicher, bis `plasmashell` neu gestartet wird; so sieht man sofort, ob das neue Design wirklich aktiv ist. `tools/release.py bump` zieht die Widget-Versionen jetzt mit der App-Version nach.
+
 ## 1.24.0
 
 - Geändert (Plasma-Widget „Tuxdex Updates“): neuer **Ring** in der Leiste – ein dicker Ring mit dunkler Mitte und der Zahl darin, in Bögen wie in der App geteilt: **Kernel/System gelb, Hauptversions-Sprünge rot, alles andere türkis** (wichtige Bögen haben eine Mindestlänge, damit ein einzelner Kernel unter vielen Updates sichtbar bleibt).

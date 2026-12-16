@@ -2,6 +2,10 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.24.1
+
+- Changed (Plasma widget “Tuxdex Updates”): the ring track now follows the panel's text colour (visible on light and dark panels). The hover card shows the loaded widget version (“widget 1.24.1”) – Plasma keeps the old QML in memory until `plasmashell` is restarted, so this shows at a glance whether the new design is really active. `tools/release.py bump` now keeps the widget versions in sync with the app version.
+
 ## 1.24.0
 
 - Changed (Plasma widget “Tuxdex Updates”): new **ring** in the panel – a thick ring with a dark centre and the number inside, split into arcs like in the app: **kernel/system yellow, major jumps red, everything else teal** (important arcs get a minimum length so a single kernel among many updates stays visible).

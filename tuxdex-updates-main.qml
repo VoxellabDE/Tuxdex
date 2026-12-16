@@ -148,6 +148,7 @@ PlasmoidItem {
         property color normalColor: "teal"
         property color toneColor: "white"
         property color centerColor: "black"
+        property color trackColor: "gray"
         property bool failed: false
 
         onTotalChanged: cv.requestPaint()
@@ -173,7 +174,7 @@ PlasmoidItem {
                 ctx.fill()
                 // track
                 ctx.lineWidth = lw
-                ctx.strokeStyle = Qt.rgba(1, 1, 1, 0.12)
+                ctx.strokeStyle = Qt.rgba(ringItem.trackColor.r, ringItem.trackColor.g, ringItem.trackColor.b, 0.28)
                 ctx.beginPath()
                 ctx.arc(c, c, r, 0, 2 * Math.PI)
                 ctx.stroke()
@@ -271,6 +272,7 @@ PlasmoidItem {
             normalColor: root.cNormal
             toneColor: root.count === 0 ? Kirigami.Theme.textColor : root.tone
             centerColor: Kirigami.Theme.backgroundColor
+            trackColor: Kirigami.Theme.textColor
             failed: !!root.u.error
         }
         MouseArea {
@@ -324,6 +326,7 @@ PlasmoidItem {
                     normalColor: root.cNormal
                     toneColor: root.tone
                     centerColor: Kirigami.Theme.backgroundColor
+                    trackColor: Kirigami.Theme.textColor
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -399,6 +402,12 @@ PlasmoidItem {
                     text: "checked " + root.ago(root.u.time)
                     opacity: 0.6
                 }
+            }
+            PlasmaComponents.Label {
+                // Shows which widget code is really loaded – Plasma keeps old QML until plasmashell restarts
+                text: "widget " + (Plasmoid.metaData ? Plasmoid.metaData.version : "?")
+                opacity: 0.45
+                font.pixelSize: Kirigami.Theme.defaultFont.pixelSize * 0.8
             }
             PlasmaComponents.Label {
                 text: root.headline

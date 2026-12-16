@@ -104,6 +104,9 @@ def bump(ver, stable):
     code = read("tuxdex.py")
     write("tuxdex.py", re.sub(r'^APP_VERSION = "[\w.-]+"', f'APP_VERSION = "{ver}"', code, count=1, flags=re.M))
     write("PKGBUILD", re.sub(r"^pkgver=.+$", f"pkgver={ver}", read("PKGBUILD"), count=1, flags=re.M))
+    for name in sorted(os.listdir(ROOT)):                    # Plasma-Widgets zeigen ihre Version (Hilfe bei veraltetem Cache)
+        if re.fullmatch(r"tuxdex-[a-z]+-metadata\.json", name):
+            write(name, re.sub(r'("Version":\s*")[^"]*(")', lambda m: m.group(1) + ver + m.group(2), read(name), count=1))
     for name in READMES:
         write(name, BADGE_RE.sub(lambda m: m.group(1) + ver + ("" if stable else "--beta") + m.group(4),
                                  read(name), count=1))
