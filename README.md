@@ -249,7 +249,7 @@ Examples (backup on 27 Sep 2026 at 10:15):
 
 ## Dependencies
 
-**Required** (`makepkg -si` installs them automatically): `python`, `pyside6`, `qt6-svg`, `sudo`, `util-linux`, `iproute2`, `pciutils`, `hwdata`, `pacman-contrib`, `ttf-ibm-plex`, `rsync`
+**Required** (`makepkg -si` installs them automatically): `python`, `pyside6`, `qt6-svg`, `sudo`, `util-linux`, `iproute2`, `pciutils`, `hwdata`, `pacman-contrib`, `ttf-ibm-plex`, `rsync`, `python-pyte`
 
 **Optional**, depending on the features you use. Tuxdex also runs without these packages – if one is missing, only the matching area is inactive. Tuxdex doesn't install ClamAV and Mullvad itself; install them yourself if you want to use them.
 
