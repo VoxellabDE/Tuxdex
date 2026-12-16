@@ -17,7 +17,7 @@ PlasmoidItem {
     readonly property string summary: u.error ? u.error
         : (count === 0 ? "System is up to date" : count + (count === 1 ? " update available" : " updates available"))
 
-    Plasmoid.icon: "preferences-desktop-notification-bell"
+    Plasmoid.icon: "software-update-available"
     toolTipMainText: "Tuxdex Updates"
     toolTipSubText: summary
 
@@ -31,8 +31,7 @@ PlasmoidItem {
                 var parsed = JSON.parse(data["stdout"])
                 root.u = parsed
                 if (Plasmoid.configuration.notify && parsed.count > root.lastCount) {
-                    launcher.run("notify-send -a Tuxdex -i software-update-available 'Tuxdex' '"
-                                 + parsed.count + " updates available'")
+                    root.notifyUpdates(parsed)
                 }
                 root.lastCount = parsed.count
             } catch (e) {
@@ -46,7 +45,36 @@ PlasmoidItem {
         id: launcher
         engine: "executable"
         function run(cmd) { connectSource(cmd) }
-        onNewData: function (source, data) { disconnectSource(source) }
+        onNewData: function (source, data) {
+            disconnectSource(source)
+            var picked = String(data["stdout"] || "").trim()          // notify-send prints the clicked action
+            if (picked === "open") launcher.run("tuxdex")
+            else if (picked === "news") launcher.run("xdg-open https://archlinux.org/news/")
+        }
+    }
+
+    // Plain text only: package names/versions can never break out of the quoted shell argument
+    function clean(t) { return String(t).replace(/[^A-Za-z0-9@._+:~ \u2192,-]/g, "") }
+
+    // Notification "B": important updates get a red/urgent message with the list, a reboot hint and action buttons
+    function notifyUpdates(u) {
+        var kernel = (u.kernel || []).length > 0
+        var major = (u.major || []).length > 0
+        var important = kernel || major
+        var title = kernel ? "Kernel update included - reboot needed"
+                  : (major ? "Major update included" : u.count + (u.count === 1 ? " update available" : " updates available"))
+        var lines = (u.items || []).filter(function (i) { return important ? i.kind : true }).slice(0, 4)
+            .map(function (i) { return clean(i.name) + "  " + clean(i.old) + " \u2192 " + clean(i.new) })
+        var rest = u.count - lines.length
+        if (rest > 0) lines.push("+ " + rest + " more")
+        if (important) lines.push("Read the Arch news before updating.")
+        var body = lines.join("\n")
+        var base = "notify-send -a Tuxdex -i " + (important ? "software-update-urgent" : "software-update-available")
+                 + " -u " + (important ? "critical" : "normal") + " "
+        var actions = "-A open='Open selection'" + (important ? " -A news='Arch news'" : "") + " -A later='Later' "
+        var text = "'" + clean(title) + "' '" + body + "'"
+        // Actions need a recent libnotify; fall back to a plain message if notify-send does not know -A
+        launcher.run(base + actions + text + " || " + base + text)
     }
 
     function checkNow() {
@@ -56,8 +84,10 @@ PlasmoidItem {
 
     compactRepresentation: Item {
         id: compact
-        // As large as the panel allows (a square), never smaller than a normal tray icon
+        // A ring with the number of waiting updates inside; as large as the panel allows
         readonly property real side: Math.max(height, Kirigami.Units.iconSizes.medium)
+        readonly property color tone: root.count === 0 ? Kirigami.Theme.textColor
+            : (root.important ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.highlightColor)
         implicitWidth: side
         implicitHeight: side
         Layout.fillHeight: true
@@ -65,31 +95,24 @@ PlasmoidItem {
         Layout.preferredWidth: side
         Layout.minimumHeight: Kirigami.Units.iconSizes.medium
 
-        Kirigami.Icon {
-            anchors.centerIn: parent
-            width: Math.min(parent.width, parent.height) * 0.92
-            height: width
-            source: Qt.resolvedUrl("bell.svg")
-            isMask: true
-            color: root.count > 0 ? (root.important ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.highlightColor)
-                                  : Kirigami.Theme.textColor
-            opacity: root.count > 0 ? 1.0 : 0.7
-        }
         Rectangle {
-            visible: Plasmoid.configuration.showBadge && root.count > 0
-            anchors.right: parent.right
-            anchors.top: parent.top
-            width: Math.max(height, badgeText.implicitWidth + 6)
-            height: Math.max(compact.side * 0.42, 12)
-            radius: height / 2
-            color: root.important ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.highlightColor
+            id: ring
+            anchors.centerIn: parent
+            width: Math.min(parent.width, parent.height) * 0.9
+            height: width
+            radius: width / 2
+            color: root.count > 0 ? Qt.rgba(tone.r, tone.g, tone.b, 0.16) : "transparent"
+            border.width: Math.max(2, width * 0.09)
+            border.color: tone
+            opacity: root.count === 0 ? 0.7 : 1.0
+
             Text {
-                id: badgeText
                 anchors.centerIn: parent
-                text: root.count > 99 ? "99+" : root.count
-                color: Kirigami.Theme.highlightedTextColor
-                font.pixelSize: parent.height * 0.72
+                text: root.u.error ? "!" : (root.count > 99 ? "99+" : root.count)
+                color: compact.tone
                 font.bold: true
+                font.family: "monospace"
+                font.pixelSize: ring.width * (text.length >= 3 ? 0.34 : (text.length === 2 ? 0.44 : 0.56))
             }
         }
         MouseArea {

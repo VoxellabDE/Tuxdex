@@ -2,6 +2,11 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.22.1
+
+- Changed (Plasma widget “Tuxdex Updates”): the panel icon is now a **ring with the number** of waiting updates inside (blue/teal normally, red when kernel/system/major updates are among them, dimmed at 0, `!` on error) instead of a bell.
+- New: **notification design B** for new updates – a short title (“N updates available”, or in red “Kernel update included - reboot needed” / “Major update included” for important ones), the package list with old → new versions, a hint to read the Arch news, and action buttons “Open selection”, “Arch news”, “Later”. Needs a recent `libnotify`; otherwise a plain message is shown.
+
 ## 1.22.0
 
 - New: **Printer module** (own tile). Moved here from Drivers: print system, manage printers (add, rename, default, pause, test page, jobs, paper size, remove), repair (error search, test page, driverless queue, rollback) and the Tuxdex pages. Drivers keeps graphics, Wi-Fi, Bluetooth and the print-system check.

@@ -2,6 +2,11 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.22.1
+
+- Geändert (Plasma-Widget „Tuxdex Updates“): Das Symbol in der Leiste ist jetzt ein **Ring mit der Anzahl** der wartenden Updates darin (normal blau/türkis, rot bei Kernel/System/Hauptversion, gedimmt bei 0, `!` bei Fehler) statt einer Glocke.
+- Neu: **Benachrichtigung im Design B** bei neuen Updates – kurzer Titel („N Updates verfügbar“, bei Wichtigem in Rot „Kernel update included - reboot needed“ / „Major update included“), Paketliste mit alt → neu, Hinweis auf die Arch-News und die Knöpfe „Open selection“, „Arch news“, „Later“. Braucht ein aktuelles `libnotify`; sonst erscheint eine einfache Meldung.
+
 ## 1.22.0
 
 - Neu: **Drucker-Modul** (eigene Kachel). Hierher verschoben aus Treiber: Drucksystem, Drucker verwalten (hinzufügen, umbenennen, Standard, pausieren, Testseite, Aufträge, Papierformat, entfernen), Reparatur (Fehlersuche, Testseite, treiberlose Warteschlange, Rollback) und die Tuxdex-Seiten. Treiber behält Grafik, WLAN, Bluetooth und die Prüfung des Drucksystems.
