@@ -2,6 +2,13 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.27.0
+
+- Neu: **ISO-Builder** (eigenes Modul, standardmäßig aus – unter Einstellungen → Module aktivieren): Stelle dir per Klick deine eigene Arch-Linux-Live-ISO (archiso) zusammen – Kernel (linux/lts/zen/hardened), Desktop (Plasma, GNOME, Xfce, Cinnamon, LXQt, i3, Hyprland oder nur Konsole), Software-Gruppen (Browser, Office, Entwicklung, Medien, Rettungswerkzeuge, Netzwerk-Werkzeuge, Schriften, Firmware …), eigene Pakete, Shell, Kompression, nur UEFI.
+- **Vorkonfigurierte Zugänge**: Rechnername, Sprache, Tastatur, Zeitzone, Benutzer mit Passwort und sudo, Root-Passwort, Auto-Anmeldung, SSH (mit öffentlichem Schlüssel) und **WLAN-Netze** (iwd- und NetworkManager-Profile, auch versteckte). Passwörter landen nur als SHA-512-Hash in der ISO und werden von Tuxdex nie gespeichert; WLAN-Schlüssel müssen im Klartext ins Abbild (Modus 600) – die Hinweise warnen davor, so eine ISO weiterzugeben.
+- Laufende **Hinweise** bei der Auswahl (geschätzte Größe und freier Platz, schwache Passwörter, riskante Optionen, fehlendes archiso) und ein Experten-Export des Profilordners. Gebaut wird mit `mkarchiso` direkt in der App; das temporäre Profil mit den Geheimnissen wird danach gelöscht.
+- Neue Datei `tuxdex_iso.py`; optionale Abhängigkeit `archiso`.
+
 ## 1.26.0
 
 - Neu: **Konsole** (eigenes Modul, im Profil „Experte“ / auf Wunsch): ein eingebautes Terminal für den Linux-Alltag – echte Shell in einem Pseudo-Terminal mit Farben (256 + True Color), fett/kursiv/unterstrichen, Verlauf, Auswahl und Kopieren (Strg+Umschalt+C / V, Mittelklick), Mausrad, Größenanpassung und Cursortasten-Modi.

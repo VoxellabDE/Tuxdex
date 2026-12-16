@@ -2,6 +2,13 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.27.0
+
+- New: **ISO builder** (own module, off by default – enable under Settings → Modules): click together your own Arch Linux live ISO (archiso) – kernel (linux/lts/zen/hardened), desktop (Plasma, GNOME, Xfce, Cinnamon, LXQt, i3, Hyprland or console only), software groups (browser, office, development, media, rescue tools, network tools, fonts, firmware …), own packages, shell, compression, UEFI-only.
+- **Preconfigured logins**: hostname, language, keyboard, time zone, user with password and sudo, root password, auto-login, SSH (with public key) and **Wi-Fi networks** (iwd and NetworkManager profiles, also hidden ones). Passwords go into the image only as SHA-512 hashes and are never stored by Tuxdex; Wi-Fi keys must be plain text in the image (mode 600), so the hints warn against sharing such an ISO.
+- Live **hints** while you choose (estimated size and free space, weak passwords, risky options, missing archiso) and an expert export of the profile folder. Build runs with `mkarchiso` inside the app; the temporary profile with secrets is deleted afterwards.
+- New file `tuxdex_iso.py`; optional dependency `archiso`.
+
 ## 1.26.0
 
 - New: **Console** (own module, in the Expert profile / on request): a built-in terminal for everyday Linux use – real shell in a pseudo-terminal with colours (256 + true colour), bold/italic/underline, scrollback, selection and copy (Ctrl+Shift+C / V, middle-click), mouse wheel, resizing and cursor-key modes.

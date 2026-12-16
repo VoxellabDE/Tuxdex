@@ -1327,3 +1327,29 @@ def test_terminal_runs_a_real_shell_and_saves_sessions(tx, qapp, tmp_path, monke
             v.close_session()
         tab.deleteLater()
         _pump(qapp, 0.1)
+
+
+def test_iso_builder_tab_builds_profile_without_saving_secrets(tx, qapp, tmp_path, monkeypatch):
+    tx.set_language("de")
+    monkeypatch.setattr(tx, "SETTINGS_FILE", str(tmp_path / "s.json"))
+
+    class App:
+        class priv:
+            @staticmethod
+            def ensure(w):
+                return True
+    tab = tx.IsoBuilderTab(App())
+    tab.e_user.setText("max")
+    tab.e_pw.setText("Geheimes-Passwort-1")
+    tab.add_wifi("Heim", "wlanschluessel1")
+    cfg = tab.collect()
+    assert cfg["wifi"][0]["psk"] == "wlanschluessel1" and cfg["username"] == "max"
+    tab.refresh_hints()
+    assert "Klartext" in tab.hint_lab.text()
+    tab.save_config(tab.lib.normalize(cfg)[0])
+    saved = open(str(tmp_path / "s.json")).read()
+    assert "Geheimes" not in saved and "wlanschluessel1" not in saved and "Heim" in saved
+    tab.c_desk.setCurrentIndex(tab.c_desk.findData("xfce"))
+    assert tab.collect()["desktop"] == "xfce"
+    tab._remove_wifi(tab.wifi_rows[0])
+    assert tab.collect()["wifi"] == []

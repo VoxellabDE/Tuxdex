@@ -623,6 +623,7 @@ MODULES = [
     ("swap", "Swap", "#6cc56f"),
     ("tasks", "Taskmanager", "#b5d86b"),
     ("terminal", "Konsole", "#7dcfff"),
+    ("isobuilder", "ISO-Builder", "#f2cd6e"),
     ("fans", "Lüfter", "#6ec6e8"),
     ("antivirus", "Antivirus", "#a98bf0"),
     ("network", "Netzwerk", "#4fc3f7"),
@@ -650,6 +651,7 @@ MODULE_INFO = {
     "swap": "Auslagerungsspeicher (Swapfile, zram) einrichten. Für Fortgeschrittene.",
     "tasks": "Laufende Programme, Leistung, Autostart und Bootzeit.",
     "terminal": "Eingebaute Konsole mit Tabs, Themes, eigenen Farben, Hintergrundbild und speicherbaren Sitzungen.",
+    "isobuilder": "Eigene Arch-Linux-Live-ISO zusammenklicken: Desktop, Programme, Benutzer, WLAN – mit Hinweisen.",
     "fans": "Lüfterdrehzahlen und Temperaturen ansehen, Lüfter fest einstellen oder eine eigene Lüfterkurve festlegen.",
     "antivirus": "ClamAV-Virenscanner. Auf Linux-Desktops wenig nützlich – vor allem für Server und "
                  "Dateien, die an Windows-Rechner weitergehen.",
@@ -680,6 +682,7 @@ MODULE_ICONS = {key: _ICON_WRAP % body for key, body in {
     "swap": '<path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/>',
     "tasks": '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
     "terminal": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/>',
+    "isobuilder": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3v3M21 12h-3"/>',
     "fans": '<circle cx="12" cy="12" r="1.8"/><path d="M12 10.2C11 6 12 3 14.5 3.5s2 4.3-.8 6.4M13.8 12c4-1.4 7-.4 7 2.2s-4 3-6.6 1M12 13.8c1 4.2 0 7.2-2.5 6.7s-2-4.3.8-6.4M10.2 12c-4 1.4-7 .4-7-2.2s4-3 6.6-1"/>',
     "antivirus": '<path d="M9 8a3 3 0 0 1 6 0v1H9z"/><rect x="8" y="9" width="8" height="10" rx="4"/>'
                  '<path d="M4 11l4 1M20 11l-4 1M4 17l4-1M20 17l-4-1M12 9v10M9 5L7.5 3.5M15 5l1.5-1.5"/>',
@@ -688,7 +691,7 @@ MODULE_ICONS = {key: _ICON_WRAP % body for key, body in {
     "users": '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',
 }.items()}
 MODULES_CORE = {"update"}
-MODULES_OFF_BY_DEFAULT = {"swap", "antivirus", "users", "terminal"}
+MODULES_OFF_BY_DEFAULT = {"swap", "antivirus", "users", "terminal", "isobuilder"}
 
 
 def nav_mode(settings=None):
@@ -742,7 +745,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.26.0"
+APP_VERSION = "1.27.0"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -19747,7 +19750,7 @@ DEFAULT_REPO = "VoxellabDE/Tuxdex"   # GitHub-Repository für Updates (in den Ei
 DEFAULT_BRANCH = "main"
 
 # Dateien, die im selben Ordner wie tuxdex.py liegen müssen (das Paket installiert sie nach /usr/lib/tuxdex)
-SCRIPT_SIBLINGS = ("tuxdex_i18n.py", "tuxdex_fans.py", "tuxdex_autoupdate.py", "tuxdex_metrics.py")
+SCRIPT_SIBLINGS = ("tuxdex_i18n.py", "tuxdex_fans.py", "tuxdex_iso.py", "tuxdex_autoupdate.py", "tuxdex_metrics.py")
 
 # Signatur der Release-Pakete. Beides setzt `tools/release.py key <datei.asc>` – von Hand nichts eintragen.
 # Solange der Fingerabdruck leer ist, sind die Pakete nicht signiert und Updates laufen wie bisher (Bau aus dem
@@ -22219,6 +22222,8 @@ SEARCH_INDEX = (
     ("windows", "Windows-Daten übernehmen", "windows daten übernehmen dokumente laufwerk ntfs"),
     ("antivirus", "Virenscanner (ClamAV)", "antivirus virus clamav scan quarantäne"),
     ("users", "Benutzer anlegen und verwalten", "benutzer user konto anlegen passwort gruppe"),
+    ("isobuilder", "Eigene Arch-Linux-ISO bauen (archiso)", "iso builder archiso live stick eigene distribution mkarchiso"),
+    ("isobuilder", "ISO mit WLAN und Benutzer vorkonfigurieren", "iso wlan wifi passwort benutzer vorkonfiguriert archiso"),
     ("terminal", "Konsole (Terminal) benutzen", "konsole terminal shell bash zsh befehl kommandozeile console"),
     ("terminal", "Konsolen-Design: Farben, Themes, Hintergrundbild", "konsole terminal theme farben hintergrund schrift font design"),
     ("terminal", "Konsolen-Sitzungen speichern und laden", "konsole terminal tabs sitzung session speichern laden"),
@@ -23471,6 +23476,7 @@ class SettingsPage(Page):
             "swap": "Fallback-Speicher (Swapfile) und Swappiness",
             "tasks": "Prozesse, Leistung, Hardware- und Netzwerkinfos",
             "terminal": "Eingebaute Konsole: Tabs, Themes, Farben, Hintergrundbild, Sitzungen speichern",
+            "isobuilder": "Eigene Arch-ISO zusammenklicken: Desktop, Programme, Benutzer, WLAN, Hinweise",
             "antivirus": "ClamAV: Signaturen, Scans, Quarantäne",
             "network": "Speedtest, offene Ports, IP, Leak-Test, Mullvad VPN, Firewall",
             "security": "Sicherheits-Check und Checkliste für Wartung, Datenschutz und Performance",
@@ -24267,6 +24273,420 @@ class TermSettingsDialog(QDialog):
         self.on_apply(self.collect())
 
 
+# --------------------------------------------------------------------------
+# Modul: ISO-Builder (eigene Arch-Linux-Live-ISO per Klick zusammenstellen – Logik in tuxdex_iso.py)
+# --------------------------------------------------------------------------
+
+_ISO_LIB = None
+
+
+def iso_lib():
+    """tuxdex_iso.py laden (liegt neben tuxdex.py). None, wenn sie fehlt."""
+    global _ISO_LIB
+    if _ISO_LIB is None:
+        import importlib.util
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tuxdex_iso.py")
+        try:
+            spec = importlib.util.spec_from_file_location("tuxdex_iso", path)
+            _ISO_LIB = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(_ISO_LIB)
+        except Exception:
+            log_caught("iso_lib")
+            _ISO_LIB = False
+    return _ISO_LIB or None
+
+
+ISO_LOCALES = ["en_US.UTF-8", "de_DE.UTF-8", "de_AT.UTF-8", "de_CH.UTF-8", "en_GB.UTF-8", "fr_FR.UTF-8",
+               "es_ES.UTF-8", "it_IT.UTF-8", "nl_NL.UTF-8", "pl_PL.UTF-8", "pt_BR.UTF-8", "ru_RU.UTF-8",
+               "tr_TR.UTF-8", "ja_JP.UTF-8"]
+ISO_KEYMAPS = ["us", "de-latin1", "de-latin1-nodeadkeys", "ch-de", "at", "uk", "fr", "es", "it", "nl", "pl",
+               "pt-latin1", "br-abnt2", "ru", "trq", "jp106"]
+ISO_TIMEZONES = ["UTC", "Europe/Berlin", "Europe/Vienna", "Europe/Zurich", "Europe/London", "Europe/Paris",
+                 "Europe/Madrid", "Europe/Rome", "Europe/Amsterdam", "Europe/Warsaw", "Europe/Moscow",
+                 "America/New_York", "America/Chicago", "America/Los_Angeles", "America/Sao_Paulo",
+                 "Asia/Tokyo", "Asia/Shanghai", "Asia/Kolkata", "Australia/Sydney"]
+
+
+def iso_settings():
+    st = load_settings().get("isobuilder")
+    return dict(st) if isinstance(st, dict) else {}
+
+
+class IsoBuilderTab(Page):
+    """Eigene Arch-Linux-ISO (archiso) per Anklicken zusammenstellen und bauen."""
+
+    def __init__(self, app):
+        super().__init__()
+        self.app = app
+        self.lib = iso_lib()
+        self.run = None
+        self.wifi_rows = []
+        self.sw_boxes = {}
+        self.badge = StatusBadge("off", "Bereit")
+        self.lay.addLayout(page_header("ISO-Builder", self.badge))
+        if self.lib is None:
+            self.lay.addWidget(Label("tuxdex_iso.py fehlt – bitte Tuxdex neu installieren.", "Warn", wrap=True))
+            return
+        L = self.lib
+        saved = iso_settings()
+        self.lay.addWidget(Label(
+            "Stelle dir deine eigene Arch-Linux-Live-ISO zusammen: Desktop, Programme, Benutzer, WLAN. "
+            "Rechts unten siehst du laufend Hinweise. Gebaut wird mit archiso – das dauert je nach Auswahl "
+            "10 bis 30 Minuten.", "Hint", wrap=True))
+        self.arch_label = Label("", "Hint", wrap=True)
+        self.lay.addWidget(self.arch_label)
+
+        def combo(items, cur, editable=True):
+            cb = QComboBox()
+            cb.setEditable(editable)
+            cb.setMinimumHeight(38)
+            cb.addItems(items)
+            cb.setCurrentText(cur)
+            return cb
+
+        # 1 · Grundlagen
+        p1 = Panel("1 · Grundlagen")
+        self.e_name = LineEdit(saved.get("iso_name", "arch-custom"), "arch-custom")
+        self.e_label = LineEdit(saved.get("label", "ARCH_CUSTOM"), "ARCH_CUSTOM")
+        self.e_host = LineEdit(saved.get("hostname", "archiso"), "archiso")
+        r = QHBoxLayout()
+        r.setSpacing(12)
+        r.addLayout(Field("Name der ISO-Datei", self.e_name), 1)
+        r.addLayout(Field("Laufwerksname (Label)", self.e_label), 1)
+        r.addLayout(Field("Rechnername", self.e_host), 1)
+        p1.body.addLayout(r)
+        self.c_locale = combo(ISO_LOCALES, saved.get("locale", "en_US.UTF-8"))
+        self.c_keymap = combo(ISO_KEYMAPS, saved.get("keymap", "us"))
+        self.c_tz = combo(ISO_TIMEZONES, saved.get("timezone", "UTC"))
+        r = QHBoxLayout()
+        r.setSpacing(12)
+        r.addLayout(Field("Sprache", self.c_locale), 1)
+        r.addLayout(Field("Tastatur", self.c_keymap), 1)
+        r.addLayout(Field("Zeitzone", self.c_tz), 1)
+        p1.body.addLayout(r)
+        self.lay.addWidget(p1)
+
+        # 2 · System
+        p2 = Panel("2 · System")
+        self.c_kernel = combo([f"{k} – {tr(v[1])}" for k, v in L.KERNELS.items()], "", editable=False)
+        for i, k in enumerate(L.KERNELS):
+            self.c_kernel.setItemData(i, k)
+        self.c_kernel.setCurrentIndex(max(0, self.c_kernel.findData(saved.get("kernel", "linux"))))
+        self.c_desk = combo([tr(v[0]) for v in L.DESKTOPS.values()], "", editable=False)
+        for i, k in enumerate(L.DESKTOPS):
+            self.c_desk.setItemData(i, k)
+        self.c_desk.setCurrentIndex(max(0, self.c_desk.findData(saved.get("desktop", "none"))))
+        self.c_shell = combo(list(L.SHELLS), saved.get("shell", "bash"), editable=False)
+        self.c_comp = combo([tr(v[0]) for v in L.COMPRESSION.values()], "", editable=False)
+        for i, k in enumerate(L.COMPRESSION):
+            self.c_comp.setItemData(i, k)
+        self.c_comp.setCurrentIndex(max(0, self.c_comp.findData(saved.get("compression", "zstd"))))
+        r = QHBoxLayout()
+        r.setSpacing(12)
+        r.addLayout(Field("Kernel", self.c_kernel), 1)
+        r.addLayout(Field("Desktop", self.c_desk), 1)
+        p2.body.addLayout(r)
+        r = QHBoxLayout()
+        r.setSpacing(12)
+        r.addLayout(Field("Shell", self.c_shell), 1)
+        r.addLayout(Field("Kompression", self.c_comp), 2)
+        p2.body.addLayout(r)
+        self.cb_uefi = QCheckBox("Nur UEFI (kein altes BIOS) – etwas kleiner und einfacher")
+        self.cb_uefi.setChecked(bool(saved.get("uefi_only")))
+        p2.body.addWidget(self.cb_uefi)
+        self.lay.addWidget(p2)
+
+        # 3 · Programme
+        p3 = Panel("3 · Programme")
+        chosen = set(saved.get("software", []))
+        for key, (title, hint, _pk, _mb) in L.SOFTWARE.items():
+            cb = QCheckBox(title)
+            cb.setToolTip(hint)
+            cb.setChecked(key in chosen)
+            self.sw_boxes[key] = cb
+            row = QHBoxLayout()
+            row.addWidget(cb)
+            row.addWidget(Label(hint, "Hint"), 1)
+            p3.body.addLayout(row)
+        self.e_extra = LineEdit(saved.get("extra_packages", ""), "weitere Pakete, durch Leerzeichen getrennt")
+        p3.body.addLayout(Field("Eigene Pakete (pacman)", self.e_extra))
+        self.lay.addWidget(p3)
+
+        # 4 · Benutzer
+        p4 = Panel("4 · Benutzer und Anmeldung")
+        self.e_user = LineEdit(saved.get("username", ""), "z. B. max (leer = nur root)")
+        self.e_pw = LineEdit("", "Passwort des Benutzers")
+        self.e_pw.setEchoMode(QLineEdit.Password)
+        self.e_rpw = LineEdit("", "leer = wie beim offiziellen Arch-Stick")
+        self.e_rpw.setEchoMode(QLineEdit.Password)
+        r = QHBoxLayout()
+        r.setSpacing(12)
+        r.addLayout(Field("Benutzername", self.e_user), 1)
+        r.addLayout(Field("Passwort", self.e_pw), 1)
+        r.addLayout(Field("Root-Passwort", self.e_rpw), 1)
+        p4.body.addLayout(r)
+        self.cb_sudo = QCheckBox("Benutzer darf Administrator-Befehle (sudo, Gruppe wheel)")
+        self.cb_sudo.setChecked(saved.get("sudo", True))
+        self.cb_nopw = QCheckBox("… ohne Passwort-Nachfrage")
+        self.cb_nopw.setChecked(bool(saved.get("sudo_nopasswd")))
+        self.cb_auto = QCheckBox("Automatisch anmelden")
+        self.cb_auto.setChecked(bool(saved.get("autologin")))
+        for w in (self.cb_sudo, self.cb_nopw, self.cb_auto):
+            p4.body.addWidget(w)
+        p4.body.addWidget(Label("Passwörter werden nur als Hash in die ISO geschrieben und von Tuxdex nicht "
+                                "gespeichert – sie müssen nach dem Neustart von Tuxdex neu eingegeben werden.",
+                                "Hint", wrap=True))
+        self.lay.addWidget(p4)
+
+        # 5 · Netzwerk
+        p5 = Panel("5 · WLAN und Fernzugriff", [Button("+ WLAN", "ghost", lambda: self.add_wifi())])
+        self.wifi_box = QVBoxLayout()
+        p5.body.addLayout(self.wifi_box)
+        for w in saved.get("wifi", []):
+            self.add_wifi(w.get("ssid", ""), "", bool(w.get("hidden")))
+        self.cb_ssh = QCheckBox("SSH-Zugang aktivieren (sshd startet automatisch)")
+        self.cb_ssh.setChecked(bool(saved.get("ssh")))
+        self.e_key = LineEdit(saved.get("ssh_key", ""), "ssh-ed25519 AAAA… (öffentlicher Schlüssel, optional)", mono=True)
+        p5.body.addWidget(self.cb_ssh)
+        p5.body.addLayout(Field("Öffentlicher SSH-Schlüssel", self.e_key))
+        self.lay.addWidget(p5)
+
+        # Hinweise
+        self.hint_panel = Panel("Hinweise")
+        self.hint_lab = Label("", "Hint", wrap=True)
+        self.hint_panel.body.addWidget(self.hint_lab)
+        self.lay.addWidget(self.hint_panel)
+
+        # 6 · Bauen
+        p6 = Panel("6 · Bauen")
+        self.e_out = LineEdit(saved.get("out", os.path.join(os.path.expanduser("~"), "ISO")), "Zielordner")
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        row.addLayout(Field("Zielordner für die ISO", self.e_out), 1)
+        row.addWidget(Button("Wählen …", "ghost", self.pick_out))
+        p6.body.addLayout(row)
+        brow = QHBoxLayout()
+        brow.setSpacing(8)
+        self.b_install = Button("archiso installieren", "ghost", self.install_archiso)
+        self.b_build = Button("ISO bauen", "primary", self.start)
+        self.b_cancel = Button("Abbrechen", "danger", self.cancel)
+        self.b_cancel.hide()
+        self.b_prof = Button("Nur Profil speichern …", "ghost", self.save_profile,
+                             "Für Experten: das archiso-Profil als Ordner ablegen und selbst weiterbearbeiten.")
+        for b in (self.b_install, self.b_build, self.b_cancel, self.b_prof):
+            brow.addWidget(b)
+        brow.addStretch(1)
+        p6.body.addLayout(brow)
+        self.bar = ProgressBar()
+        self.bar.hide()
+        p6.body.addWidget(self.bar)
+        self.status = Label("", "Hint", wrap=True)
+        p6.body.addWidget(self.status)
+        self.lay.addWidget(p6)
+        out = Panel("Ausgabe")
+        self.log = LogView(150)
+        out.body.addWidget(self.log)
+        self.lay.addWidget(out)
+        self.lay.addStretch(1)
+
+        for w in (self.e_name, self.e_label, self.e_host, self.e_user, self.e_pw, self.e_rpw, self.e_extra, self.e_key,
+                  self.e_out):
+            w.textChanged.connect(self.refresh_hints)
+        for w in (self.c_locale, self.c_keymap, self.c_tz):
+            w.currentTextChanged.connect(self.refresh_hints)
+        for w in (self.c_kernel, self.c_desk, self.c_shell, self.c_comp):
+            w.currentIndexChanged.connect(self.refresh_hints)
+        for w in (*self.sw_boxes.values(), self.cb_uefi, self.cb_sudo, self.cb_nopw, self.cb_auto, self.cb_ssh):
+            w.toggled.connect(self.refresh_hints)
+        self.refresh_hints()
+        self.check_archiso()
+
+    # ---- WLAN-Zeilen
+    def add_wifi(self, ssid="", psk="", hidden=False):
+        row = QWidget()
+        h = QHBoxLayout(row)
+        h.setContentsMargins(0, 0, 0, 0)
+        h.setSpacing(8)
+        e_ssid = LineEdit(ssid, "Netzwerkname (SSID)")
+        e_psk = LineEdit(psk, "WLAN-Passwort (leer = offen)")
+        e_psk.setEchoMode(QLineEdit.Password)
+        cb = QCheckBox("versteckt")
+        cb.setChecked(hidden)
+        rm = Button("✕", "icon", None, "Entfernen")
+        h.addWidget(e_ssid, 2)
+        h.addWidget(e_psk, 2)
+        h.addWidget(cb)
+        h.addWidget(rm)
+        entry = (row, e_ssid, e_psk, cb)
+        self.wifi_rows.append(entry)
+        self.wifi_box.addWidget(row)
+        rm.clicked.connect(lambda: self._remove_wifi(entry))
+        for w in (e_ssid, e_psk):
+            w.textChanged.connect(self.refresh_hints)
+        cb.toggled.connect(self.refresh_hints)
+
+    def _remove_wifi(self, entry):
+        if entry in self.wifi_rows:
+            self.wifi_rows.remove(entry)
+        entry[0].setParent(None)
+        entry[0].deleteLater()
+        self.refresh_hints()
+
+    # ---- Konfiguration
+    def collect(self):
+        return {
+            "iso_name": self.e_name.text().strip(), "label": self.e_label.text().strip(),
+            "hostname": self.e_host.text().strip(), "locale": self.c_locale.currentText().strip(),
+            "keymap": self.c_keymap.currentText().strip(), "timezone": self.c_tz.currentText().strip(),
+            "kernel": self.c_kernel.currentData(), "desktop": self.c_desk.currentData(),
+            "shell": self.c_shell.currentText(), "compression": self.c_comp.currentData(),
+            "uefi_only": self.cb_uefi.isChecked(),
+            "software": [k for k, cb in self.sw_boxes.items() if cb.isChecked()],
+            "extra_packages": self.e_extra.text(),
+            "username": self.e_user.text().strip(), "password": self.e_pw.text(), "root_password": self.e_rpw.text(),
+            "sudo": self.cb_sudo.isChecked(), "sudo_nopasswd": self.cb_nopw.isChecked(),
+            "autologin": self.cb_auto.isChecked(), "ssh": self.cb_ssh.isChecked(), "ssh_key": self.e_key.text(),
+            "wifi": [{"ssid": s.text(), "psk": p.text(), "hidden": h.isChecked()} for _r, s, p, h in self.wifi_rows],
+        }
+
+    def save_config(self, cfg):
+        """Ohne Passwörter und WLAN-Schlüssel speichern."""
+        keep = {k: v for k, v in cfg.items() if k not in ("password", "root_password")}
+        keep["wifi"] = [{"ssid": w["ssid"], "hidden": w["hidden"]} for w in cfg["wifi"]]
+        keep["out"] = self.e_out.text().strip()
+        save_settings({"isobuilder": keep})
+
+    def archiso_ok(self):
+        return bool(shutil.which("mkarchiso")) and bool(self.lib.find_base())
+
+    def check_archiso(self):
+        ok = self.archiso_ok()
+        self.b_install.setVisible(not ok)
+        self.b_build.setEnabled(ok)
+        self.arch_label.setText("" if ok else "Das Paket „archiso“ fehlt – klicke auf „archiso installieren“.")
+
+    def refresh_hints(self, *_):
+        if not self.lib:
+            return
+        cfg, errors = self.lib.normalize(self.collect())
+        free = None
+        try:
+            probe = self.e_out.text().strip() or os.path.expanduser("~")
+            while probe and not os.path.exists(probe):
+                probe = os.path.dirname(probe)
+            free = shutil.disk_usage(probe or "/").free / 1e9
+        except Exception:
+            log_caught("IsoBuilderTab.refresh_hints")
+        lines = [f"✗ {e}" for e in errors]
+        sign = {"ok": "✓", "info": "•", "warn": "⚠"}
+        lines += [f"{sign.get(lv, '•')} {t}" for lv, t in self.lib.hints(cfg, self.archiso_ok(), free, tr)]
+        self.hint_lab.setText("\n".join(lines))
+
+    def pick_out(self):
+        d = QFileDialog.getExistingDirectory(self, "Zielordner wählen", self.e_out.text() or os.path.expanduser("~"))
+        if d:
+            self.e_out.setText(d)
+
+    def install_archiso(self):
+        if not self.app.priv.ensure(self):
+            return
+        self.badge.set("warn", "Installiere …")
+        run_sequence([{"cmd": ["pacman", "-S", "--needed", "--noconfirm", "archiso"], "needs_sudo": True,
+                       "label": "pacman -S archiso"}], self.log, lambda: (self.check_archiso(), self.badge.set("ok", "Bereit")))
+
+    def save_profile(self):
+        cfg, errors = self.lib.normalize(self.collect())
+        if errors:
+            show_error(self, "Eingaben prüfen", "\n".join(errors))
+            return
+        d = QFileDialog.getExistingDirectory(self, "Ordner für das Profil wählen", os.path.expanduser("~"))
+        if not d:
+            return
+        dest = os.path.join(d, cfg["iso_name"] + "-profile")
+        if os.path.exists(dest) and not ask_confirm(self, "Vorhandenen Ordner ersetzen?", dest):
+            return
+        try:
+            self.lib.build_profile(cfg, dest)
+        except Exception as e:
+            show_error(self, "Profil konnte nicht erzeugt werden", str(e))
+            return
+        show_info(self, "Profil gespeichert",
+                  f"{dest}\n\nBauen: sudo mkarchiso -v -w /tmp/work -o ~/ISO {dest}\n\n"
+                  "Achtung: Der Ordner kann WLAN-Passwörter im Klartext enthalten.")
+
+    # ---- Bauen
+    def start(self):
+        if self.run:
+            return
+        cfg, errors = self.lib.normalize(self.collect())
+        if errors:
+            show_error(self, "Eingaben prüfen", "\n".join(errors))
+            return
+        out = os.path.expanduser(self.e_out.text().strip() or "~/ISO")
+        if not ask_confirm(self, "ISO jetzt bauen?",
+                           f"Name: {cfg['iso_name']}\nZiel: {out}\n\nDas dauert einige Minuten und braucht "
+                           "Administratorrechte."):
+            return
+        if not self.app.priv.ensure(self):
+            return
+        self.save_config(cfg)
+        try:
+            os.makedirs(out, exist_ok=True)
+            self._tmp = tempfile.mkdtemp(prefix="tuxdex-iso-")
+            os.chmod(self._tmp, 0o700)
+            profile = os.path.join(self._tmp, "profile")
+            self.lib.build_profile(cfg, profile)
+        except Exception as e:
+            show_error(self, "Profil konnte nicht erzeugt werden", str(e))
+            self._cleanup()
+            return
+        work = os.path.join(self._tmp, "work")
+        self._out, self._name = out, cfg["iso_name"]
+        self._t0 = time.time()
+        steps = [
+            {"cmd": self.lib.build_commands(profile, work, out), "needs_sudo": True, "label": "mkarchiso (Profil wird gebaut)"},
+            {"cmd": ["rm", "-rf", work], "needs_sudo": True, "label": "Arbeitsordner aufräumen"},
+            {"cmd": ["chown", "-R", f"{os.getuid()}:{os.getgid()}", out], "needs_sudo": True, "label": "Rechte der ISO anpassen"},
+        ]
+        self.b_build.setEnabled(False)
+        self.b_cancel.show()
+        self.bar.show()
+        self.bar.set(None, "")
+        self.badge.set("warn", "Baut …")
+        self.status.setText("")
+        self.run = run_sequence(steps, self.log, lambda: ui(self._finished))
+
+    def _cleanup(self):
+        t = getattr(self, "_tmp", None)
+        if t:
+            shutil.rmtree(t, ignore_errors=True)   # enthält Hashes und ggf. WLAN-Schlüssel
+        self._tmp = None
+
+    def _finished(self):
+        cancelled = bool(self.run and self.run.cancelled)
+        self.run = None
+        self._cleanup()
+        self.b_cancel.hide()
+        self.b_build.setEnabled(True)
+        self.bar.hide()
+        isos = sorted(glob.glob(os.path.join(self._out, self._name + "-*.iso")), key=os.path.getmtime)
+        isos = [p for p in isos if os.path.getmtime(p) >= self._t0 - 5]
+        if cancelled:
+            self.badge.set("off", "Abgebrochen")
+            self.status.setText("Abgebrochen.")
+        elif isos:
+            size = os.path.getsize(isos[-1]) / 1e9
+            self.badge.set("ok", "Fertig")
+            self.status.setText(f"Fertig: {isos[-1]} ({size:.1f} GB). Auf einen Stick schreiben geht im Modul „Flash-Stick“.")
+        else:
+            self.badge.set("danger", "Fehlgeschlagen")
+            self.status.setText("Es wurde keine ISO erzeugt – siehe Ausgabe.")
+
+    def cancel(self):
+        if self.run:
+            self.run.cancel()
+
+
 class TerminalTab(Page):
     """Konsole mit mehreren Tabs, Themes und speicherbaren Sitzungen."""
 
@@ -24557,7 +24977,7 @@ class MainWindow(QWidget):
         # bis dahin steht ein leerer Platzhalter im Stack, damit die Indizes stimmen.
         self.page_classes = {
             "update": UpdaterTab, "software": SoftwareTab, "flatpak": FlatpakTab, "swap": SwapTab, "restore": RestoreTab, "setup": SetupTab, "drivers": DriversTab, "printer": PrinterTab, "diagnose": DiagnoseTab, "kernel": KernelTab, "windows": WindowsTab,
-            "disks": DisksTab, "flash": FlashTab, "storage": StorageTab, "backup": BackupTab, "tasks": TaskTab, "terminal": TerminalTab, "fans": FansTab, "antivirus": AntivirusTab,
+            "disks": DisksTab, "flash": FlashTab, "storage": StorageTab, "backup": BackupTab, "tasks": TaskTab, "terminal": TerminalTab, "isobuilder": IsoBuilderTab, "fans": FansTab, "antivirus": AntivirusTab,
             "network": NetworkTab, "security": SecurityTab, "users": UsersTab,
         }
         self.tabs = []
