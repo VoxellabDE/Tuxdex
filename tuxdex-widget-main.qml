@@ -43,6 +43,12 @@ PlasmoidItem {
                 ? gpu.vram_used_gb + " / " + gpu.vram_total_gb + " GB" : "–"
             r.push({label: "VRAM", text: t, value: gpu && gpu.vram_total_gb ? 100 * gpu.vram_used_gb / gpu.vram_total_gb : null})
         }
+        if (c.showPower) {
+            var pw = m.power
+            var pwText = (pw && pw.total !== null && pw.total !== undefined)
+                ? pw.total.toFixed(1) + " W" + (pw.source === "estimate" ? " ~" : "") : "–"
+            r.push({label: "Power", text: pwText, value: null})
+        }
         if (c.showBattery) {
             var b = m.battery
             r.push({label: "Battery", text: b ? Math.round(b.percent) + " %" + (b.charging ? " ⚡" : "") : "–",

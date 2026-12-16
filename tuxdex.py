@@ -731,7 +731,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.18.0"
+APP_VERSION = "1.19.0"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -12280,17 +12280,28 @@ def gpus():
         vu, vt = _first_line(f"{dev}/mem_info_vram_used"), _first_line(f"{dev}/mem_info_vram_total")
         if vu.isdigit() and vt.isdigit():
             g["vram_used"], g["vram_total"] = int(vu), int(vt)
+        hw = _hwmon_dir(dev)
+        if hw:
+            for n in ("power1_average", "power1_input"):
+                v = _first_line(f"{hw}/{n}")
+                if v.isdigit():
+                    g["power"] = int(v) / 1e6
+                    break
         res.append(g)
     if which("nvidia-smi"):
         try:
-            r = subprocess.run(["nvidia-smi", "--query-gpu=name,utilization.gpu,memory.used,memory.total",
+            r = subprocess.run(["nvidia-smi", "--query-gpu=name,utilization.gpu,memory.used,memory.total,power.draw",
                                 "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=3)
             for i, line in enumerate(r.stdout.strip().splitlines()):
-                name, util, mu, mt = [x.strip() for x in line.split(",")]
+                name, util, mu, mt, pw = [x.strip() for x in line.split(",")]
                 nv = [g for g in res if g["name"].startswith("NVIDIA")]
                 g = nv[i] if i < len(nv) else {"card": f"nvidia{i}"}
                 g.update({"name": "NVIDIA " + name.replace("NVIDIA ", ""), "busy": int(util),
                           "vram_used": int(mu) * 1048576, "vram_total": int(mt) * 1048576})
+                try:
+                    g["power"] = float(pw)
+                except ValueError:
+                    pass
                 if g not in res:
                     res.append(g)
         except Exception:
@@ -13641,6 +13652,47 @@ class _SortItem(QTreeWidgetItem):
             return str(a) < str(b)
 
 
+def estimate_power(cpu_w, gpu_w, bat_w, bat_status, has_battery, base_w=None):
+    """Gesamtverbrauch des Geräts in Watt. Im Akkubetrieb ist die Entladeleistung die echte Messung; sonst wird aus
+    CPU (RAPL) + Grafikkarte + einer Grundlast (Board, RAM, SSD, Bildschirm, Lüfter) geschätzt.
+    → {total, source ('measured'|'estimate'|'none'), cpu, gpu, base, charging}"""
+    charging = bat_w if (has_battery and bat_status == "Charging" and bat_w) else None
+    if has_battery and bat_status == "Discharging" and bat_w:
+        return {"total": bat_w, "source": "measured", "cpu": cpu_w, "gpu": gpu_w, "base": None, "charging": None}
+    if cpu_w is None and gpu_w is None:
+        return {"total": None, "source": "none", "cpu": None, "gpu": None, "base": None, "charging": charging}
+    base = base_w if base_w is not None else (12.0 if has_battery else 35.0)
+    return {"total": (cpu_w or 0) + (gpu_w or 0) + base, "source": "estimate", "cpu": cpu_w, "gpu": gpu_w,
+            "base": base, "charging": charging}
+
+
+class PowerMeter:
+    """Zählt Wh pro Tag, solange Messwerte kommen (Lücken über 30 s zählen nicht mit)."""
+    MAX_GAP = 30
+
+    def __init__(self, days=None):
+        self.days = {}
+        for k, v in (days.items() if isinstance(days, dict) else []):
+            if isinstance(k, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", k) and isinstance(v, (int, float)) and v >= 0:
+                self.days[k] = float(v)
+        self.last = None
+
+    def add(self, watts, now=None):
+        now = time.time() if now is None else now
+        if watts is not None and self.last is not None and 0 < now - self.last <= self.MAX_GAP:
+            key = datetime.fromtimestamp(now).strftime("%Y-%m-%d")
+            self.days[key] = self.days.get(key, 0.0) + watts * (now - self.last) / 3600
+        self.last = now if watts is not None else None
+
+    def kwh(self, n_days, now=None):
+        now = time.time() if now is None else now
+        keys = {datetime.fromtimestamp(now - 86400 * i).strftime("%Y-%m-%d") for i in range(n_days)}
+        return sum(v for k, v in self.days.items() if k in keys) / 1000
+
+    def trimmed(self, keep=400):
+        return {k: round(v, 3) for k, v in sorted(self.days.items())[-keep:]}
+
+
 class TaskTab(Page):
     COLS = [("Name", 230), ("PID", 70), ("Benutzer", 95), ("CPU", 70), ("Arbeitsspeicher", 115),
             ("Datenträger", 100), ("Energie (gesch.)", 120), ("Status", 100), ("Befehl", 300)]
@@ -13655,6 +13707,11 @@ class TaskTab(Page):
         self.prev_net = None
         self.prev_netif = {}
         self.prev_rapl = None
+        _st = load_settings()
+        self.meter = PowerMeter(_st.get("power_log"))
+        self.power_price = _st.get("power_price") if isinstance(_st.get("power_price"), (int, float)) else 0.35
+        self.power_base = _st.get("power_base") if isinstance(_st.get("power_base"), (int, float)) else None
+        self._meter_saved = time.time()
         self.prev_disk = None
         self.data = {}
         self.busy = False
@@ -13768,11 +13825,12 @@ class TaskTab(Page):
         self.detail = DetailPanel(lambda: self.toggle_detail(None), self._detail_device)
         self.detail.hide()
         ll.addWidget(self.detail, 3, 0, 1, 3)
+        ll.addWidget(self._build_power_panel(), 4, 0, 1, 3)
         self.detail_hint = Label("Kachel anklicken, um Details zu sehen – z. B. Caches, Takt und Virtualisierung "
                                  "beim Prozessor, Partitionen beim Datenträger, Takt und Leistung bei der Grafik.",
                                  "Hint", wrap=True)
-        ll.addWidget(self.detail_hint, 4, 0, 1, 3)
-        ll.setRowStretch(5, 1)
+        ll.addWidget(self.detail_hint, 5, 0, 1, 3)
+        ll.setRowStretch(6, 1)
         self.detail_kind = None
         self.detail_dev = {}      # Art → gewähltes Gerät (Laufwerk, Grafikkarte, Schnittstelle)
         self.detail_prev = {}     # Art → (Zeit, Zähler) für Raten
@@ -14122,25 +14180,21 @@ class TaskTab(Page):
             sub = f"{via} · ↑ {fmt_bytes(dtx)}/s" + (" · " + tr(f"weitere {fmt_bytes(others)}/s") if others > 1024 else "")
             self.t_net.set(txt, sub, drx + dtx)
             self.m_net.set(txt, f"↑ {fmt_bytes(dtx)}/s · {dev}", drx + dtx)
-        # Energieverbrauch: Akku-Leistung, sonst CPU-Pakete per RAPL
-        watts, src = None, ""
-        bats = s["bat"][0]
-        if bats and bats[0]["watts"] is not None and bats[0]["status"] == "Discharging":
-            watts = bats[0]["watts"]
-            src = tr("Akku entlädt – Verbrauch des ganzen Geräts")
-        rapl = s["rapl"]
-        if watts is None and rapl and self.prev_rapl:
+        # Energieverbrauch (Gesamt): am Akku gemessen, sonst aus CPU (RAPL) + Grafik + Grundlast geschätzt
+        rapl, cpu_w = s["rapl"], None
+        if rapl and self.prev_rapl:
             d = rapl[0] - self.prev_rapl[0]
             if d < 0:
                 d += rapl[1]
-            watts, src = d / 1e6 / secs, tr("nur Prozessor (RAPL), ohne Grafikkarte und Bildschirm")
+            cpu_w = d / 1e6 / secs
         self.prev_rapl = rapl
-        if watts is not None:
-            self.t_pwr.set(f"{watts:.1f} W", src, min(100, watts))
-        elif bats and bats[0]["status"] in ("Charging", "Full") and rapl is None:
-            self.t_pwr.set("—", tr("am Netzteil: Der Gesamtverbrauch ist nicht messbar, die Ladeleistung steht beim Akku"), None)
-        elif rapl is None:
-            self.t_pwr.set("—", tr("nicht messbar: kein Akku, und die CPU-Messung (RAPL) ist nicht lesbar"), None)
+        gl = s["gpus"] or []
+        gpu_ws = [g["power"] for g in gl if g.get("power") is not None]
+        bats0 = s["bat"][0]
+        b0 = bats0[0] if bats0 else None
+        est = estimate_power(cpu_w, sum(gpu_ws) if gpu_ws else None, b0["watts"] if b0 else None,
+                             b0["status"] if b0 else "", bool(b0), self.power_base)
+        self._show_power(est, rapl is not None, bool(b0))
         # Datenträger
         rd, wr = s["disk"]
         if self.prev_disk:
@@ -14198,6 +14252,136 @@ class TaskTab(Page):
 
     DETAIL_TITLES = {"cpu": "Prozessor", "ram": "Arbeitsspeicher", "gpu": "Grafik", "net": "Netzwerk",
                      "disk": "Datenträger", "bat": "Akku", "swap": "Swap", "sys": "System & Lüfter"}
+
+    # ---- Stromverbrauch -------------------------------------------------------
+
+    def _build_power_panel(self):
+        pp = Panel("Stromverbrauch")
+        self.pw_total = Label("—", "Value")
+        self.pw_total.setStyleSheet("font-size:26px;font-weight:600;")
+        self.pw_src = Label("", "Muted", wrap=True)
+        self.pw_parts = Label("", "Hint", wrap=True)
+        pp.body.addWidget(self.pw_total)
+        pp.body.addWidget(self.pw_src)
+        pp.body.addWidget(self.pw_parts)
+        counters = QHBoxLayout()
+        counters.setSpacing(28)
+        self.pw_counts = {}
+        for key, title in (("today", "Heute"), ("week", "7 Tage"), ("month", "30 Tage")):
+            box = QVBoxLayout()
+            box.setSpacing(2)
+            box.addWidget(Label(tr(title).upper(), "FieldLabel"))
+            v = Label("—", "Value")
+            box.addWidget(v)
+            counters.addLayout(box)
+            self.pw_counts[key] = v
+        counters.addStretch(1)
+        pp.body.addLayout(counters)
+        pp.body.addWidget(Label("Der Zähler läuft nur, solange Tuxdex geöffnet ist. Am Akku ist der Wert echt "
+                                "gemessen; am Netzteil schätzt Tuxdex aus Prozessor, Grafikkarte und einer Grundlast – "
+                                "ein Steckdosen-Messgerät bleibt genauer.", "Hint", wrap=True))
+        row = QHBoxLayout()
+        row.setSpacing(12)
+        self.pw_price = LineEdit(f"{self.power_price:g}", "0.35", width=90)
+        self.pw_base = LineEdit("" if self.power_base is None else f"{self.power_base:g}", tr("automatisch"), width=110)
+        self.pw_price.editingFinished.connect(self._power_settings)
+        self.pw_base.editingFinished.connect(self._power_settings)
+        row.addLayout(Field("Strompreis (€/kWh)", self.pw_price))
+        row.addLayout(Field("Grundlast (W)", self.pw_base))
+        row.addStretch(1)
+        self.pw_rapl_btn = Button("Prozessor-Messung freischalten", "ghost", self.power_enable_rapl,
+                                  "Macht die CPU-Energiezähler (RAPL) für alle Benutzer lesbar")
+        self.pw_rapl_btn.hide()
+        row.addWidget(self.pw_rapl_btn, 0, Qt.AlignBottom)
+        row.addWidget(Button("Zähler zurücksetzen", "ghost", self.power_reset), 0, Qt.AlignBottom)
+        pp.body.addLayout(row)
+        return pp
+
+    def _power_settings(self):
+        def num(text):
+            try:
+                v = float(text.replace(",", ".").strip())
+                return v if v >= 0 else None
+            except ValueError:
+                return None
+        price = num(self.pw_price.text())
+        if price is not None:
+            self.power_price = price
+        self.power_base = num(self.pw_base.text()) if self.pw_base.text().strip() else None
+        save_settings({"power_price": self.power_price, "power_base": self.power_base})
+        self._refresh_counters()
+
+    def _refresh_counters(self):
+        for key, n in (("today", 1), ("week", 7), ("month", 30)):
+            kwh = self.meter.kwh(n)
+            self.pw_counts[key].setText(f"{kwh:.2f} kWh · {kwh * self.power_price:.2f} €")
+
+    def _show_power(self, est, rapl_ok, has_battery):
+        total = est["total"]
+        self.meter.add(total)
+        if time.time() - self._meter_saved > 120:
+            self._meter_saved = time.time()
+            save_settings({"power_log": self.meter.trimmed()})
+        self.pw_rapl_btn.setVisible(not rapl_ok and bool(glob.glob("/sys/class/powercap/*-rapl:0")))
+        self._refresh_counters()
+        if total is None:
+            self.t_pwr.set("—", tr("nicht messbar – ohne Akku und ohne lesbare CPU-Messung (RAPL) gibt es keinen Wert"),
+                           None)
+            self.pw_total.setText("—")
+            self.pw_src.setText(tr("Keine Messquelle: kein Akku im Entladebetrieb und die CPU-Messung (RAPL) ist nicht "
+                                   "lesbar. „Prozessor-Messung freischalten“ erlaubt eine Schätzung."))
+            self.pw_parts.setText("")
+            return
+        if est["source"] == "measured":
+            src = tr("Akku entlädt – Verbrauch des ganzen Geräts (gemessen)")
+        else:
+            src = tr("Schätzung: Prozessor + Grafikkarte + Grundlast {w:.0f} W").format(w=est["base"])
+        self.t_pwr.set(f"{total:.1f} W", src, min(100, total))
+        self.pw_total.setText(f"{total:.1f} W")
+        self.pw_src.setText(src)
+        parts = []
+        if est["cpu"] is not None:
+            parts.append(f"CPU {est['cpu']:.1f} W")
+        if est["gpu"] is not None:
+            parts.append(f"{tr('Grafik')} {est['gpu']:.1f} W")
+        rest = total - (est["cpu"] or 0) - (est["gpu"] or 0)
+        if est["source"] == "measured" and (est["cpu"] is not None or est["gpu"] is not None):
+            parts.append(f"{tr('Rest')} {max(rest, 0):.1f} W")
+        elif est["base"] is not None:
+            parts.append(f"{tr('Grundlast')} {est['base']:.0f} W")
+        if est["charging"]:
+            parts.append(tr("Akku lädt mit {w:.1f} W zusätzlich").format(w=est["charging"]))
+        self.pw_parts.setText(" · ".join(parts))
+
+    def power_reset(self):
+        if ask_confirm(self, "Zähler zurücksetzen", "Alle gespeicherten Verbrauchswerte löschen?", "Zurücksetzen",
+                       danger=True):
+            self.meter = PowerMeter()
+            save_settings({"power_log": {}})
+            self._refresh_counters()
+
+    def power_enable_rapl(self):
+        if not ask_confirm(self, "Prozessor-Messung freischalten",
+                           tr("Macht die CPU-Energiezähler (/sys/class/powercap/*/energy_uj) dauerhaft für alle "
+                              "Benutzer lesbar (systemd-tmpfiles).\n\nHinweis: Sie sind aus Sicherheitsgründen "
+                              "standardmäßig nur für root lesbar (PLATYPUS-Seitenkanal). Auf einem Einzelplatz-PC ist das "
+                              "Risiko gering."), "Freischalten"):
+            return
+        if not self.app.priv.ensure(self):
+            return
+        tmp = tempfile.NamedTemporaryFile("w", suffix=".conf", delete=False)
+        tmp.write("# Tuxdex: CPU-Energiezähler lesbar machen\nz /sys/class/powercap/*-rapl:*/energy_uj 0444 - - -\n")
+        tmp.close()
+        def step2(rc, out, err):
+            if rc != 0:
+                self.app.set_status("Fehler: " + err.strip())
+                return
+            run_capture_async(["systemd-tmpfiles", "--create", "/etc/tmpfiles.d/tuxdex-rapl.conf"],
+                              lambda rc2, o2, e2: self.app.set_status(
+                                  "Prozessor-Messung freigeschaltet." if rc2 == 0 else "Fehler: " + e2.strip()),
+                              needs_sudo=True)
+        run_capture_async(["install", "-D", "-m", "644", tmp.name, "/etc/tmpfiles.d/tuxdex-rapl.conf"], step2,
+                          needs_sudo=True)
 
     def toggle_detail(self, kind):
         if kind == self.detail_kind:

@@ -11,6 +11,7 @@ KCM.SimpleKCM {
     property alias cfg_showGpuTemp: gpuTemp.checked
     property alias cfg_showVram: vram.checked
     property alias cfg_showNet: net.checked
+    property alias cfg_showPower: power.checked
     property alias cfg_showBattery: battery.checked
     property alias cfg_showFan: fan.checked
     property alias cfg_showLabels: labels.checked
@@ -27,6 +28,7 @@ KCM.SimpleKCM {
         QQC2.CheckBox { id: gpuTemp; text: "GPU temperature" }
         QQC2.CheckBox { id: vram; text: "GPU memory (VRAM)" }
         QQC2.CheckBox { id: net; text: "Network (download / upload)" }
+        QQC2.CheckBox { id: power; text: "Power consumption (measured on battery, else estimated)" }
         QQC2.CheckBox { id: battery; text: "Battery" }
         QQC2.CheckBox { id: fan; text: "Fan speed" }
         QQC2.CheckBox { id: labels; Kirigami.FormData.label: "Appearance:"; text: "Show names (CPU, RAM, …)" }

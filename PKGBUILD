@@ -1,6 +1,6 @@
 # Maintainer: PyloGER (Voxellab) <contact@voxellab.de>
 pkgname=tuxdex
-pkgver=1.18.0
+pkgver=1.19.0
 epoch=1
 pkgrel=1
 pkgdesc="Graphical system management for Arch Linux: updates, software, backup, Flatpak permissions, disks, storage, task manager, antivirus, security & Mullvad VPN"
@@ -73,21 +73,21 @@ source=(
         tuxdex-256.png
         tuxdex-512.png
         LICENSE)
-sha256sums=('45f6ae34035ce35ae6b80e847444f3b7921ad43317ca24c7fea5aebec0f8d892'
-            'b5333167cfb7eab2b163744ce287a9cafc126adbb5186da6b838fdf26dba2f84'
+sha256sums=('a5a4780c9e8204a3ffe8651e841c39a1dad21dae6d8b2074326a2d27e51793d5'
+            'b11fe7321021c9300fd177b481edcd9456aacdc5120e114c706dca711b3e6ec3'
             'b31eb0aae1dca06b33924d2f3be5d465b3ceccd5e86d0249770c681915641a08'
             '2ab317ad8951f834986f7382e9cd13ec88905f79e9fa3c282cf7b94065c4500f'
-            '465f1b57ea1d1c923331f86dbbc3613b7ab4901a15007c6c422c48bbe79804e7'
+            '1eddb01fc3209b88c9743c3451d203b3429f5a53b45aca8444f66dca769a0b74'
             'd3600ce960ed7e68e49cdfbdcb15bfd9b9b1511286fe65d41d86ca219d815c4d'
             '0901281961daa8ac0b8a6f6b8def5a7cf93fcc582a1056866e63101e6c2e73a4'
             '0e3b9b9fd84f69d4e512a27d2eb74b435c41d88c8ccd3871a52e52659c1ddecc'
             'f78cb7f6fe39506f562f866a0c506545196aa292380841b00ba067588b288a7a'
             '3c5369f59e8f88c2cbcb21d18b1e2ee10c8f37adb5ae56670c067c0c83ce742b'
             '973ebaad20cd79c7acd986e6b928898a49d65969d72ab817c1cf29265d55149a'
-            '2e036be5c8fb5698b6f3bf994f9a37372aec6ea50b8f9be842a248bfca587641'
+            '19bc1276f915a73756bfd428034e4030f42a505631bbd24984051b74c23df383'
             '233cc2a9ccb74514c8b62c81fec6396222a0f24a6b0e5abd8059ed18ba7b7df7'
-            'd486907d6970fcc719f351e136d22c0b88e165f279701d2c2a65e31480d85ba6'
-            'a7bd903c4a24dcb3069e76aaf621fe8fde7bc469488d06e9019343c713c6e636'
+            '87b2b3c656b2af189e2e1057f7d2fcb047d42deef6b92cd6367d201ecaba79cc'
+            '4af75392bb89ce24dffd808c4ef436a97ec73e46f6740eb31672e1afee575f5b'
             'ee66fd0703fa0a3588381f1da7d0c2745abd2dcfbab7c44755cde1e348a74a5e'
             'bb9c5720e989cba98aa423450964900c4783d57f176a489adf354bc6f6555877'
             '18b51fcc057a1ede64b3dd698155f8bd1c002ee8fad2b40649b0526cff3866f4'

@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.18.0--beta-2fb3a3">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.19.0--beta-2fb3a3">
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-2fb3a3">
   <img alt="For Arch Linux" src="https://img.shields.io/badge/for-Arch%20Linux-1793d1">
   <img alt="Python" src="https://img.shields.io/badge/python-3.11%2B-3776ab">
@@ -71,7 +71,7 @@ Tuxdex is a **toolkit**: under **Settings → Modules** you choose which tools a
 | **Backup** | Snapshots (versioned, space-saving), mirror or compressed archives (zstd/xz/gzip, optionally with password) · **several targets at once** · verification after writing · custom names with date ([how it works](#naming-backups)) · old versions cleaned up automatically · restore · daily/weekly schedule |
 | **Restore** | System snapshots with snapper (btrfs) or Timeshift · **snapshot before every update** · list, create, delete · **roll back to a state** with one click |
 | **Swap** *(hidden at first)* | Create and remove a swap file, set swappiness |
-| **Task manager** | Processes with program icons, CPU, RAM, disk I/O, energy estimate · performance tiles with details on click: CPU (clock, caches, virtualization), RAM (speed, slots, type), drives, GPU (clock, power, VRAM, PCIe), network, battery, fans · system: CPU/GPU name, mainboard, IP addresses, DNS · **autostart & boot time** · **version status** of graphics driver, microcode, BIOS, kernel, firmware |
+| **Task manager** | Processes with program icons, CPU, RAM, disk I/O, energy estimate · performance tiles with details on click: CPU (clock, caches, virtualization), RAM (speed, slots, type), drives, GPU (clock, power, VRAM, PCIe), network, battery, fans · system: CPU/GPU name, mainboard, IP addresses, DNS · **autostart & boot time** · **version status** of graphics driver, microcode, BIOS, kernel, firmware · **total power consumption** (measured on battery, estimated on AC) with kWh counter and cost |
 | **Fans** | Fan speeds (rpm) and temperatures live · set a fan to a **fixed speed** or draw your own **fan curve** (drag points, presets Quiet/Balanced/Strong) · a small background service applies it, raises to 100 % at the emergency temperature (90 °C) or if a sensor fails, and hands the fans back to the firmware on exit · for laptops without fan access, a **power profile** (quiet / balanced / performance) changes the fan behavior · only direct control for fans Linux can control (many laptops cannot – the module then says why) · *not officially tested yet* |
 | **Antivirus** *(hidden at first)* | ClamAV is mainly meant for servers and of little use on Linux desktops – an own tool for desktop users is on the [roadmap](#roadmap). Front end for an already installed ClamAV (optional): update signatures, scan folders or the whole system – with **live progress** (files, data, speed, time left) and whether the scan is running or stuck · quarantine with restore |
 | **Network** | **Speed test** (ping, download, upload) · open ports (block/allow with a button) · local/public IP · **DNS leak test & VPN/proxy detection** · Mullvad VPN front end · firewall (ufw) |

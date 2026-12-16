@@ -811,3 +811,36 @@ def test_printer_fix_panel(tx, qapp, monkeypatch):
     finally:
         tab.deleteLater()
         _pump(qapp, 0.1)
+
+
+def test_task_power_panel(tx, qapp, tmp_path, monkeypatch):
+    tx.set_language("de")
+    monkeypatch.setattr(tx, "SETTINGS_FILE", str(tmp_path / "s.json"))
+
+    class App:
+        def set_status(self, t):
+            pass
+
+        def show_sys_updates(self, n, i):
+            pass
+    tab = tx.TaskTab(App())
+    try:
+        tab.timer.stop()
+        tab._show_power(tx.estimate_power(12.0, 30.0, None, "", False), True, False)
+        assert tab.pw_total.text() == "77.0 W" and "Schätzung" in tab.pw_src.text()
+        assert "CPU 12.0 W" in tab.pw_parts.text() and "Grundlast 35 W" in tab.pw_parts.text()
+        tab._show_power(tx.estimate_power(None, None, 25.0, "Discharging", True), True, True)
+        assert tab.pw_total.text() == "25.0 W" and "gemessen" in tab.pw_src.text()
+        tab._show_power(tx.estimate_power(None, None, None, "", False), False, False)
+        assert tab.pw_total.text() == "—"
+        tab.pw_price.setText("0,40")
+        tab.pw_base.setText("20")
+        tab._power_settings()
+        st = tx.load_settings()
+        assert st["power_price"] == 0.4 and st["power_base"] == 20.0
+        tab.meter.days["2026-12-14"] = 1000.0
+        tab.meter.add(None)
+        tab._refresh_counters()
+    finally:
+        tab.deleteLater()
+        _pump(qapp, 0.1)

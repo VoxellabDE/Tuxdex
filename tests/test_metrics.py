@@ -139,3 +139,30 @@ def test_setup_mangohud_is_idempotent_and_keeps_other_settings(mt, tmp_path, mon
     assert lines.count("autostart_log=1") == 1 and "fps" in lines and "gpu_stats" in lines
     assert "# output_folder=/alt" in lines and sum(l.startswith("output_folder=") for l in lines) == 1
     assert (tmp_path / ".config/MangoHud/MangoHud.conf.tuxdex.bak").read_text().startswith("fps")
+
+
+def test_power_in_metrics(mt, tmp_path):
+    s = tmp_path / "sys"
+    w(s / "class/powercap/intel-rapl:0/energy_uj", "1000000")
+    w(s / "class/powercap/intel-rapl:0/max_energy_range_uj", "262143328850")
+    w(s / "class/powercap/intel-rapl:0:0/energy_uj", "5")               # Unterzone zählt nicht
+    assert mt.rapl_uj(str(s)) == (1000000, 262143328850)
+    assert mt.rapl_uj(str(tmp_path / "nichts")) is None
+    w(s / "class/power_supply/BAT0/power_now", "-15000000")
+    w(s / "class/power_supply/BAT0/status", "Discharging")
+    assert mt.battery_watts(str(s)) == (15.0, "Discharging")
+    assert mt.estimate_power(10, 30, 15, "Discharging", True)["total"] == 15
+    assert mt.estimate_power(10, 30, None, "", False) == {"total": 75.0, "source": "estimate"}
+    assert mt.parse_nvidia_smi("NVIDIA X, 5, 40, 100, 8000, 23.5\n")["power"] == 23.5
+    dev = s / "class/drm/card0/device"
+    w(dev / "vendor", "0x1002")
+    w(dev / "gpu_busy_percent", "10")
+    w(dev / "hwmon/hwmon1/power1_average", "42000000")
+    assert mt.amd_gpu(str(s))["power"] == 42.0
+
+
+def test_metrics_power_matches_tuxdex(mt, tx):
+    for args in ((10.0, 30.0, 45.0, "Discharging", True), (10.0, 30.0, 20.0, "Charging", True),
+                 (10.0, None, None, "", False), (None, None, None, "", False)):
+        want = tx.estimate_power(*args)["total"]
+        assert mt.estimate_power(*args)["total"] == (None if want is None else round(want, 1))

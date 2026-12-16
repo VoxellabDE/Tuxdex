@@ -2,6 +2,11 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.19.0
+
+- Neu: **Gesamtverbrauch** (Taskmanager → Leistung, Feld „Stromverbrauch“). Am Akku wird die echte Leistungsaufnahme des ganzen Geräts angezeigt; am Netzteil schätzt Tuxdex sie aus Prozessor (RAPL) + Grafikkarte (AMD/NVIDIA) + einer einstellbaren Grundlast (Standard 12 W Laptop / 35 W Desktop). Mit Aufschlüsselung, einem **kWh-Zähler** für heute / 7 / 30 Tage samt Kosten nach deinem Strompreis (zählt, solange Tuxdex geöffnet ist) und einem Knopf, der die CPU-Zähler lesbar macht (RAPL ist standardmäßig nur für root lesbar).
+- Neu im Widget **Tuxdex Monitor**: Stromverbrauch (gesamt, `~` = geschätzt).
+
 ## 1.18.0
 
 - Neu: **Drucker reparieren** (Treiber → Drucker) für weiße Seiten und Filterfehler, mit den Schritten, die meist die Ursache finden: 1) Fehler im CUPS-Protokoll suchen (Kurzdiagnose für ghostscript-/cups-filters-Probleme), 2) Testseite drucken (trennt PDF-Filter von Treiber), 3) Warteschlange treiberlos neu anlegen (IPP Everywhere, umgeht alte PPD-Treiber), 4) `ghostscript` / `cups-filters` / `cups` auf eine ältere Version aus dem pacman-Cache zurücksetzen. Zeigt außerdem die installierten Versionen zum Vergleich mit einem anderen PC.

@@ -89,6 +89,42 @@ def cpu_temperature(sys_root="/sys"):
     return None
 
 
+def rapl_uj(sys_root="/sys"):
+    """(Mikrojoule gesamt, Überlauf-Grenze) der CPU-Pakete (RAPL) oder None, wenn nicht lesbar."""
+    total = wrap = 0
+    for d in glob.glob(f"{sys_root}/class/powercap/*-rapl:[0-9]*"):
+        if d.count(":") != 1:
+            continue                                        # nur Pakete, keine Unterzonen
+        e, m = _num(_read(f"{d}/energy_uj")), _num(_read(f"{d}/max_energy_range_uj"))
+        if e is None or not m:
+            return None
+        total += int(e)
+        wrap += int(m)
+    return (total, wrap) if wrap else None
+
+
+def estimate_power(cpu_w, gpu_w, bat_w, bat_status, has_battery, base_w=None):
+    """Gesamtverbrauch in Watt (gleiche Regeln wie in tuxdex.py): am Akku gemessen, sonst CPU + GPU + Grundlast."""
+    if has_battery and bat_status == "Discharging" and bat_w:
+        return {"total": round(bat_w, 1), "source": "measured"}
+    if cpu_w is None and gpu_w is None:
+        return {"total": None, "source": "none"}
+    base = base_w if base_w is not None else (12.0 if has_battery else 35.0)
+    return {"total": round((cpu_w or 0) + (gpu_w or 0) + base, 1), "source": "estimate"}
+
+
+def battery_watts(sys_root="/sys"):
+    """(Watt, Status) des ersten Akkus aus power_now oder Strom × Spannung, sonst (None, "")."""
+    for d in sorted(glob.glob(f"{sys_root}/class/power_supply/BAT*")):
+        status = _read(f"{d}/status")
+        p = _num(_read(f"{d}/power_now"))
+        if p is None:
+            c, v = _num(_read(f"{d}/current_now")), _num(_read(f"{d}/voltage_now"))
+            p = c * v / 1e6 if c is not None and v else None
+        return (abs(p) / 1e6 if p else None), status
+    return None, ""
+
+
 def amd_gpu(sys_root="/sys"):
     """Erste AMD-Grafikkarte: {name, percent, temp, vram_used_gb, vram_total_gb} oder None."""
     for dev in sorted(glob.glob(f"{sys_root}/class/drm/card[0-9]*/device")):
@@ -102,7 +138,12 @@ def amd_gpu(sys_root="/sys"):
         for h in glob.glob(f"{dev}/hwmon/hwmon*"):
             temp = hwmon_temp(h)
             break
-        return {"name": "AMD", "percent": busy, "temp": temp,
+        power = None
+        for h in glob.glob(f"{dev}/hwmon/hwmon*"):
+            pw = _num(_read(f"{h}/power1_average")) or _num(_read(f"{h}/power1_input"))
+            power = round(pw / 1e6, 1) if pw else None
+            break
+        return {"name": "AMD", "percent": busy, "temp": temp, "power": power,
                 "vram_used_gb": round(used / 1024 ** 3, 1) if used is not None else None,
                 "vram_total_gb": round(total / 1024 ** 3, 1) if total else None}
     return None
@@ -116,7 +157,7 @@ def parse_nvidia_smi(text):
         if len(cols) < 5:
             continue
         pct, temp, used, total = (_num(c) for c in cols[1:5])
-        return {"name": cols[0], "percent": pct, "temp": temp,
+        return {"name": cols[0], "percent": pct, "temp": temp, "power": _num(cols[5]) if len(cols) > 5 else None,
                 "vram_used_gb": round(used / 1024, 1) if used is not None else None,
                 "vram_total_gb": round(total / 1024, 1) if total else None}
     return None
@@ -126,7 +167,7 @@ def nvidia_gpu(run=subprocess.run, have=shutil.which):
     if not have("nvidia-smi"):
         return None
     try:
-        p = run(["nvidia-smi", "--query-gpu=name,utilization.gpu,temperature.gpu,memory.used,memory.total",
+        p = run(["nvidia-smi", "--query-gpu=name,utilization.gpu,temperature.gpu,memory.used,memory.total,power.draw",
                  "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=3)
     except (OSError, subprocess.SubprocessError):
         return None
@@ -335,15 +376,23 @@ def check_updates(run=subprocess.run, have=shutil.which, limit=40):
 
 
 def collect(sample=0.3, proc="/proc", sys_root="/sys", sleep=time.sleep, nvidia=nvidia_gpu):
-    c0, n0 = cpu_times(proc), net_bytes(proc)
+    c0, n0, r0 = cpu_times(proc), net_bytes(proc), rapl_uj(sys_root)
     sleep(sample)
-    c1, n1 = cpu_times(proc), net_bytes(proc)
+    c1, n1, r1 = cpu_times(proc), net_bytes(proc), rapl_uj(sys_root)
     gpu = amd_gpu(sys_root) or nvidia()
+    cpu_w = None
+    if r0 and r1 and sample > 0:
+        d = r1[0] - r0[0]
+        cpu_w = round((d + (r1[1] if d < 0 else 0)) / 1e6 / sample, 1)
+    bat_w, bat_status = battery_watts(sys_root)
+    bat = battery(sys_root)
+    power = estimate_power(cpu_w, (gpu or {}).get("power"), bat_w, bat_status, bat is not None)
+    power.update({"cpu": cpu_w, "gpu": (gpu or {}).get("power")})
     secs = max(sample, 0.001)
     return {"time": int(time.time()),
             "cpu": {"percent": cpu_percent(c0, c1), "temp": cpu_temperature(sys_root)},
             "memory": memory(proc),
-            "gpu": gpu, "battery": battery(sys_root), "fan": fan_rpm(sys_root),
+            "gpu": gpu, "power": power, "battery": bat, "fan": fan_rpm(sys_root),
             "net": {"down": round(max(0, n1[0] - n0[0]) / secs), "up": round(max(0, n1[1] - n0[1]) / secs)}}
 
 

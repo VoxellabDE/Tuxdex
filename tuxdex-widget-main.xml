@@ -11,6 +11,7 @@
         <entry name="showGpuTemp" type="Bool"><default>false</default></entry>
         <entry name="showVram" type="Bool"><default>false</default></entry>
         <entry name="showNet" type="Bool"><default>false</default></entry>
+        <entry name="showPower" type="Bool"><default>false</default></entry>
         <entry name="showBattery" type="Bool"><default>false</default></entry>
         <entry name="showFan" type="Bool"><default>false</default></entry>
         <entry name="showLabels" type="Bool"><default>true</default></entry>

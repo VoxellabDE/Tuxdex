@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.18.0--beta-2fb3a3">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.19.0--beta-2fb3a3">
   <img alt="Lizenz" src="https://img.shields.io/badge/lizenz-GPL--3.0-2fb3a3">
   <img alt="Für Arch Linux" src="https://img.shields.io/badge/f%C3%BCr-Arch%20Linux-1793d1">
   <img alt="Python" src="https://img.shields.io/badge/python-3.11%2B-3776ab">
@@ -71,7 +71,7 @@ Tuxdex ist ein **Baukasten**: Unter **Einstellungen → Module** wählst du selb
 | **Backup** | Snapshots (versioniert, platzsparend), Spiegel oder komprimierte Archive (zstd/xz/gzip, optional mit Passwort) · **mehrere Ziele gleichzeitig** · Prüfung nach dem Schreiben · eigene Namen mit Datum ([so geht’s](#backups-benennen)) · alte Versionen automatisch aufräumen · wiederherstellen · Zeitplan täglich/wöchentlich |
 | **Wiederherstellung** | System-Snapshots mit snapper (btrfs) oder Timeshift · **Snapshot vor jedem Update** · Liste, erstellen, löschen · **auf einen Stand zurücksetzen** per Klick |
 | **Swap** *(anfangs ausgeblendet)* | Swapfile anlegen und entfernen, Swappiness einstellen |
-| **Taskmanager** | Prozesse mit Programm-Icons, CPU, RAM, Datenträger-I/O, Energie-Schätzung · Leistung: CPU (Takt, Temperatur), RAM, GPU, Netzwerk, Datenträger, Akku · System: CPU-/GPU-Name, Mainboard, IP-Adressen, DNS · **Autostart & Bootzeit** · **Versionsstand** von Grafiktreiber, Microcode, BIOS, Kernel, Firmware |
+| **Taskmanager** | Prozesse mit Programm-Icons, CPU, RAM, Datenträger-I/O, Energie-Schätzung · Leistung: CPU (Takt, Temperatur), RAM, GPU, Netzwerk, Datenträger, Akku · System: CPU-/GPU-Name, Mainboard, IP-Adressen, DNS · **Autostart & Bootzeit** · **Versionsstand** von Grafiktreiber, Microcode, BIOS, Kernel, Firmware · **Gesamtverbrauch** (am Akku gemessen, am Netzteil geschätzt) mit kWh-Zähler und Kosten |
 | **Lüfter** | Drehzahlen (U/min) und Temperaturen live · Lüfter auf eine **feste Geschwindigkeit** setzen oder eine eigene **Lüfterkurve** zeichnen (Punkte ziehen, Vorlagen Leise/Ausgewogen/Kräftig) · ein kleiner Hintergrunddienst setzt sie um, schaltet bei der Notfalltemperatur (90 °C) oder einem ausgefallenen Fühler auf 100 % und gibt die Lüfter beim Beenden an die Firmware zurück · für Notebooks ohne Lüfterzugriff ein **Energieprofil** (leise / ausgewogen / Leistung), das das Lüfterverhalten ändert · direkte Regelung nur für Lüfter, die Linux regeln kann (viele Notebooks können das nicht – das Modul sagt dann, warum) · *noch nicht offiziell getestet* |
 | **Antivirus** *(anfangs ausgeblendet)* | ClamAV ist vor allem für Server gedacht und auf Linux-Desktops wenig nützlich – ein eigenes Werkzeug für Desktop-Nutzer steht auf der [Roadmap](#roadmap). Bedienung für ein bereits installiertes ClamAV (optional): Signaturen aktualisieren, Ordner oder ganzes System scannen – mit **Live-Fortschritt** (Dateien, Datenmenge, Tempo, Restzeit) und Status, ob der Scan läuft oder hängt · Quarantäne mit Wiederherstellen |
 | **Netzwerk** | **Speedtest** (Antwortzeit, Download, Upload) · offene Ports (per Knopf sperren/freigeben) · lokale/öffentliche IP · **DNS-Leak-Test & VPN/Proxy-Erkennung** · Bedienung für Mullvad VPN · Firewall (ufw) |

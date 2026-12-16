@@ -2,6 +2,11 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.19.0
+
+- New: **Total power consumption** (Task manager → Performance, panel “Power consumption”). On battery the real draw of the whole device is shown; on AC power Tuxdex estimates it from CPU (RAPL) + graphics card (AMD/NVIDIA) + a base load you can set (default 12 W laptop / 35 W desktop). Shows the breakdown, a **kWh counter** for today / 7 / 30 days with cost at your electricity price (counts while Tuxdex is open), and a button to make the CPU counters readable (RAPL is root-only by default).
+- New in the **Tuxdex Monitor** widget: power consumption (total, `~` = estimated).
+
 ## 1.18.0
 
 - New: **Repair printer** (Drivers → Printer) for blank pages and filter errors, with the steps that usually find the cause: 1) find errors in the CUPS log (short diagnosis for ghostscript / cups-filters problems), 2) print a test page (tells PDF filter from driver), 3) re-create the queue driverless (IPP Everywhere, bypasses old PPD drivers), 4) roll back `ghostscript` / `cups-filters` / `cups` to an older version from the pacman cache. Also shows the installed versions for comparing with another PC.

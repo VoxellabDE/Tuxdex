@@ -720,3 +720,30 @@ def test_printer_fix_helpers(tx, tmp_path):
     assert ok == ["lpadmin", "-p", "HP-ipp", "-E", "-v", "ipp://10.0.0.2/ipp/print", "-m", "everywhere"]
     assert tx.printer_queue_cmd("HP", "cups-pdf:/", "x") is None and tx.printer_queue_cmd("HP", "ipp://a/b", "a;b") is None
     assert tx.printer_queue_cmd("HP", "ipp://a/b c", "ok") is None
+
+
+# ---- Stromverbrauch -------------------------------------------------------------------------
+
+def test_estimate_power_and_meter(tx):
+    e = tx.estimate_power(10.0, 30.0, 45.0, "Discharging", True)
+    assert e["source"] == "measured" and e["total"] == 45.0                      # Akku-Messung gewinnt
+    e = tx.estimate_power(10.0, 30.0, 20.0, "Charging", True)
+    assert e["source"] == "estimate" and e["total"] == 52.0 and e["charging"] == 20.0     # 10 + 30 + 12 Grundlast
+    assert tx.estimate_power(10.0, None, None, "", False)["total"] == 45.0       # Desktop: Grundlast 35 W
+    assert tx.estimate_power(10.0, None, None, "", False, base_w=20)["total"] == 30.0
+    assert tx.estimate_power(None, None, None, "", False)["total"] is None
+    m = tx.PowerMeter({"2026-12-10": 500, "kaputt": 1, "2026-12-11": "x", "2026-12-12": -3})
+    assert m.days == {"2026-12-10": 500.0}                                        # Unsinn wird verworfen
+    base = tx.datetime(2026, 12, 14, 12, 0, 0).timestamp()
+    m.add(100, base)
+    m.add(100, base + 3600 - 1)                                                   # Lücke > 30 s: zählt nicht
+    assert m.days.get("2026-12-14") is None
+    m.add(100, base + 3600 - 1 + 10)
+    assert abs(m.days["2026-12-14"] - 100 * 10 / 3600) < 1e-6
+    m.add(None, base + 5000)
+    m.add(60, base + 5010)
+    assert abs(m.days["2026-12-14"] - 100 * 10 / 3600) < 1e-6                     # nach None neu anfangen
+    m.days["2026-12-14"] = 2000.0
+    assert abs(m.kwh(1, now=base) - 2.0) < 1e-9 and abs(m.kwh(7, now=base + 86400) - 2.5) < 1e-9
+    assert m.kwh(1, now=base + 86400 * 3) == 0
+    assert len(tx.PowerMeter({f"2026-01-{d:02d}": 1 for d in range(1, 29)}).trimmed(keep=5)) == 5
