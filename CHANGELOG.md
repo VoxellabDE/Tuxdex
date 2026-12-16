@@ -2,6 +2,10 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.27.3
+
+- The setup assistant (profile, modules, uses) now also appears **once for existing installs** that have not seen it yet; closing it keeps everything as is. Always available under Settings → Profile and configuration → Setup assistant.
+
 ## 1.27.2
 
 - Update widget popup: **scrollable list** of all pending updates, **sorted by importance** (major red, kernel/system yellow, then the rest), new buttons **Update now** (opens Tuxdex and starts the update) and **Open updates** (opens the Updates page directly). Tuxdex accepts `--page <module>` and `--update-now` for this.

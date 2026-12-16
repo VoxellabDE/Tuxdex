@@ -2,6 +2,10 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.27.3
+
+- Der Einrichtungsassistent (Profil, Module, Nutzung) erscheint jetzt **einmalig auch bei bestehenden Installationen**, die ihn noch nicht gesehen haben; Schließen lässt alles unverändert. Jederzeit unter Einstellungen → Profil und Konfiguration → Einrichtungsassistent.
+
 ## 1.27.2
 
 - Update-Widget-Popup: **scrollbare Liste** aller anstehenden Updates, **nach Wichtigkeit sortiert** (major rot, Kernel/System gelb, dann der Rest), neue Buttons **Update now** (öffnet Tuxdex und startet das Update) und **Open updates** (öffnet direkt die Update-Seite). Dafür versteht Tuxdex `--page <Modul>` und `--update-now`.

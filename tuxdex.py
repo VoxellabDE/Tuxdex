@@ -745,7 +745,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.27.2"
+APP_VERSION = "1.27.3"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -25477,7 +25477,7 @@ def main():
     win.setFocusPolicy(Qt.ClickFocus)
     win.show()
     win.setFocus()
-    if first_run and not os.environ.get("TUXDEX_TESTING"):
+    if (first_run or not load_settings().get("setup_done")) and not os.environ.get("TUXDEX_TESTING"):
         QTimer.singleShot(500, win.run_first_setup)          # Profil wählen: Minimal / Normal / Experte / Personalisiert
     page, now = start_request(sys.argv[1:])
     if page and not os.environ.get("TUXDEX_TESTING"):
