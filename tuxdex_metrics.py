@@ -347,10 +347,51 @@ def _autoupdate():
     return mod
 
 
+def tuxdex_language(path="~/.config/tuxdex/settings.json"):
+    """Sprache aus den Tuxdex-Einstellungen ('de' | 'en'), sonst leer (dann nimmt das Widget die Systemsprache)."""
+    try:
+        with open(os.path.expanduser(path), encoding="utf-8") as f:
+            lang = json.load(f).get("lang")
+    except (OSError, ValueError, AttributeError):
+        return ""
+    return lang if lang in ("de", "en") else ""
+
+
+def aur_updates(run, have, au):
+    """AUR-Updates über paru/yay -Qua (nur Abfrage) → [(name, alt, neu)]; ohne Helfer oder bei Fehler leer."""
+    helper = next((h for h in ("paru", "yay") if have(h)), None)
+    if not helper:
+        return []
+    try:
+        p = run([helper, "-Qua"], capture_output=True, text=True, timeout=90, env={**os.environ, "LC_ALL": "C"})
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return au.parse_update_list(p.stdout) if p.returncode in (0, 1) else []
+
+
+def flatpak_updates(run, have):
+    """Ausstehende Flatpak-Updates → [(App-ID, '—', Version)]; ohne flatpak oder bei Fehler leer."""
+    if not have("flatpak"):
+        return []
+    try:
+        p = run(["flatpak", "remote-ls", "--updates", "--columns=application,version"], capture_output=True,
+                text=True, timeout=90, env={**os.environ, "LC_ALL": "C"})
+    except (OSError, subprocess.SubprocessError):
+        return []
+    out = []
+    if p.returncode == 0:
+        for line in p.stdout.splitlines():
+            parts = line.split("\t")
+            if parts and re.fullmatch(r"[A-Za-z0-9._-]+", parts[0].strip()):
+                out.append((parts[0].strip(), "\u2014", (parts[1].strip() if len(parts) > 1 and parts[1].strip() else "new")))
+    return out
+
+
 def check_updates(run=subprocess.run, have=shutil.which, limit=300):
-    """Ausstehende Pacman-Updates über `checkupdates` (ändert nichts am System):
-    {time, count, kernel, major, items[{name, old, new, kind}], error}."""
-    out = {"time": int(time.time()), "count": 0, "kernel": [], "major": [], "items": [], "error": None}
+    """Ausstehende Updates (pacman über `checkupdates`, dazu AUR und Flatpak; ändert nichts am System):
+    {time, count, pacman, aur, flatpak, kernel, major, items[{name, old, new, kind, source}], error}."""
+    out = {"time": int(time.time()), "count": 0, "kernel": [], "major": [], "items": [], "error": None,
+           "lang": tuxdex_language()}
     if not have("checkupdates"):
         out["error"] = "checkupdates fehlt (Paket pacman-contrib)"
         return out
@@ -371,7 +412,14 @@ def check_updates(run=subprocess.run, have=shutil.which, limit=300):
         elif kind == "major":
             out["major"].append(name)
         if len(out["items"]) < limit:
-            out["items"].append({"name": name, "old": old, "new": new, "kind": kind})
+            out["items"].append({"name": name, "old": old, "new": new, "kind": kind, "source": "pacman"})
+    out["pacman"] = out["count"]
+    for source, entries in (("aur", aur_updates(run, have, au)), ("flatpak", flatpak_updates(run, have))):
+        out[source] = len(entries)
+        out["count"] += len(entries)
+        for name, old, new in entries:
+            if len(out["items"]) < limit:
+                out["items"].append({"name": name, "old": old, "new": new, "kind": "", "source": source})
     rank = {"major": 0, "system": 1}          # wichtigste zuerst: major (rot), Kernel/System (gelb), dann der Rest
     out["items"].sort(key=lambda i: (rank.get(i["kind"], 2), i["name"]))
     return out

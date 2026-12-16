@@ -745,7 +745,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.27.6"
+APP_VERSION = "1.27.8"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -23253,6 +23253,14 @@ class SettingsPage(Page):
         if code != LANG:
             self.app.switch_language(code)       # baut das Fenster neu auf – kein Neustart nötig
 
+    def reload_plasma(self):
+        if not ask_confirm(self, "Plasma-Widgets neu laden",
+                           "Plasma wird neu gestartet, damit aktualisierte Tuxdex-Widgets geladen werden. Leiste und "
+                           "Desktop flackern kurz – offene Fenster bleiben.", "Plasma neu starten"):
+            return
+        threading.Thread(target=lambda: ui(lambda ok=restart_plasmashell(): self.app.set_status(
+            "Plasma neu gestartet." if ok else "Plasma konnte nicht neu gestartet werden.")), daemon=True).start()
+
     def _profile_panel(self):
         p = Panel("Profil und Konfiguration")
         p.body.addWidget(Label("Das Profil legt fest, welche Module Tuxdex zeigt: Minimal (nur das Nötigste), Normal, "
@@ -23276,6 +23284,10 @@ class SettingsPage(Page):
         brow.addWidget(Button("Konfiguration importieren …", "ghost", self.import_config_dialog,
                               "Einstellungen aus einer Datei übernehmen – du wählst, was übernommen wird"))
         brow.addWidget(Button("Einrichtungsassistent …", "ghost", self.run_wizard))
+        if plasma_restart_possible():
+            brow.addWidget(Button("Plasma-Widgets neu laden", "ghost", self.reload_plasma,
+                                  "Leert den Plasma-Cache und startet die Leiste neu – nötig, wenn ein Tuxdex-Widget "
+                                  "nach einem Update noch alt aussieht."))
         brow.addStretch(1)
         p.body.addLayout(brow)
         p.body.addWidget(Label("Nicht exportiert werden die Update-Quelle (Repository) und die Beta-Zustimmung – beides "

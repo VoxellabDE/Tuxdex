@@ -8,6 +8,9 @@ Pflege: python3 tools/i18n_extract.py zeigt fehlende und überflüssige Einträg
 
 EN = {
     'ja': 'yes',
+    'Plasma konnte nicht neu gestartet werden.': 'Plasma could not be restarted.',
+    'Plasma wird neu gestartet, damit aktualisierte Tuxdex-Widgets geladen werden. Leiste und Desktop flackern kurz – offene Fenster bleiben.': 'Plasma will restart so updated Tuxdex widgets are loaded. Panel and desktop flicker briefly – open windows stay.',
+    'Leert den Plasma-Cache und startet die Leiste neu – nötig, wenn ein Tuxdex-Widget nach einem Update noch alt aussieht.': 'Clears the Plasma cache and restarts the panel – needed when a Tuxdex widget still looks old after an update.',
     'Installiere: {} von {}': 'Installing: {} of {}',
     'ISO-Builder': 'ISO builder',
     'Eigene Arch-Linux-Live-ISO zusammenklicken: Desktop, Programme, Benutzer, WLAN – mit Hinweisen.': 'Click together your own Arch Linux live ISO: desktop, programs, users, Wi-Fi – with hints.',

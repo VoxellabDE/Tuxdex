@@ -37,13 +37,33 @@ PlasmoidItem {
     property bool compactHovered: false
     property bool popupHovered: false
 
+    // Language: Tuxdex' own setting (delivered by the check script), else the system language
+    readonly property bool de: (u.lang || Qt.locale().name.slice(0, 2)) === "de"
+    function t(s) {
+        var d = {
+            "Checking for updates \u2026": "Pr\u00fcfe auf Updates \u2026", "System is up to date": "System ist aktuell",
+            "update": "Update", "updates": "Updates", "new update": "neues Update", "new updates": "neue Updates",
+            " \u00b7 kernel included": " \u00b7 inkl. Kernel", " \u00b7 major included": " \u00b7 inkl. Major-Update",
+            "never": "nie", "just now": "gerade eben", "now": "jetzt", "checked ": "gepr\u00fcft ",
+            "Kernel update included": "Kernel-Update enthalten", "Major update included": "Major-Update enthalten",
+            "Reboot needed after the update": "Nach dem Update ist ein Neustart n\u00f6tig",
+            "Open updates": "Updates \u00f6ffnen", "Arch news": "Arch-News", "Later": "Sp\u00e4ter",
+            "Update now": "Jetzt updaten", "Check now": "Jetzt pr\u00fcfen", "Checking \u2026": "Pr\u00fcfe \u2026",
+            "kernel/system": "Kernel/System", "major": "Major", "normal": "normal",
+            "\u27f3 reboot needed": "\u27f3 Neustart n\u00f6tig", "Check failed: ": "Pr\u00fcfung fehlgeschlagen: ",
+            "widget ": "Widget ", "Kernel update included - reboot needed": "Kernel-Update enthalten - Neustart n\u00f6tig",
+            "updates available": "Updates verf\u00fcgbar"
+        }
+        return de && d[s] !== undefined ? d[s] : s
+    }
+
     readonly property bool answered: (u.time || 0) > 0               // false until the first check has finished
 
     readonly property string headline: u.error ? u.error
-        : (!answered ? "Checking for updates \u2026"
-           : count === 0 ? "System is up to date"
-           : count + (count === 1 ? " update" : " updates")
-             + (nKernel > 0 ? " · kernel included" : (nMajor > 0 ? " · major included" : "")))
+        : (!answered ? t("Checking for updates \u2026")
+           : count === 0 ? t("System is up to date")
+           : count + " " + t(count === 1 ? "update" : "updates")
+             + (nKernel > 0 ? t(" \u00b7 kernel included") : (nMajor > 0 ? t(" \u00b7 major included") : "")))
 
     Plasmoid.icon: "system-software-update"
     // No standard tooltip: hovering opens our own card (see hoverTimer) instead
@@ -51,9 +71,11 @@ PlasmoidItem {
     toolTipSubText: ""
 
     function ago(t) {
-        if (!t) return "never"
+        if (!t) return root.t("never")
         var m = Math.max(0, Math.round((Date.now() / 1000 - t) / 60))
-        return m < 1 ? "just now" : (m < 60 ? m + " min ago" : Math.round(m / 60) + " h ago")
+        if (m < 1) return root.t("just now")
+        return root.de ? "vor " + (m < 60 ? m + " Min." : Math.round(m / 60) + " Std.")
+                       : (m < 60 ? m + " min ago" : Math.round(m / 60) + " h ago")
     }
 
     // Plain text only: package names/versions can never break out of a quoted shell argument
@@ -67,8 +89,8 @@ PlasmoidItem {
             if (info.important) toastTimer.stop(); else toastTimer.restart()
         }
         if (Plasmoid.configuration.systemNotification) {
-            var title = info.kernel > 0 ? "Kernel update included - reboot needed"
-                      : (info.major > 0 ? "Major update included" : info.count + " updates available")
+            var title = info.kernel > 0 ? t("Kernel update included - reboot needed")
+                      : (info.major > 0 ? t("Major update included") : info.count + " " + t("updates available"))
             launcher.run("notify-send -a Tuxdex -i system-software-update '" + clean(title) + "'")
         }
     }
@@ -105,7 +127,7 @@ PlasmoidItem {
                 if (!root.answered && data["exit code"] !== undefined) {
                     var why = String(data["stderr"] || data["stdout"] || "no output").trim().slice(0, 140)
                     root.u = {count: 0, items: [], kernel: [], major: [], time: Math.floor(Date.now() / 1000),
-                              error: "Check failed: " + why}
+                              error: root.t("Check failed: ") + why}
                 }
                 return
             }
@@ -361,7 +383,7 @@ PlasmoidItem {
                     Layout.fillWidth: true
                 }
                 Text {
-                    text: root.toast ? "now" : "checked " + root.ago(root.u.time)
+                    text: root.toast ? root.t("now") : root.t("checked ") + root.ago(root.u.time)
                     color: root.muted
                     font.pixelSize: 12
                 }
@@ -390,9 +412,9 @@ PlasmoidItem {
                     Layout.fillWidth: true
                     spacing: 3
                     Text {
-                        text: root.nKernel > 0 ? "Kernel update included"
-                            : (root.nMajor > 0 ? "Major update included"
-                               : root.count + (root.count === 1 ? " new update" : " new updates"))
+                        text: root.nKernel > 0 ? root.t("Kernel update included")
+                            : (root.nMajor > 0 ? root.t("Major update included")
+                               : root.count + " " + root.t(root.count === 1 ? "new update" : "new updates"))
                         color: root.important ? root.tone : root.ink
                         font.bold: true
                         font.pixelSize: 17
@@ -409,7 +431,7 @@ PlasmoidItem {
                     }
                     Text {
                         visible: root.nKernel > 0
-                        text: "Reboot needed after the update"
+                        text: root.t("Reboot needed after the update")
                         color: root.muted
                         font.pixelSize: 13
                     }
@@ -418,9 +440,10 @@ PlasmoidItem {
             RowLayout {
                 visible: root.toast
                 spacing: 8
-                TuxButton { primary: true; text: "Open updates"; onClicked: { launcher.run("tuxdex --page update"); root.expanded = false } }
-                TuxButton { visible: root.important; text: "Arch news"; onClicked: launcher.run("xdg-open https://archlinux.org/news/") }
-                TuxButton { text: "Later"; onClicked: root.expanded = false }
+                TuxButton { primary: true; text: root.t("Update now"); onClicked: { launcher.run("tuxdex --update-now"); root.expanded = false } }
+                TuxButton { text: root.t("Open updates"); onClicked: { launcher.run("tuxdex --page update"); root.expanded = false } }
+                TuxButton { visible: root.important; text: root.t("Arch news"); onClicked: launcher.run("xdg-open https://archlinux.org/news/") }
+                TuxButton { text: root.t("Later"); onClicked: root.expanded = false }
             }
 
             // ===== Card B: headline, chips, bar, list =====
@@ -437,11 +460,13 @@ PlasmoidItem {
                 visible: !root.toast && root.count > 0
                 Layout.fillWidth: true
                 spacing: 6
-                Chip { visible: root.nKernel > 0; tint: root.cKernel; label: root.nKernel + " kernel/system" }
-                Chip { visible: root.nMajor > 0; tint: root.cMajor; label: root.nMajor + " major" }
-                Chip { tint: root.cNormal; label: root.nNormal + " normal" }
-                Chip { visible: root.nKernel > 0; tint: root.ink; label: "\u27f3 reboot needed" }
-                Chip { tint: root.ink; label: "Pacman " + root.count }
+                Chip { visible: root.nKernel > 0; tint: root.cKernel; label: root.nKernel + " " + root.t("kernel/system") }
+                Chip { visible: root.nMajor > 0; tint: root.cMajor; label: root.nMajor + " " + root.t("major") }
+                Chip { tint: root.cNormal; label: root.nNormal + " " + root.t("normal") }
+                Chip { visible: root.nKernel > 0; tint: root.ink; label: root.t("\u27f3 reboot needed") }
+                Chip { tint: root.ink; label: "Pacman " + (root.u.pacman !== undefined ? root.u.pacman : root.count) }
+                Chip { visible: (root.u.aur || 0) > 0; tint: root.ink; label: "AUR " + root.u.aur }
+                Chip { visible: (root.u.flatpak || 0) > 0; tint: root.ink; label: "Flatpak " + root.u.flatpak }
             }
             Rectangle {                                         // distribution bar
                 visible: !root.toast && root.count > 0
@@ -474,7 +499,7 @@ PlasmoidItem {
                         anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width - versionText.implicitWidth - 12
-                        text: modelData.name
+                        text: modelData.name + (modelData.source && modelData.source !== "pacman" ? "  [" + modelData.source + "]" : "")
                         elide: Text.ElideRight
                         color: modelData.kind === "major" ? root.cMajor : (modelData.kind ? root.cKernel : root.ink)
                         font.family: "monospace"
@@ -496,13 +521,13 @@ PlasmoidItem {
             RowLayout {
                 visible: !root.toast
                 spacing: 8
-                TuxButton { visible: root.count > 0; primary: true; text: "Update now"; onClicked: { launcher.run("tuxdex --update-now"); root.expanded = false } }
-                TuxButton { primary: root.count === 0; text: "Open updates"; onClicked: { launcher.run("tuxdex --page update"); root.expanded = false } }
-                TuxButton { text: root.checking ? "Checking \u2026" : "Check now"; onClicked: root.checkNow() }
+                TuxButton { visible: root.count > 0; primary: true; text: root.t("Update now"); onClicked: { launcher.run("tuxdex --update-now"); root.expanded = false } }
+                TuxButton { primary: root.count === 0; text: root.t("Open updates"); onClicked: { launcher.run("tuxdex --page update"); root.expanded = false } }
+                TuxButton { text: root.checking ? root.t("Checking \u2026") : root.t("Check now"); onClicked: root.checkNow() }
                 Item { Layout.fillWidth: true }
                 Text {
                     // Shows which widget code is really loaded – Plasma keeps old QML until plasmashell restarts
-                    text: "widget " + (Plasmoid.metaData ? Plasmoid.metaData.version : "?")
+                    text: root.t("widget ") + (Plasmoid.metaData ? Plasmoid.metaData.version : "?")
                     color: root.muted
                     opacity: 0.6
                     font.pixelSize: 11

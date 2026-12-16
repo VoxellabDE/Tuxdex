@@ -2,6 +2,16 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.27.8
+
+- Das Update-Widget zählt jetzt **auch AUR- und Flatpak-Updates** (vorher nur pacman – „1 Update“, obwohl die App 20 zeigte); Chips zeigen Pacman / AUR / Flatpak, Listeneinträge tragen ihre Quelle.
+- Neuer Knopf **Update now** (Jetzt updaten) auch im Hinweis-Popup (installiert direkt in Tuxdex).
+
+## 1.27.7
+
+- Das Update-Widget spricht jetzt **Deutsch**, wenn Tuxdex auf Deutsch steht (sonst Systemsprache).
+- Neuer Knopf **Plasma-Widgets neu laden** (Einstellungen → Profil und Konfiguration): leert den Plasma-Cache und startet die Leiste neu. Nach einem Widget-Update einmal nötig – bis dahin zeigt Plasma das alte Widget (samt alter Knöpfe).
+
 ## 1.27.6
 
 - Update-Widget: **„Check now“ funktioniert wieder** (die Engine führte einen unveränderten Befehl nicht erneut aus) und zeigt währenddessen „Checking …“.

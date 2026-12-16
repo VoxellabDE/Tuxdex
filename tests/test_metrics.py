@@ -179,3 +179,32 @@ def test_check_updates_sorted_by_importance(mt):
     kinds = [i["kind"] for i in r["items"]]
     assert kinds == sorted(kinds, key=lambda k: {"major": 0, "system": 1}.get(k, 2))
     assert r["items"][0]["name"] == "foo" and r["items"][1]["name"] == "linux"
+
+
+def test_tuxdex_language_from_settings(mt, tmp_path):
+    f = tmp_path / "settings.json"
+    assert mt.tuxdex_language(str(f)) == ""                      # keine Datei
+    f.write_text('{"lang": "de"}')
+    assert mt.tuxdex_language(str(f)) == "de"
+    f.write_text('{"lang": "xx"}')
+    assert mt.tuxdex_language(str(f)) == ""
+    f.write_text("kaputt")
+    assert mt.tuxdex_language(str(f)) == ""
+
+
+def test_check_updates_counts_aur_and_flatpak(mt):
+    import types
+
+    def run(cmd, **kw):
+        if cmd[0] == "checkupdates":
+            return types.SimpleNamespace(returncode=2, stdout="linux 6.1-1 -> 6.2-1\n", stderr="")
+        if cmd[0] == "paru":
+            return types.SimpleNamespace(returncode=0, stdout="yay 13.0-1 -> 13.1-1\nparu 2.1-2 -> 2.2-1\n", stderr="")
+        return types.SimpleNamespace(returncode=0, stdout="com.brave.Browser\t1.101\norg.x.Y\t\n", stderr="")
+    r = mt.check_updates(run=run, have=lambda n: "/usr/bin/" + n if n != "yay" else None)
+    assert (r["count"], r["pacman"], r["aur"], r["flatpak"]) == (5, 1, 2, 2)
+    assert {i["source"] for i in r["items"]} == {"pacman", "aur", "flatpak"}
+    assert r["items"][0]["name"] == "linux"                      # wichtigste zuerst
+    # ohne Helfer/flatpak bleibt es beim Pacman-Wert
+    r = mt.check_updates(run=run, have=lambda n: "/usr/bin/checkupdates" if n == "checkupdates" else None)
+    assert r["count"] == 1 and r["aur"] == 0 and r["flatpak"] == 0

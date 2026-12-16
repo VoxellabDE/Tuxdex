@@ -2,6 +2,16 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.27.8
+
+- Update widget counts **AUR and Flatpak updates too** (previously only pacman – “1 update” although the app showed 20); chips show Pacman / AUR / Flatpak, list entries are tagged with their source.
+- New **Update now** button in the pop-up toast as well (installs directly in Tuxdex).
+
+## 1.27.7
+
+- Update widget now speaks **German** when Tuxdex is set to German (otherwise it follows the system language).
+- New button **Reload Plasma widgets** (Settings → Profile and configuration): clears the Plasma cache and restarts the panel. Needed once after a widget update – Plasma keeps showing the old widget (and its old buttons) until then.
+
 ## 1.27.6
 
 - Update widget: **“Check now” works again** (the engine did not re-run an unchanged command) and shows “Checking …” while it runs.
