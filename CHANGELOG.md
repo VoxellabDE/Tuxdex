@@ -2,6 +2,11 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.16.1
+
+- Changed (hybrid graphics): the install button is no longer full width and shows the download progress while installing.
+- New: **assign programs per graphics card** – all installed programs from the menu are listed in three columns (Mixed / APU / GPU); drag a program into a column to make it start permanently on that card (a user launcher with `switcherooctl launch -g N` is written; “Mixed” removes it again, your own launchers are backed up). With search field. Flatpaks are not covered.
+
 ## 1.16.0
 
 - New: **hybrid graphics (switcherooctl)** in “Setup”. For laptops with two graphics cards: shows the cards, starts any program on the card you pick (`switcherooctl launch -g N …`) and offers to install and enable `switcheroo-control` if it is missing. The panel only appears when two cards or the tool are present.

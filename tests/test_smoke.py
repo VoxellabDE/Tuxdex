@@ -669,6 +669,20 @@ def test_setup_hybrid_graphics_panel(tx, qapp, monkeypatch):
         tab._apply_hybrid({"installed": True, "active": True, "devices": devs, "gpus": 2})
         assert tab.hy_install.isHidden() and not tab.hy_row.isHidden()
         assert tab.hy_gpu.count() == 2 and tab.hy_gpu.currentData() == 1   # starke Karte vorausgewählt
+        apps = [{"id": "blender.desktop", "name": "Blender", "icon": "", "kind": "mixed", "source": "/x"},
+                {"id": "gimp.desktop", "name": "GIMP", "icon": "", "kind": "apu", "source": "/y"}]
+        tab._apply_hybrid({"installed": True, "active": True, "devices": devs, "gpus": 2, "apps": apps})
+        assert tab.hy_cols["mixed"].count() == 1 and tab.hy_cols["apu"].count() == 1 and not tab.hy_assign.isHidden()
+        calls = []
+        monkeypatch.setattr(tx, "assign_gpu_app", lambda a, k, apu, gpu: calls.append((a["id"], k, apu, gpu)))
+        it = tab.hy_cols["mixed"].takeItem(0)                                   # Ziehen von „Gemischt“ nach „GPU“
+        tab.hy_cols["gpu"].addItem(it)
+        tab._hybrid_dropped()
+        assert calls == [("blender.desktop", "gpu", 0, 1)] and tab.hy_apps["blender.desktop"]["kind"] == "gpu"
+        tab._hybrid_dropped()
+        assert len(calls) == 1                                                  # nichts Neues → nichts doppelt
+        tab.hy_filter.setText("gimp")
+        assert tab.hy_cols["gpu"].item(0).isHidden() and not tab.hy_cols["apu"].item(0).isHidden()
         launched = []
         monkeypatch.setattr(tx.subprocess, "Popen", lambda cmd, **k: launched.append(cmd))
         tab.hy_cmd.setText("blender --background")

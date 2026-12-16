@@ -609,3 +609,50 @@ def test_switcheroo_parse_and_launch(tx):
     assert tx.switcheroo_launch_cmd(1, "steam -silent") == ["switcherooctl", "launch", "-g", "1", "steam", "-silent"]
     assert tx.switcheroo_launch_cmd(1, "  ") is None and tx.switcheroo_launch_cmd(1, "echo 'offen") is None
     assert tx.switcheroo_launch_cmd(None, "steam") is None and tx.switcheroo_launch_cmd(-1, "steam") is None
+
+
+DESKTOP = """\
+[Desktop Entry]
+Type=Application
+Name=Blender
+Name[de]=Blender DE
+Exec=blender %f
+Icon=blender
+DBusActivatable=true
+
+[Desktop Action new]
+Name=New
+Exec=blender --new
+"""
+
+
+def test_gpu_override_scan_and_assign(tx, tmp_path):
+    assert tx.parse_desktop_entry(DESKTOP)["Name"] == "Blender"
+    assert tx.parse_desktop_entry("[Desktop Entry]\nType=Application\nName=X\nExec=x\nNoDisplay=true\n") == {}
+    assert tx.parse_desktop_entry("[Desktop Entry]\nType=Link\nName=X\nExec=x\n") == {}
+    out = tx.make_gpu_override(DESKTOP, "gpu", 1)
+    assert out.count("Exec=switcherooctl launch -g 1 ") == 2 and "DBusActivatable=false" in out
+    assert out.splitlines()[1] == "X-Tuxdex-GPU=gpu" and "Exec=switcherooctl launch -g 1 blender %f" in out
+    assert tx.make_gpu_override(out, "apu", 0).count("X-Tuxdex-GPU") == 1                # Marker wird ersetzt, nicht verdoppelt
+    sysd, usrd = tmp_path / "sys", tmp_path / "usr"
+    sysd.mkdir()
+    (sysd / "blender.desktop").write_text(DESKTOP)
+    (sysd / "hidden.desktop").write_text("[Desktop Entry]\nType=Application\nName=H\nExec=h\nNoDisplay=true\n")
+    (sysd / "own.desktop").write_text("[Desktop Entry]\nType=Application\nName=Own\nExec=own\n")
+    usrd.mkdir()
+    (usrd / "own.desktop").write_text("[Desktop Entry]\nType=Application\nName=Own\nExec=own --mine\n")
+    apps = {a["id"]: a for a in tx.scan_gpu_apps(str(usrd), (str(sysd),))}
+    assert set(apps) == {"blender.desktop", "own.desktop"} and apps["blender.desktop"]["kind"] == "mixed"
+    tx.assign_gpu_app(apps["blender.desktop"], "gpu", 0, 1, str(usrd))
+    assert "switcherooctl launch -g 1 blender" in (usrd / "blender.desktop").read_text()
+    tx.assign_gpu_app(apps["own.desktop"], "apu", 0, 1, str(usrd))                        # eigene Fassung wird gesichert
+    assert (usrd / "own.desktop.tuxdex.bak").read_text().endswith("Exec=own --mine\n")
+    assert "-g 0 own --mine" in (usrd / "own.desktop").read_text()
+    again = {a["id"]: a for a in tx.scan_gpu_apps(str(usrd), (str(sysd),))}
+    assert again["blender.desktop"]["kind"] == "gpu" and again["own.desktop"]["kind"] == "apu"
+    tx.assign_gpu_app(again["own.desktop"], "gpu", 0, 1, str(usrd))                       # Original kommt aus der Sicherung
+    assert "-g 1 own --mine" in (usrd / "own.desktop").read_text()
+    tx.assign_gpu_app(again["own.desktop"], "mixed", 0, 1, str(usrd))
+    assert (usrd / "own.desktop").read_text().endswith("Exec=own --mine\n") and not (usrd / "own.desktop.tuxdex.bak").exists()
+    tx.assign_gpu_app(again["blender.desktop"], "mixed", 0, 1, str(usrd))
+    assert not (usrd / "blender.desktop").exists()

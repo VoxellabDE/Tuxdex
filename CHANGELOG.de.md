@@ -2,6 +2,11 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.16.1
+
+- Geändert (Hybrid-Grafik): Der Installieren-Knopf ist nicht mehr über die volle Breite und zeigt den Download-Fortschritt während der Installation.
+- Neu: **Programme pro Grafikkarte festlegen** – alle installierten Programme aus dem Menü stehen in drei Spalten (Gemischt / APU / GPU); per Drag & Drop in eine Spalte ziehen, damit das Programm dauerhaft auf dieser Karte startet (es wird ein Benutzer-Starter mit `switcherooctl launch -g N` geschrieben; „Gemischt“ entfernt ihn wieder, eigene Starter werden gesichert). Mit Suchfeld. Flatpaks sind nicht abgedeckt.
+
 ## 1.16.0
 
 - Neu: **Hybrid-Grafik (switcherooctl)** unter „Einrichten“. Für Laptops mit zwei Grafikkarten: zeigt die Karten, startet ein beliebiges Programm auf der gewählten Karte (`switcherooctl launch -g N …`) und bietet an, `switcheroo-control` zu installieren und zu aktivieren, falls es fehlt. Das Feld erscheint nur, wenn zwei Karten oder das Werkzeug vorhanden sind.

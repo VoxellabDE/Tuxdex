@@ -728,7 +728,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.16.0"
+APP_VERSION = "1.16.1"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -6437,7 +6437,102 @@ def switcheroo_state():
         return {"installed": False, "active": False, "devices": [], "gpus": gpu_count()}
     out = _cmd_out(["switcherooctl", "list"])
     return {"installed": True, "devices": parse_switcheroo_list(out), "gpus": gpu_count(),
+            "apps": scan_gpu_apps(),
             "active": _cmd_out(["systemctl", "is-active", "switcheroo-control"]).strip() == "active"}
+
+
+SYSTEM_APP_DIRS = ("/usr/share/applications", "/usr/local/share/applications")
+GPU_MARK = re.compile(r"^X-Tuxdex-GPU=(apu|gpu)\s*$", re.M)
+
+
+def parse_desktop_entry(text):
+    """Wichtige Felder des Abschnitts [Desktop Entry] → Dict (leer, wenn kein startbares Programm)."""
+    entry, inside = {}, False
+    for line in (text or "").splitlines():
+        line = line.strip()
+        if line.startswith("["):
+            inside = line == "[Desktop Entry]"
+            continue
+        if inside and "=" in line and not line.startswith("#"):
+            k, _, v = line.partition("=")
+            entry.setdefault(k.strip(), v.strip())
+    if entry.get("Type") != "Application" or entry.get("NoDisplay", "").lower() == "true" \
+            or entry.get("Hidden", "").lower() == "true" or not entry.get("Exec") or not entry.get("Name"):
+        return {}
+    return entry
+
+
+def make_gpu_override(text, kind, index):
+    """.desktop-Inhalt, der das Programm über `switcherooctl launch -g N` startet (kind: 'apu' | 'gpu')."""
+    out, header_done = [], False
+    for line in (text or "").splitlines():
+        if GPU_MARK.match(line):
+            continue
+        if line.startswith("Exec="):
+            line = f"Exec=switcherooctl launch -g {int(index)} " + line[5:]
+        elif line.strip().lower() == "dbusactivatable=true":
+            line = "DBusActivatable=false"                     # sonst würde Exec ignoriert
+        out.append(line)
+        if line.strip() == "[Desktop Entry]" and not header_done:
+            out.append(f"X-Tuxdex-GPU={kind}")
+            header_done = True
+    return "\n".join(out) + "\n"
+
+
+def scan_gpu_apps(user_dir=None, system_dirs=SYSTEM_APP_DIRS):
+    """Installierte Programme mit Startzuordnung: [{id, name, icon, kind ('mixed'|'apu'|'gpu'), source}]."""
+    user_dir = user_dir or os.path.expanduser("~/.local/share/applications")
+    ids = {}
+    for d in list(system_dirs) + [user_dir]:
+        for f in glob.glob(os.path.join(d, "*.desktop")):
+            ids.setdefault(os.path.basename(f), None)
+    apps = []
+    for did in sorted(ids):
+        user_f = os.path.join(user_dir, did)
+        sys_f = next((os.path.join(d, did) for d in system_dirs if os.path.exists(os.path.join(d, did))), "")
+        kind, source = "mixed", sys_f
+        if os.path.exists(user_f):
+            m = GPU_MARK.search(_read(user_f))
+            if m:
+                kind = m.group(1)
+                source = user_f + ".tuxdex.bak" if os.path.exists(user_f + ".tuxdex.bak") else sys_f
+            else:
+                source = user_f
+        entry = parse_desktop_entry(_read(source)) if source else {}
+        if entry:
+            apps.append({"id": did, "name": entry["Name"], "icon": entry.get("Icon", ""), "kind": kind,
+                         "source": source})
+    apps.sort(key=lambda a: a["name"].lower())
+    return apps
+
+
+def assign_gpu_app(app, kind, apu_index, gpu_index, user_dir=None):
+    """Programm einer Spalte zuordnen: 'mixed' entfernt die Umleitung, 'apu'/'gpu' schreibt eine Benutzer-.desktop."""
+    user_dir = user_dir or os.path.expanduser("~/.local/share/applications")
+    user_f, bak = os.path.join(user_dir, app["id"]), os.path.join(user_dir, app["id"]) + ".tuxdex.bak"
+    marked = os.path.exists(user_f) and bool(GPU_MARK.search(_read(user_f)))
+    if kind == "mixed":
+        if marked:
+            if os.path.exists(bak):
+                os.replace(bak, user_f)
+            else:
+                os.remove(user_f)
+        return
+    os.makedirs(user_dir, exist_ok=True)
+    if os.path.exists(user_f) and not marked and not os.path.exists(bak):
+        shutil.copyfile(user_f, bak)                     # eigene Fassung des Nutzers sichern
+    original = _read(app["source"])
+    with open(user_f, "w", encoding="utf-8") as f:
+        f.write(make_gpu_override(original, kind, apu_index if kind == "apu" else gpu_index))
+
+
+class AppColumn(QListWidget):
+    """Spalte, in die Programme per Drag & Drop gezogen werden."""
+    dropped = Signal()
+
+    def dropEvent(self, e):
+        super().dropEvent(e)
+        self.dropped.emit()
 
 
 class SetupTab(Page):
@@ -6529,7 +6624,38 @@ class SetupTab(Page):
         self.hy_row.setLayout(hrow)
         self.hy_panel.body.addWidget(self.hy_row)
         self.hy_install = Button("switcheroo-control installieren und aktivieren", "primary", self.hybrid_install)
-        self.hy_panel.body.addWidget(self.hy_install)
+        self.hy_install_text = self.hy_install.text()
+        self.hy_panel.body.addWidget(self.hy_install, 0, Qt.AlignLeft)
+        self.hy_assign = QWidget()
+        al = QVBoxLayout(self.hy_assign)
+        al.setContentsMargins(0, 8, 0, 0)
+        al.setSpacing(8)
+        al.addWidget(Label("Dauerhaft pro Programm festlegen: Ziehe ein Programm in die Spalte der Grafikkarte, mit "
+                           "der es immer starten soll. „Gemischt“ lässt das System entscheiden. Gilt für Starter im "
+                           "Menü (Flatpaks ausgenommen) und wirkt beim nächsten Start des Programms.", "Hint", wrap=True))
+        self.hy_filter = LineEdit("", "Programm suchen …")
+        self.hy_filter.textChanged.connect(self._hybrid_filter)
+        al.addWidget(self.hy_filter)
+        cols = QHBoxLayout()
+        cols.setSpacing(10)
+        self.hy_cols = {}
+        for kind, title in (("mixed", "Gemischt (System entscheidet)"), ("apu", "APU (sparsam)"),
+                            ("gpu", "GPU (stark)")):
+            box = QVBoxLayout()
+            box.addWidget(Label(tr(title).upper(), "FieldLabel"))
+            lw = AppColumn()
+            lw.setMinimumHeight(240)
+            lw.setSelectionMode(QAbstractItemView.ExtendedSelection)
+            lw.setDragDropMode(QAbstractItemView.DragDrop)
+            lw.setDefaultDropAction(Qt.MoveAction)
+            lw.setIconSize(QSize(22, 22))
+            lw.dropped.connect(self._hybrid_dropped)
+            box.addWidget(lw)
+            cols.addLayout(box, 1)
+            self.hy_cols[kind] = lw
+        al.addLayout(cols)
+        self.hy_apps = {}
+        self.hy_panel.body.addWidget(self.hy_assign)
         self.hy_panel.hide()
         self.lay.addWidget(self.hy_panel)
 
@@ -6623,6 +6749,9 @@ class SetupTab(Page):
         self.hy_panel.setVisible(st["installed"] or st["gpus"] >= 2)
         self.hy_row.setVisible(st["installed"] and len(devices) >= 2)
         self.hy_install.setVisible(not st["installed"])
+        self.hy_install.setText(self.hy_install_text)
+        self.hy_assign.setVisible(st["installed"] and len(devices) >= 2)
+        self._hybrid_fill(st.get("apps", []), devices)
         if not st["installed"]:
             self.hy_status.setText(tr("Zwei Grafikkarten erkannt, aber switcheroo-control fehlt."))
         elif len(devices) < 2:
@@ -6639,6 +6768,49 @@ class SetupTab(Page):
                                 d["index"])
         i = self.hy_gpu.findData(keep)
         self.hy_gpu.setCurrentIndex(i if i >= 0 else max(0, len(devices) - 1))      # meist ist die starke Karte die letzte
+
+    def _hybrid_indices(self):
+        apu = next((d["index"] for d in self.hy_devices if d["default"]), 0)
+        gpu = self.hy_gpu.currentData()
+        return apu, gpu if gpu is not None else apu
+
+    def _hybrid_fill(self, apps, devices):
+        self.hy_devices = devices
+        self.hy_apps = {a["id"]: a for a in apps}
+        for lw in self.hy_cols.values():
+            lw.blockSignals(True)
+            lw.clear()
+        for a in apps:
+            it = QListWidgetItem(QIcon.fromTheme(a["icon"] or "application-x-executable"), a["name"])
+            it.setData(Qt.UserRole, a["id"])
+            it.setToolTip(a["id"])
+            self.hy_cols[a["kind"]].addItem(it)
+        for lw in self.hy_cols.values():
+            lw.blockSignals(False)
+        self._hybrid_filter(self.hy_filter.text())
+
+    def _hybrid_filter(self, text):
+        t = (text or "").lower()
+        for lw in self.hy_cols.values():
+            for i in range(lw.count()):
+                lw.item(i).setHidden(bool(t) and t not in lw.item(i).text().lower())
+
+    def _hybrid_dropped(self):
+        """Nach einem Drop: Programme, die in einer anderen Spalte gelandet sind, neu zuordnen."""
+        apu, gpu = self._hybrid_indices()
+        for kind, lw in self.hy_cols.items():
+            for i in range(lw.count()):
+                app = self.hy_apps.get(lw.item(i).data(Qt.UserRole))
+                if app and app["kind"] != kind:
+                    try:
+                        assign_gpu_app(app, kind, apu, gpu)
+                        app["kind"] = kind
+                        self.app.set_status(tr("{n} zugeordnet: {k}").format(n=app["name"], k=tr(
+                            {"mixed": "Gemischt", "apu": "APU", "gpu": "GPU"}[kind])))
+                    except OSError as e:
+                        show_error(self, "Hybrid-Grafik", str(e))
+                        self.refresh()
+                        return
 
     def hybrid_launch(self):
         cmd = switcheroo_launch_cmd(self.hy_gpu.currentData(), self.hy_cmd.text())
@@ -6657,10 +6829,15 @@ class SetupTab(Page):
             return
         if not self.app.priv.ensure(self):
             return
-        self._run([{"cmd": ["pacman", "-S", "--needed", "--", "switcheroo-control"], "needs_sudo": True,
-                    "interactive": True, "label": "sudo pacman -S switcheroo-control"},
-                   {"cmd": ["systemctl", "enable", "--now", "switcheroo-control"], "needs_sudo": True,
-                    "label": "sudo systemctl enable --now switcheroo-control"}])
+        def busy(v):
+            self.hy_install.setText(busy_text(v))
+        steps = [{"cmd": ["pacman", "-S", "--needed", "--", "switcheroo-control"], "needs_sudo": True,
+                  "interactive": True, "label": "sudo pacman -S switcheroo-control"},
+                 {"cmd": ["systemctl", "enable", "--now", "switcheroo-control"], "needs_sudo": True,
+                  "label": "sudo systemctl enable --now switcheroo-control"}]
+        busy(0)
+        steps[0]["on_text"] = monotone(busy)
+        self._run(steps)
 
     def _apply_defaults(self, state):
         for key, cb in self.default_cbs.items():

@@ -8,6 +8,14 @@ Pflege: python3 tools/i18n_extract.py zeigt fehlende und überflüssige Einträg
 
 EN = {
     'ja': 'yes',
+    'Dauerhaft pro Programm festlegen: Ziehe ein Programm in die Spalte der Grafikkarte, mit der es immer starten soll. „Gemischt“ lässt das System entscheiden. Gilt für Starter im Menü (Flatpaks ausgenommen) und wirkt beim nächsten Start des Programms.': 'Set permanently per program: drag a program into the column of the graphics card it should always start with. “Mixed” lets the system decide. Applies to menu launchers (Flatpaks excluded) and takes effect the next time the program starts.',
+    'Gemischt (System entscheidet)': 'Mixed (system decides)',
+    'APU (sparsam)': 'APU (power saving)',
+    'GPU (stark)': 'GPU (powerful)',
+    '{n} zugeordnet: {k}': '{n} assigned: {k}',
+    'Gemischt': 'Mixed',
+    'APU': 'APU',
+    'GPU': 'GPU',
     'Hybrid-Grafik (switcherooctl)': 'Hybrid graphics (switcherooctl)',
     'Bei Laptops mit zwei Grafikkarten (z. B. Intel/AMD + NVIDIA) legst du hier fest, welche Karte ein Programm benutzt. Normale Programme laufen auf der sparsamen Karte, schwere (Spiele, Blender …) startest du mit der starken.': 'On laptops with two graphics cards (e.g. Intel/AMD + NVIDIA) you choose here which card a program uses. Normal programs run on the power-saving card; start heavy ones (games, Blender …) with the powerful one.',
     'Programm, z. B. steam oder blender': 'Program, e.g. steam or blender',
