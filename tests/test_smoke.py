@@ -801,7 +801,7 @@ def test_printer_fix_panel(tx, qapp, monkeypatch):
 
         def show_sys_updates(self, n, i):
             pass
-    tab = tx.DriversTab(App())
+    tab = tx.PrinterTab(App())
     try:
         _pump(qapp, 0.6)
         assert tab.pf_printer.count() == 1 and tab.pf_printer.currentText() == "HP_Laser"
@@ -869,7 +869,7 @@ def test_printer_manager_panel_and_dialog(tx, qapp, monkeypatch):
 
         def show_sys_updates(self, n, i):
             pass
-    tab = tx.DriversTab(App())
+    tab = tx.PrinterTab(App())
     try:
         _pump(qapp, 0.6)
         assert tab.pm_list.count() == 1 and "★" in tab.pm_list.item(0).text() and tab.pm_selected() == "HP"
@@ -925,7 +925,7 @@ def test_printer_fix_buttons_show_results(tx, qapp, monkeypatch):
 
         def show_sys_updates(self, n, i):
             pass
-    tab = tx.DriversTab(App())
+    tab = tx.PrinterTab(App())
     try:
         _pump(qapp, 0.6)
         tab.pf_find_errors()
@@ -974,7 +974,7 @@ def test_report_pdfs_render_and_print(tx, qapp, tmp_path, monkeypatch):
 
         def show_sys_updates(self, n, i):
             pass
-    tab = tx.DriversTab(App())
+    tab = tx.PrinterTab(App())
     try:
         _pump(qapp, 0.6)
         tab.pm_report(False, "test")
@@ -1012,7 +1012,7 @@ def test_printer_rename_and_accepting(tx, qapp, monkeypatch):
 
         def show_sys_updates(self, n, i):
             pass
-    tab = tx.DriversTab(App())
+    tab = tx.PrinterTab(App())
     try:
         _pump(qapp, 0.6)
         assert "nimmt keine Aufträge an" in tab.pm_list.item(0).text()
@@ -1032,5 +1032,50 @@ def test_printer_rename_and_accepting(tx, qapp, monkeypatch):
         assert "Systemname" in dlg.note.text() and dlg.system_name is False        # Leerzeichen im Systemnamen abgelehnt
         dlg.deleteLater()
     finally:
+        tab.deleteLater()
+        _pump(qapp, 0.1)
+
+
+def test_printer_module_defaults_and_ip_link(tx, qapp, monkeypatch):
+    tx.set_language("de")
+    assert "printer" in [m[0] for m in tx.MODULES] and "printer" in tx.MODULE_INFO and "printer" in tx.MODULE_ICONS
+    monkeypatch.setattr(tx, "hardware_facts", lambda: {"pci": [], "usb": [], "pac": set(), "kernel": "linux",
+                                                       "rfkill": {}, "bt_if": []})
+    outs = {"lpstat -p -d": "printer XP-342 is idle.  enabled since x\nsystem default destination: XP-342\n",
+            "lpstat -e": "XP-342\n", "lpstat -v": "device for XP-342: ipp://192.168.1.50:631/ipp/print\n",
+            "lpoptions -p XP-342 -l": "PageSize/Media Size: Letter *A4\nDuplex/2-Sided: *None DuplexNoTumble\n"}
+    monkeypatch.setattr(tx, "_lp_out", lambda cmd: next((v for k, v in outs.items() if " ".join(cmd).startswith(k)), ""))
+    seqs, opened = [], []
+    monkeypatch.setattr(tx, "run_sequence", lambda steps, log, on_all_done=None: seqs.append([s["cmd"] for s in steps]) or object())
+    monkeypatch.setattr(tx.subprocess, "Popen", lambda cmd, **k: opened.append(cmd))
+
+    class Priv:
+        def ensure(self, w):
+            return True
+
+    class App:
+        priv = Priv()
+
+        def set_status(self, t):
+            pass
+
+        def show_sys_updates(self, n, i):
+            pass
+    drivers, tab = tx.DriversTab(App()), tx.PrinterTab(App())
+    try:
+        _pump(qapp, 0.9)
+        assert not hasattr(drivers, "pm_list") and "gpu" in drivers.panels             # Treiber ohne Drucker-Verwaltung
+        assert list(tab.panels) == ["print"] and hasattr(tab, "pd_grid")
+        assert "192.168.1.50" in tab.pm_info.text() and 'href="http://192.168.1.50/"' in tab.pm_info.text()
+        tab._pm_open_link("http://192.168.1.50/")
+        tab._pm_open_link("javascript:alert(1)")
+        tab._pm_open_link("http://evil/;rm")
+        assert opened == [["xdg-open", "http://192.168.1.50/"]]                       # nur saubere http-Links werden geöffnet
+        assert set(tab.pd_boxes) == {"PageSize", "Duplex"} and tab.pd_boxes["PageSize"][0].currentData() == "A4"
+        tab.pd_boxes["Duplex"][0].setCurrentIndex(tab.pd_boxes["Duplex"][0].findData("DuplexNoTumble"))
+        tab.pd_save()
+        assert seqs[-1] == [["lpadmin", "-p", "XP-342", "-o", "Duplex=DuplexNoTumble"]]
+    finally:
+        drivers.deleteLater()
         tab.deleteLater()
         _pump(qapp, 0.1)

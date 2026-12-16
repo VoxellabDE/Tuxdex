@@ -2,6 +2,12 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.22.0
+
+- New: **Printer module** (own tile). Moved here from Drivers: print system, manage printers (add, rename, default, pause, test page, jobs, paper size, remove), repair (error search, test page, driverless queue, rollback) and the Tuxdex pages. Drivers keeps graphics, Wi-Fi, Bluetooth and the print-system check.
+- New: **Default settings** per printer – all options CUPS reports (paper size, duplex, colour/gray, resolution, quality, tray …) as drop-downs, saved as the printer's defaults for all programs.
+- New: the selected printer shows its **address and IP with a link** to its settings page in the browser (network printers; Bonjour names are resolved to the address).
+
 ## 1.21.1
 
 - New (Manage printers): **Rename** – changes the display name (what browsers and print dialogs show) or, optionally, the system name (the queue is re-created with the same address and driver, the default is kept, the old one removed).

@@ -2,6 +2,12 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.22.0
+
+- Neu: **Drucker-Modul** (eigene Kachel). Hierher verschoben aus Treiber: Drucksystem, Drucker verwalten (hinzufügen, umbenennen, Standard, pausieren, Testseite, Aufträge, Papierformat, entfernen), Reparatur (Fehlersuche, Testseite, treiberlose Warteschlange, Rollback) und die Tuxdex-Seiten. Treiber behält Grafik, WLAN, Bluetooth und die Prüfung des Drucksystems.
+- Neu: **Standard-Einstellungen** pro Drucker – alle Optionen, die CUPS meldet (Papierformat, Duplex, Farbe/Graustufen, Auflösung, Qualität, Schacht …) als Auswahlfelder, gespeichert als Voreinstellung des Druckers für alle Programme.
+- Neu: Der markierte Drucker zeigt seine **Adresse und IP mit Link** zur Einstellungsseite im Browser (Netzwerkdrucker; Bonjour-Namen werden zur Adresse aufgelöst).
+
 ## 1.21.1
 
 - Neu (Drucker verwalten): **Umbenennen** – ändert den Anzeigenamen (den Browser und Druckdialoge zeigen) oder wahlweise den Systemnamen (die Warteschlange wird mit gleicher Adresse und gleichem Treiber neu angelegt, der Standard bleibt, die alte wird entfernt).

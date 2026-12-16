@@ -23,6 +23,7 @@ Start:
 """
 
 import glob
+import html
 import os
 import pwd
 import re
@@ -608,6 +609,7 @@ MODULES = [
     ("update", "Updates", "#2fb3a3"),
     ("setup", "Einrichten", "#f7a072"),
     ("drivers", "Treiber", "#ee99a0"),
+    ("printer", "Drucker", "#c6a0f6"),
     ("diagnose", "Diagnose", "#a6da95"),
     ("kernel", "Kernel", "#f5bde6"),
     ("software", "Software", "#5aa6f0"),
@@ -632,7 +634,8 @@ MODULES = [
 MODULE_INFO = {
     "update": "System-, AUR- und Flatpak-Updates mit Hinweisen vor riskanten Updates.",
     "setup": "Basics wie Schriften und Codecs mit einem Klick, dazu Ersatz für Windows-Programme.",
-    "drivers": "Grafikkarte, WLAN, Bluetooth und Drucker erkennen und die passenden Treiber mit einem Klick einrichten.",
+    "drivers": "Grafikkarte, WLAN, Bluetooth und Drucksystem erkennen und die passenden Treiber mit einem Klick einrichten.",
+    "printer": "Drucker hinzufügen, umbenennen, Standard-Einstellungen, Fehler beheben und Testseiten drucken.",
     "diagnose": "Fehlersuche in Klartext (Internet, Ton, Bluetooth, Grafik, Start …) plus Gerätemanager.",
     "kernel": "Kernel anzeigen, installieren (auch CachyOS), Bootmenü pflegen, Scheduler und CPU-Governor.",
     "windows": "Windows-Laufwerk lesend einhängen und Dokumente, Bilder, Videos … zu dir übernehmen.",
@@ -657,6 +660,7 @@ _ICON_WRAP = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill=
 MODULE_ICONS = {key: _ICON_WRAP % body for key, body in {
     "update": '<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4.5h-4.5"/>',
     "setup": '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+    "printer": '<path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M7 14h10v6H7z"/>',
     "drivers": '<rect x="7" y="7" width="10" height="10" rx="1.5"/>'
                '<path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/>',
     "diagnose": '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M7.5 10.5h2l1.2-2.5 1.6 5 1.2-2.5h1"/>',
@@ -732,7 +736,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.21.1"
+APP_VERSION = "1.22.0"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -7554,6 +7558,17 @@ def parse_lpstat_printers(text):
     return printers, default
 
 
+def printer_host(uri):
+    """Rechnername/IP aus einer Drucker-Adresse (ipp://, ipps://, http(s)://, socket://, lpd://) – "" bei usb/dnssd."""
+    m = re.match(r"^(?:ipps?|https?|socket|lpd)://(?:[^@/]*@)?(\[[0-9a-fA-F:]+\]|[A-Za-z0-9.-]+)(?::\d+)?(?:/|$)", uri or "")
+    return m.group(1) if m else ""
+
+
+def printer_web_url(host):
+    """Adresse der Einstellungsseite des Druckers im Browser – None, wenn der Host nicht sauber aussieht."""
+    return f"http://{host}/" if re.fullmatch(r"[A-Za-z0-9.-]+|\[[0-9a-fA-F:]+\]", host or "") else None
+
+
 def parse_lpstat_accepting(text):
     """`LC_ALL=C lpstat -a` → {Drucker: nimmt Aufträge an}."""
     out = {}
@@ -7855,6 +7870,37 @@ def render_report_pdf(path, kind, printer="", paper="A4", sysinfo=None, netinfo=
     return path
 
 
+def parse_lpoptions(text):
+    """`LC_ALL=C lpoptions -p NAME -l` → [{key, label, choices, default}] (nur Optionen mit mehreren Werten)."""
+    out = []
+    for line in (text or "").splitlines():
+        m = re.match(r"^([A-Za-z0-9._-]+)(?:/([^:]*))?:\s*(.+)$", line.strip())
+        if not m:
+            continue
+        key, label, rest = m.group(1), (m.group(2) or m.group(1)).strip(), m.group(3).split()
+        default, choices = None, []
+        for tok in rest:
+            val = tok.lstrip("*")
+            if val.startswith("Custom") or not re.fullmatch(r"[A-Za-z0-9._+-]+", val):
+                continue
+            choices.append(val)
+            if tok.startswith("*"):
+                default = val
+        if len(choices) > 1:
+            out.append({"key": key, "label": label, "choices": choices, "default": default})
+    prio = {"PageSize": 0, "media": 0, "Duplex": 1, "sides": 1, "ColorModel": 2, "print-color-mode": 2, "Resolution": 3,
+            "print-quality": 3, "OutputMode": 3}
+    return sorted(out, key=lambda o: prio.get(o["key"], 9))
+
+
+def printer_option_cmd(name, key, value):
+    """`lpadmin -p NAME -o KEY=VALUE` (Standardwert der Warteschlange) – None bei ungültigen Angaben."""
+    if not (_QUEUE_NAME.match(name or "") and re.fullmatch(r"[A-Za-z0-9._-]+", key or "")
+            and re.fullmatch(r"[A-Za-z0-9._+-]+", value or "")):
+        return None
+    return ["lpadmin", "-p", name, "-o", f"{key}={value}"]
+
+
 class PrinterRenameDialog(QDialog):
     """Drucker umbenennen: Anzeigename (einfach, reicht für Browser/Druckdialoge) oder auch den Systemnamen."""
 
@@ -7987,18 +8033,28 @@ class PrinterAddDialog(QDialog):
 
 
 class DriversTab(Page):
-    def __init__(self, app):
+    """Treiber (Grafik, WLAN, Bluetooth, Drucksystem) – und mit mode="printer" das Drucker-Modul (Drucksystem, Drucker
+    verwalten, Standard-Einstellungen, Reparatur, Tuxdex-Seiten)."""
+
+    def __init__(self, app, mode="drivers"):
         super().__init__()
         self.app = app
+        self.mode = mode
         self.busy = False
         self.badge = StatusBadge("off", "Prüfe …")
-        self.lay.addLayout(page_header("Treiber", self.badge, Button("↻", "icon", self.refresh,
-                                                                     "Hardware neu einlesen")))
-        self.lay.addWidget(Label("Tuxdex erkennt deine Hardware und richtet die passenden Treiber mit einem Klick "
-                                 "ein – Grafikkarte, WLAN, Bluetooth und Drucker. Installiert wird aus den "
-                                 "Arch-Paketquellen (pacman).", "Hint", wrap=True))
+        self.lay.addLayout(page_header("Treiber" if mode == "drivers" else "Drucker", self.badge,
+                                       Button("↻", "icon", self.refresh, "Hardware neu einlesen")))
+        self.lay.addWidget(Label(
+            "Tuxdex erkennt deine Hardware und richtet die passenden Treiber mit einem Klick ein – Grafikkarte, WLAN, "
+            "Bluetooth und das Drucksystem. Installiert wird aus den Arch-Paketquellen (pacman). Drucker selbst "
+            "verwaltest du im Modul „Drucker“." if mode == "drivers" else
+            "Drucker hinzufügen, umbenennen, Standard-Einstellungen festlegen, Probleme beheben und Testseiten drucken.",
+            "Hint", wrap=True))
         self.panels = {}
-        for key, title in (("gpu", "Grafikkarte"), ("wifi", "WLAN"), ("bt", "Bluetooth"), ("print", "Drucker")):
+        for key, title in (("gpu", "Grafikkarte"), ("wifi", "WLAN"), ("bt", "Bluetooth"),
+                           ("print", "Drucksystem" if mode == "printer" else "Drucker")):
+            if mode == "printer" and key != "print":
+                continue
             p = Panel(title)
             box = QVBoxLayout()
             box.setSpacing(4)
@@ -8008,8 +8064,10 @@ class DriversTab(Page):
         out = Panel("Ausgabe")
         self.log = LogView(130)
         out.body.addWidget(self.log)
-        self._build_printer_manager()
-        self._build_printer_fix()
+        if mode == "printer":
+            self._build_printer_manager()
+            self._build_printer_defaults()
+            self._build_printer_fix()
         self.lay.addWidget(out)
         self.refresh()
 
@@ -8023,6 +8081,13 @@ class DriversTab(Page):
         self.pm_list = QListWidget()
         self.pm_list.setMinimumHeight(110)
         pm.body.addWidget(self.pm_list)
+        self.pm_info = Label("", "Muted", wrap=True)
+        self.pm_info.setTextFormat(Qt.RichText)
+        self.pm_info.setTextInteractionFlags(Qt.TextBrowserInteraction)
+        self.pm_info.linkActivated.connect(self._pm_open_link)
+        pm.body.addWidget(self.pm_info)
+        self._ip_cache = {}
+        self.pm_list.currentItemChanged.connect(lambda *_: self.pm_update_info())
         pm.body.addWidget(Label("Fehlt ein Drucker im Druckdialog des Browsers? Dann muss er „bereit“ sein und Aufträge "
                                 "annehmen (kein ⚠) – „Pausieren / Fortsetzen“ stellt beides wieder her. Browser danach "
                                 "komplett beenden und neu öffnen. Der Name im Dialog ist der Anzeigename (siehe "
@@ -8093,6 +8158,47 @@ class DriversTab(Page):
         if not printers:
             self.pm_list.addItem(tr("Noch kein Drucker eingerichtet – „Drucker hinzufügen …“."))
             self.pm_list.item(0).setFlags(Qt.NoItemFlags)
+
+    def pm_update_info(self):
+        """Adresse, IP und Link zur Einstellungsseite des markierten Druckers."""
+        n = self.pm_selected()
+        uri = self.pf_uris.get(n, "") if n else ""
+        if not n or not uri:
+            self.pm_info.setText("")
+            return
+
+        def worker():
+            host = printer_host(uri)
+            if not host and uri.startswith("dnssd:") and which("ippfind"):      # Bonjour-Name → echte Adresse suchen
+                name = urllib.parse.unquote(uri.split("://", 1)[1].split("._", 1)[0])
+                found = _lp_out(["ippfind", "-T", "3", "-n", "^" + re.escape(name) + "$"]).split()
+                host = next((printer_host(u) for u in found if printer_host(u)), "")
+            ip = host if re.fullmatch(r"\d+\.\d+\.\d+\.\d+|\[[0-9a-fA-F:]+\]", host or "") else ""
+            if host and not ip:
+                ip = next((l.split()[0] for l in _lp_out(["getent", "ahostsv4", host]).splitlines() if l.split()), "")
+            ui(lambda: self._pm_show_info(n, uri, host, ip))
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _pm_show_info(self, name, uri, host, ip):
+        if self.pm_selected() != name:
+            return
+        parts = [tr("Adresse") + f": {html.escape(uri)}"]
+        if ip:
+            parts.append("IP: " + html.escape(ip))
+        url = printer_web_url(ip or host)
+        if url:
+            parts.append(f'<a href="{url}">' + tr("Einstellungen des Druckers im Browser öffnen") + f" ({html.escape(url)})</a>")
+        elif uri.startswith("usb:"):
+            parts.append(tr("USB-Drucker: keine Webseite (nur bei Netzwerkdruckern)."))
+        self.pm_info.setText("  ·  ".join(parts))
+
+    def _pm_open_link(self, url):
+        if re.fullmatch(r"http://[A-Za-z0-9.:\[\]-]+/", url or ""):
+            try:
+                subprocess.Popen(["xdg-open", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                 start_new_session=True)
+            except OSError as e:
+                show_error(self, "Browser", str(e))
 
     def pm_selected(self):
         it = self.pm_list.currentItem()
@@ -8228,6 +8334,86 @@ class DriversTab(Page):
             self.app.set_status(msg)
         run_capture_async(["lp", "-d", name, "-o", f"media={self.pm_paper.currentData() or 'A4'}", path], got)
 
+    # ---- Standard-Einstellungen ------------------------------------------------
+
+    def _build_printer_defaults(self):
+        pd = Panel("Standard-Einstellungen", [Button("↻", "icon", self.pd_load, "Optionen neu lesen")])
+        self.pd_title = Label("", "Muted", wrap=True)
+        pd.body.addWidget(self.pd_title)
+        self.pd_grid = QGridLayout()
+        self.pd_grid.setHorizontalSpacing(16)
+        self.pd_grid.setVerticalSpacing(8)
+        pd.body.addLayout(self.pd_grid)
+        row = QHBoxLayout()
+        self.pd_apply = Button("Als Standard speichern", "primary", self.pd_save,
+                               "Setzt die gewählten Werte als Voreinstellung dieses Druckers (alle Programme)")
+        self.pd_apply.hide()
+        row.addWidget(self.pd_apply)
+        row.addStretch(1)
+        pd.body.addLayout(row)
+        pd.body.addWidget(Label("Gilt für alle Programme, die nichts anderes einstellen. Im Druckdialog kannst du "
+                                "weiterhin pro Auftrag abweichen.", "Hint", wrap=True))
+        self.lay.addWidget(pd)
+        self.pd_boxes, self.pd_printer = {}, None
+        self._pd_timer = QTimer(self)
+        self._pd_timer.setSingleShot(True)
+        self._pd_timer.timeout.connect(self.pd_load)
+        self.pm_list.currentItemChanged.connect(lambda *_: self._pd_timer.start(200))
+
+    def pd_load(self):
+        n = self.pm_selected()
+        if not n:
+            self._pd_apply(None, [])
+            return
+
+        def worker():
+            opts = parse_lpoptions(_lp_out(["lpoptions", "-p", n, "-l"]))
+            ui(lambda: self._pd_apply(n, opts))
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _pd_apply(self, name, opts):
+        clear_layout(self.pd_grid)
+        self.pd_boxes, self.pd_printer = {}, name
+        self.pd_apply.setVisible(bool(opts))
+        if not name:
+            self.pd_title.setText(tr("Wähle oben einen Drucker aus."))
+            return
+        self.pd_title.setText(tr("Voreinstellungen für „{n}“:").format(n=name) if opts else
+                              tr("Für „{n}“ meldet CUPS keine einstellbaren Optionen.").format(n=name))
+        for i, o in enumerate(opts):
+            cb = QComboBox()
+            cb.setMinimumHeight(34)
+            for c in o["choices"]:
+                cb.addItem(c, c)
+            if o["default"]:
+                cb.setCurrentIndex(cb.findData(o["default"]))
+            self.pd_grid.addWidget(Label(o["label"].upper(), "FieldLabel"), i // 2, (i % 2) * 2)
+            self.pd_grid.addWidget(cb, i // 2, (i % 2) * 2 + 1)
+            self.pd_boxes[o["key"]] = (cb, o["default"])
+        self.pd_grid.setColumnStretch(1, 1)
+        self.pd_grid.setColumnStretch(3, 1)
+
+    def pd_save(self):
+        n = self.pd_printer
+        cmds = []
+        for key, (cb, default) in self.pd_boxes.items():
+            if cb.currentData() != default:
+                c = printer_option_cmd(n, key, cb.currentData())
+                if c:
+                    cmds.append(c)
+        if not n or not cmds or self.busy or not self.app.priv.ensure(self):
+            if n and not cmds:
+                self.app.set_status(tr("Nichts geändert."))
+            return
+        self.busy = True
+
+        def done():
+            self.busy = False
+            self.pd_load()
+            self.app.set_status(tr("Standard-Einstellungen gespeichert."))
+        run_sequence([{"cmd": c, "needs_sudo": True, "label": "sudo " + " ".join(c)} for c in cmds], self.log,
+                     on_all_done=done)
+
     def pm_set_paper(self):
         n = self.pm_selected()
         size = self.pm_paper.currentData()
@@ -8287,6 +8473,7 @@ class DriversTab(Page):
 
             def apply():
                 self.pf_uris = uris
+                self.pm_update_info()
                 keep = self.pf_printer.currentText()
                 self.pf_printer.clear()
                 self.pf_printer.addItems(names or [tr("Kein Drucker eingerichtet")])
@@ -8438,18 +8625,19 @@ class DriversTab(Page):
         for box in self.panels.values():
             clear_layout(box)
         tones = []
-        gpus = [d for d in f["pci"] if d["class_id"] in GPU_CLASSES]
-        has_igpu = any(g["vendor"] in ("8086", "1002", "1022") for g in gpus) and any(g["vendor"] == "10de" for g in gpus)
-        if not gpus:
-            tones.append(self._row("gpu", "Grafik", "off", "Nicht erkannt",
-                                   "Es wurde keine Grafikkarte erkannt (lspci fehlt? Paket pciutils).", None, ""))
-        for g in gpus:
-            tone, short, detail, pk, _n = gpu_advice(g, f["pac"], f["kernel"], has_igpu)
-            tones.append(self._row("gpu", g["name"][:60], tone, short, detail, pk, ""))
-        tone, short, detail, pk, extra = wifi_advice(f)
-        tones.append(self._row("wifi", "WLAN-Adapter", tone, short, detail, pk, extra))
-        tone, short, detail, pk, extra = bluetooth_advice(f)
-        tones.append(self._row("bt", "Bluetooth-Adapter", tone, short, detail, pk, extra))
+        if "gpu" in self.panels:
+            gpus = [d for d in f["pci"] if d["class_id"] in GPU_CLASSES]
+            has_igpu = any(g["vendor"] in ("8086", "1002", "1022") for g in gpus) and any(g["vendor"] == "10de" for g in gpus)
+            if not gpus:
+                tones.append(self._row("gpu", "Grafik", "off", "Nicht erkannt",
+                                       "Es wurde keine Grafikkarte erkannt (lspci fehlt? Paket pciutils).", None, ""))
+            for g in gpus:
+                tone, short, detail, pk, _n = gpu_advice(g, f["pac"], f["kernel"], has_igpu)
+                tones.append(self._row("gpu", g["name"][:60], tone, short, detail, pk, ""))
+            tone, short, detail, pk, extra = wifi_advice(f)
+            tones.append(self._row("wifi", "WLAN-Adapter", tone, short, detail, pk, extra))
+            tone, short, detail, pk, extra = bluetooth_advice(f)
+            tones.append(self._row("bt", "Bluetooth-Adapter", tone, short, detail, pk, extra))
         tone, short, detail, pk, extra = printer_advice(f)
         tones.append(self._row("print", "Drucksystem", tone, short, detail, pk, extra))
         bad = sum(1 for t in tones if t in ("warn", "danger"))
@@ -19489,6 +19677,13 @@ class NetworkTab(SecurityTab):
         super().__init__(app, "network")
 
 
+class PrinterTab(DriversTab):
+    """Drucker-Modul."""
+
+    def __init__(self, app):
+        super().__init__(app, "printer")
+
+
 def svg_icon(svg, size=18):
     from PySide6.QtSvg import QSvgRenderer
     from PySide6.QtCore import QByteArray
@@ -22337,7 +22532,8 @@ class SettingsPage(Page):
         mods.setVerticalSpacing(6)
         desc = {
             "update": "Updates prüfen und einspielen (pacman, AUR, Flatpak), Major-Updates erkennen",
-            "drivers": "Grafikkarte, WLAN, Bluetooth und Drucker erkennen und per Klick einrichten",
+            "drivers": "Grafikkarte, WLAN, Bluetooth und Drucksystem erkennen und per Klick einrichten",
+            "printer": "Drucker hinzufügen, umbenennen, Standard-Einstellungen, Reparatur, Testseiten",
             "diagnose": "Fehlersuche in Klartext (Internet, Ton, Bluetooth, Grafik, Start …) plus Gerätemanager",
             "kernel": "Kernel installieren (auch CachyOS), Bootmenü pflegen, Scheduler und CPU-Governor",
             "windows": "Windows-Laufwerk lesend einhängen und eigene Dateien übernehmen",
@@ -22584,7 +22780,7 @@ class MainWindow(QWidget):
         # Tabs werden erst beim ersten Öffnen gebaut (spart RAM und Startzeit);
         # bis dahin steht ein leerer Platzhalter im Stack, damit die Indizes stimmen.
         self.page_classes = {
-            "update": UpdaterTab, "software": SoftwareTab, "flatpak": FlatpakTab, "swap": SwapTab, "restore": RestoreTab, "setup": SetupTab, "drivers": DriversTab, "diagnose": DiagnoseTab, "kernel": KernelTab, "windows": WindowsTab,
+            "update": UpdaterTab, "software": SoftwareTab, "flatpak": FlatpakTab, "swap": SwapTab, "restore": RestoreTab, "setup": SetupTab, "drivers": DriversTab, "printer": PrinterTab, "diagnose": DiagnoseTab, "kernel": KernelTab, "windows": WindowsTab,
             "disks": DisksTab, "flash": FlashTab, "storage": StorageTab, "backup": BackupTab, "tasks": TaskTab, "fans": FansTab, "antivirus": AntivirusTab,
             "network": NetworkTab, "security": SecurityTab, "users": UsersTab,
         }

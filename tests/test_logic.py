@@ -815,3 +815,20 @@ def test_printer_accepting_and_description(tx):
     assert tx.printer_description_cmd("XP-342", "Büro Drucker") == ["lpadmin", "-p", "XP-342", "-D", "Büro Drucker"]
     for bad in (("a b", "x"), ("XP", ""), ("XP", "x" * 81), ("XP", "a\nb")):
         assert tx.printer_description_cmd(*bad) is None
+
+
+def test_printer_host_url_and_lpoptions(tx):
+    assert tx.printer_host("ipp://192.168.1.50:631/ipp/print") == "192.168.1.50"
+    assert tx.printer_host("ipps://drucker.local/ipp/print") == "drucker.local"
+    assert tx.printer_host("socket://10.0.0.5:9100") == "10.0.0.5"
+    assert tx.printer_host("http://user:pw@host.lan:80/x") == "host.lan"
+    assert tx.printer_host("ipp://[fe80::1]:631/ipp") == "[fe80::1]"
+    assert tx.printer_host("usb://HP/LaserJet") == "" and tx.printer_host("dnssd://X._ipp._tcp.local/") == ""
+    assert tx.printer_web_url("192.168.1.50") == "http://192.168.1.50/" and tx.printer_web_url("a b") is None
+    assert tx.printer_web_url("x/../y") is None and tx.printer_web_url("") is None
+    opts = tx.parse_lpoptions("PageSize/Media Size: Letter *A4 Custom.WxH\nDuplex/2-Sided: *None DuplexNoTumble\n"
+                              "Single/Nur eins: *Only\nColorModel/Color: *Gray RGB\nquatsch\n")
+    assert [o["key"] for o in opts] == ["PageSize", "Duplex", "ColorModel"]              # Reihenfolge nach Wichtigkeit
+    assert opts[0]["choices"] == ["Letter", "A4"] and opts[0]["default"] == "A4" and opts[0]["label"] == "Media Size"
+    assert tx.printer_option_cmd("HP", "PageSize", "A4") == ["lpadmin", "-p", "HP", "-o", "PageSize=A4"]
+    assert tx.printer_option_cmd("HP", "a=b", "x") is None and tx.printer_option_cmd("HP", "k", "x y") is None
