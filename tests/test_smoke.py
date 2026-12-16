@@ -895,3 +895,51 @@ def test_printer_manager_panel_and_dialog(tx, qapp, monkeypatch):
     finally:
         tab.deleteLater()
         _pump(qapp, 0.1)
+
+
+def test_printer_fix_buttons_show_results(tx, qapp, monkeypatch):
+    tx.set_language("de")
+    monkeypatch.setattr(tx, "hardware_facts", lambda: {"pci": [], "usb": [], "pac": set(), "kernel": "linux",
+                                                       "rfkill": {}, "bt_if": []})
+    monkeypatch.setattr(tx, "_lp_out", lambda cmd: "HP\\n" if cmd[:2] == ["lpstat", "-e"] else "")
+    calls = []
+    answers = {"journalctl": (0, "E [Job 5] Filter failed\\nE [Job 5] gs: error\\n", ""),
+               "lp": (0, "request id is HP-7 (1 file(s))", "")}
+
+    def fake(args, cb, needs_sudo=False, timeout=60):
+        calls.append(args[0])
+        cb(*answers.get(args[0], (1, "", "x")))
+    monkeypatch.setattr(tx, "run_capture_async", fake)
+    real_exists = tx.os.path.exists
+    monkeypatch.setattr(tx.os.path, "exists", lambda p: True if p == "/usr/share/cups/data/testprint" else real_exists(p))
+
+    class Priv:
+        def ensure(self, w):
+            return True
+
+    class App:
+        priv = Priv()
+
+        def set_status(self, t):
+            pass
+
+        def show_sys_updates(self, n, i):
+            pass
+    tab = tx.DriversTab(App())
+    try:
+        _pump(qapp, 0.6)
+        tab.pf_find_errors()
+        assert "Ghostscript" in tab.pf_advice.text() and "Filter failed" in tab.pf_advice.text()
+        assert "journalctl" in tab.log.toPlainText()                      # Ausgabe steht auch im Protokollfeld
+        answers["journalctl"] = (1, "", "kein Zugriff")                     # Journal leer → Datei als Rückfall
+        answers["tail"] = (0, "I [Job 1] ok\\n", "")
+        tab.pf_find_errors()
+        assert "nichts Auffälliges" in tab.pf_advice.text() and "tail" in calls
+        tab.pf_test_page()
+        assert "Testseite gesendet" in tab.pf_advice.text() and "HP-7" in tab.pf_advice.text()
+        answers["lp"] = (1, "", "lp: Error - printer not found")
+        tab.pf_test_page()
+        assert "fehlgeschlagen" in tab.pf_advice.text() and "not found" in tab.pf_advice.text()
+    finally:
+        tab.deleteLater()
+        _pump(qapp, 0.1)

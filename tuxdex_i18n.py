@@ -8,6 +8,13 @@ Pflege: python3 tools/i18n_extract.py zeigt fehlende und überflüssige Einträg
 
 EN = {
     'ja': 'yes',
+    'Suche im CUPS-Protokoll …': 'Searching the CUPS log …',
+    'Im CUPS-Protokoll ist nichts Auffälliges.': 'Nothing unusual in the CUPS log.',
+    'Kein CUPS-Protokoll lesbar ({e}). Läuft CUPS? (sudo systemctl enable --now cups.socket)': 'No CUPS log readable ({e}). Is CUPS running? (sudo systemctl enable --now cups.socket)',
+    'Keine Testseite gefunden (Paket cups installiert?).': 'No test page found (is the package cups installed?).',
+    'Sende Testseite an „{n}“ …': 'Sending test page to “{n}” …',
+    'Testseite gesendet ({o}). Kommt sie an, liegt das Problem beim PDF-Filter (Schritt 4). Bleibt sie leer, am Treiber – dann Schritt 3.': 'Test page sent ({o}). If it prints, the problem is the PDF filter (step 4). If it stays blank, it is the driver – then step 3.',
+    'Drucken fehlgeschlagen: {e}': 'Printing failed: {e}',
     'Drucker verwalten': 'Manage printers',
     'Drucker hinzufügen, zum Standard machen, pausieren oder entfernen – ohne system-config-printer. Dafür muss CUPS laufen (siehe oben „Drucksystem“).': 'Add, set as default, pause or remove printers – without system-config-printer. CUPS has to be running (see “Print system” above).',
     'Drucker hinzufügen …': 'Add printer …',

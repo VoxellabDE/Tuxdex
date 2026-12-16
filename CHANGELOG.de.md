@@ -2,6 +2,10 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.20.1
+
+- Behoben (Drucker reparieren): „Fehler suchen“ las `/var/log/cups/error_log`, die es unter Arch nicht gibt (CUPS loggt ins Journal) – jetzt wird zuerst das Journal gelesen (die Datei als Rückfall) und die auffälligen Zeilen stehen direkt im Feld. „Testseite drucken“ meldet jetzt Erfolg oder den genauen Fehler im Feld, statt nur ins Ausgabefeld ganz unten zu schreiben.
+
 ## 1.20.0
 
 - Neu: **Drucker verwalten** (Treiber → Drucker): Drucker auflisten, **Drucker hinzufügen** (im Netzwerk/per USB suchen über `ippfind`/`lpinfo` oder Adresse eintippen; treiberlos mit IPP Everywhere oder generischer Treiber), Standarddrucker festlegen, pausieren/fortsetzen, Testseite drucken, Aufträge abbrechen, Standard-Papierformat setzen und Drucker entfernen – ohne `system-config-printer`. „Drucker reparieren“ steht direkt darunter.

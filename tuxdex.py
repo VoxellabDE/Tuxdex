@@ -732,7 +732,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.20.0"
+APP_VERSION = "1.20.1"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -7877,33 +7877,58 @@ class DriversTab(Page):
                       "system-config-printer oder http://localhost:631 hinzu.")
         return name
 
-    def pf_find_errors(self):
-        if self.busy or not self.app.priv.ensure(self):
-            return
-        lines = []
-        self.busy = True
+    def _pf_show_log(self, title, text):
+        """Ausgabe sichtbar machen: ins Ausgabefeld schreiben und dorthin scrollen."""
+        self.log.set_text(f"$ {title}\n{text}")
+        QTimer.singleShot(0, lambda: self.ensureWidgetVisible(self.log, 0, 60))
 
-        def done():
-            self.busy = False
-            bad, advice = cups_error_advice(lines)
-            self.pf_advice.setText(advice or tr("Im Fehlerprotokoll ist nichts Auffälliges."))
-        run_sequence([{"cmd": ["tail", "-n", "80", "/var/log/cups/error_log"], "needs_sudo": True,
-                       "on_line": lines.append, "label": "sudo tail -n 80 /var/log/cups/error_log"}],
-                     self.log, on_all_done=done)
+    def pf_find_errors(self):
+        if not self.app.priv.ensure(self):
+            return
+        self.pf_advice.setText(tr("Suche im CUPS-Protokoll …"))
+        cmd = ["journalctl", "-u", "cups.service", "-u", "cups.socket", "-n", "150", "--no-pager", "-o", "cat"]
+
+        def show(source, text):
+            self._pf_show_log(source, text.strip() or "(leer)")
+            bad, advice = cups_error_advice(text.splitlines())
+            if bad:
+                self.pf_advice.setText(advice + "\n\n" + "\n".join(bad[-5:]))
+            else:
+                self.pf_advice.setText(tr("Im CUPS-Protokoll ist nichts Auffälliges."))
+
+        def got_file(rc, out, err):
+            if rc == 0 and out.strip():
+                show("tail -n 150 /var/log/cups/error_log", out)
+            else:
+                self.pf_advice.setText(tr("Kein CUPS-Protokoll lesbar ({e}). Läuft CUPS? (sudo systemctl enable --now "
+                                          "cups.socket)").format(e=(err or out).strip()[:120] or "—"))
+
+        def got_journal(rc, out, err):
+            if rc == 0 and out.strip():
+                show(" ".join(cmd), out)
+            else:                                            # ältere Einstellung: Protokoll als Datei
+                run_capture_async(["tail", "-n", "150", "/var/log/cups/error_log"], got_file, needs_sudo=True)
+        run_capture_async(cmd, got_journal, needs_sudo=True)
 
     def pf_test_page(self):
         name = self._pf_name()
-        if not name or self.busy:
+        if not name:
             return
-        test = "/usr/share/cups/data/testprint"
-        self.busy = True
+        test = next((f for f in ("/usr/share/cups/data/testprint", "/usr/share/cups/data/default-testpage.pdf")
+                     if os.path.exists(f)), "")
+        if not test:
+            self.pf_advice.setText(tr("Keine Testseite gefunden (Paket cups installiert?)."))
+            return
+        self.pf_advice.setText(tr("Sende Testseite an „{n}“ …").format(n=name))
 
-        def done():
-            self.busy = False
-            self.pf_advice.setText(tr("Testseite gesendet. Kommt sie an, liegt das Problem beim PDF-Filter "
-                                      "(Schritt 4). Bleibt sie leer, am Treiber – dann Schritt 3."))
-        run_sequence([{"cmd": ["lp", "-d", name, test], "label": f"lp -d {name} {test}"}], self.log,
-                     on_all_done=done)
+        def got(rc, out, err):
+            if rc == 0:
+                self.pf_advice.setText(tr("Testseite gesendet ({o}). Kommt sie an, liegt das Problem beim PDF-Filter "
+                                          "(Schritt 4). Bleibt sie leer, am Treiber – dann Schritt 3.")
+                                       .format(o=out.strip() or "lp"))
+            else:
+                self.pf_advice.setText(tr("Drucken fehlgeschlagen: {e}").format(e=(err or out).strip()[:200] or rc))
+        run_capture_async(["lp", "-d", name, test], got)
 
     def pf_recreate(self):
         name = self._pf_name()

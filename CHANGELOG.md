@@ -2,6 +2,10 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.20.1
+
+- Fixed (Repair printer): “Find errors” read `/var/log/cups/error_log`, which does not exist on Arch (CUPS logs to the journal) – it now reads the journal first (file as fallback) and shows the suspicious lines right in the panel. “Print test page” now reports success or the exact error in the panel instead of only writing to the output field at the bottom.
+
 ## 1.20.0
 
 - New: **Manage printers** (Drivers → Printer): list your printers, **add a printer** (search on the network/USB via `ippfind`/`lpinfo`, or type the address; driverless IPP Everywhere or a generic driver), set the default printer, pause/resume, print a test page, cancel jobs, set the default paper size and remove printers – no `system-config-printer` needed. “Repair printer” sits right below it.
