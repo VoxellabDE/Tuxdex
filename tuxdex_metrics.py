@@ -347,7 +347,7 @@ def _autoupdate():
     return mod
 
 
-def check_updates(run=subprocess.run, have=shutil.which, limit=40):
+def check_updates(run=subprocess.run, have=shutil.which, limit=300):
     """Ausstehende Pacman-Updates über `checkupdates` (ändert nichts am System):
     {time, count, kernel, major, items[{name, old, new, kind}], error}."""
     out = {"time": int(time.time()), "count": 0, "kernel": [], "major": [], "items": [], "error": None}
@@ -372,6 +372,8 @@ def check_updates(run=subprocess.run, have=shutil.which, limit=40):
             out["major"].append(name)
         if len(out["items"]) < limit:
             out["items"].append({"name": name, "old": old, "new": new, "kind": kind})
+    rank = {"major": 0, "system": 1}          # wichtigste zuerst: major (rot), Kernel/System (gelb), dann der Rest
+    out["items"].sort(key=lambda i: (rank.get(i["kind"], 2), i["name"]))
     return out
 
 

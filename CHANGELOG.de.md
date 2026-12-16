@@ -2,6 +2,14 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.27.2
+
+- Update-Widget-Popup: **scrollbare Liste** aller anstehenden Updates, **nach Wichtigkeit sortiert** (major rot, Kernel/System gelb, dann der Rest), neue Buttons **Update now** (öffnet Tuxdex und startet das Update) und **Open updates** (öffnet direkt die Update-Seite). Dafür versteht Tuxdex `--page <Modul>` und `--update-now`.
+
+## 1.27.1
+
+- Fix: Nach einem App-Update fragt Tuxdex nur noch nach dem Plasma-Neustart, **wenn ein Widget wirklich neuen Code bekommen hat** (vorher bei jedem Update).
+
 ## 1.27.0
 
 - Neu: **ISO-Builder** (eigenes Modul, standardmäßig aus – unter Einstellungen → Module aktivieren): Stelle dir per Klick deine eigene Arch-Linux-Live-ISO (archiso) zusammen – Kernel (linux/lts/zen/hardened), Desktop (Plasma, GNOME, Xfce, Cinnamon, LXQt, i3, Hyprland oder nur Konsole), Software-Gruppen (Browser, Office, Entwicklung, Medien, Rettungswerkzeuge, Netzwerk-Werkzeuge, Schriften, Firmware …), eigene Pakete, Shell, Kompression, nur UEFI.

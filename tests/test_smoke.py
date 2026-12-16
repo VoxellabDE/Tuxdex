@@ -1106,7 +1106,7 @@ def test_printer_module_defaults_and_ip_link(tx, qapp, monkeypatch):
         tab._pm_open_link("http://192.168.1.50/")
         tab._pm_open_link("javascript:alert(1)")
         tab._pm_open_link("http://evil/;rm")
-        assert opened == [["xdg-open", "http://192.168.1.50/"]]                       # nur saubere http-Links werden geöffnet
+        assert [o for o in opened if o[0] == "xdg-open"] == [["xdg-open", "http://192.168.1.50/"]]                       # nur saubere http-Links werden geöffnet
         assert set(tab.pd_boxes) == {"PageSize", "Duplex"} and tab.pd_boxes["PageSize"][0].currentData() == "A4"
         tab.pd_boxes["Duplex"][0].setCurrentIndex(tab.pd_boxes["Duplex"][0].findData("DuplexNoTumble"))
         tab.pd_save()

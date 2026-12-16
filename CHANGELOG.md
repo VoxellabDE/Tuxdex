@@ -2,6 +2,14 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.27.2
+
+- Update widget popup: **scrollable list** of all pending updates, **sorted by importance** (major red, kernel/system yellow, then the rest), new buttons **Update now** (opens Tuxdex and starts the update) and **Open updates** (opens the Updates page directly). Tuxdex accepts `--page <module>` and `--update-now` for this.
+
+## 1.27.1
+
+- Fix: After an app update Tuxdex now asks to restart Plasma **only if a widget actually got new code** (previously on every update).
+
 ## 1.27.0
 
 - New: **ISO builder** (own module, off by default – enable under Settings → Modules): click together your own Arch Linux live ISO (archiso) – kernel (linux/lts/zen/hardened), desktop (Plasma, GNOME, Xfce, Cinnamon, LXQt, i3, Hyprland or console only), software groups (browser, office, development, media, rescue tools, network tools, fonts, firmware …), own packages, shell, compression, UEFI-only.

@@ -745,7 +745,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.27.0"
+APP_VERSION = "1.27.2"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -21389,6 +21389,22 @@ def plasma_restart_possible():
     return bool(glob.glob(PLASMOID_GLOB)) and "KDE" in desktop and bool(which("kquitapp6") or which("systemctl"))
 
 
+def plasmoid_fingerprint():
+    """Hash über alle installierten Tuxdex-Widget-Dateien – ändert sich nur, wenn ein Widget wirklich neuen Code bekommt."""
+    import hashlib
+    h = hashlib.sha256()
+    for root in sorted(glob.glob(PLASMOID_GLOB)):
+        for dp, _dn, fn in sorted(os.walk(root)):
+            for name in sorted(fn):
+                path = os.path.join(dp, name)
+                try:
+                    with open(path, "rb") as f:
+                        h.update(path.encode() + f.read())
+                except OSError:
+                    pass
+    return h.hexdigest()
+
+
 def restart_plasmashell(run=subprocess.run, have=None, cache=None, spawn=subprocess.Popen):
     """Plasma-QML-Cache leeren und plasmashell neu starten, damit neu installierte Widgets geladen werden.
     Bevorzugt die systemd-Benutzereinheit, sonst kquitapp6 + kstart. Gibt zurück, ob ein Neustart angestoßen wurde."""
@@ -22093,6 +22109,7 @@ class UpdatePanel(QWidget):
     def _install_package(self, pkg):
         """Fertiges (geprüftes) Paket mit pacman installieren."""
         self._prog(82, "Installiere mit pacman …")
+        self._widgets_before = plasmoid_fingerprint()
         self.badge.set("info", "Installiere …")
         self.log.append_text(f"\n$ sudo pacman -U {os.path.basename(pkg)}\n")
         run_streaming(["pacman", "-U", "--noconfirm", pkg], self.log, needs_sudo=True, clear_first=False,
@@ -22107,7 +22124,8 @@ class UpdatePanel(QWidget):
             return
         self.badge.set("ok", "Installiert")
         self._prog(100, "Fertig – neue Version installiert")
-        if plasma_restart_possible() and ask_confirm(
+        widgets_changed = getattr(self, "_widgets_before", None) != plasmoid_fingerprint()
+        if widgets_changed and plasma_restart_possible() and ask_confirm(
                 self, "Plasma-Widgets neu laden",
                 "Die Tuxdex-Widgets (Taskleiste, Desktop) wurden aktualisiert. Plasma behält den alten Code, bis es neu "
                 "startet.\n\nPlasma jetzt neu starten? Leiste und Desktop flackern dabei kurz – offene Fenster bleiben.",
@@ -25420,6 +25438,19 @@ def _load_catalog():
 EN = _load_catalog()
 
 
+def start_request(argv):
+    """Startparameter der Plasma-Widgets: `--page <Modul>` öffnet ein Modul, `--update-now` startet dort das Update.
+    Gibt (Modul oder None, update_jetzt) zurück; unbekannte Module werden ignoriert."""
+    page, now = None, "--update-now" in argv
+    if "--page" in argv:
+        i = argv.index("--page")
+        cand = argv[i + 1] if i + 1 < len(argv) else ""
+        page = cand if cand in [m[0] for m in MODULES] else None
+    if now:
+        page = "update"
+    return page, now
+
+
 def main():
     global _INVOKER
     if "--backup" in sys.argv:
@@ -25448,6 +25479,11 @@ def main():
     win.setFocus()
     if first_run and not os.environ.get("TUXDEX_TESTING"):
         QTimer.singleShot(500, win.run_first_setup)          # Profil wählen: Minimal / Normal / Experte / Personalisiert
+    page, now = start_request(sys.argv[1:])
+    if page and not os.environ.get("TUXDEX_TESTING"):
+        QTimer.singleShot(400, lambda: win.open_module(page))
+        if now:
+            QTimer.singleShot(1800, lambda: win.page("update").start_update())
     return app.exec()
 
 

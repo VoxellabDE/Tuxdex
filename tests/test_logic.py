@@ -959,3 +959,21 @@ def test_terminal_sessions_are_validated(tx, tmp_path, monkeypatch):
     tx.save_settings({"terminal_sessions": {"Arbeit": [{"cwd": "/tmp"}, {"cwd": 5}, "x"], "leer": [],
                                             "kaputt": "x"}})
     assert tx.term_sessions() == {"Arbeit": [{"cwd": "/tmp"}]}
+
+
+def test_plasmoid_fingerprint_changes_only_with_widget_files(tx, tmp_path, monkeypatch):
+    root = tmp_path / "de.voxellab.tuxdex.updates"
+    (root / "contents/ui").mkdir(parents=True)
+    (root / "contents/ui/main.qml").write_text("A")
+    monkeypatch.setattr(tx, "PLASMOID_GLOB", str(tmp_path / "de.voxellab.tuxdex.*"))
+    a = tx.plasmoid_fingerprint()
+    assert a == tx.plasmoid_fingerprint()
+    (root / "contents/ui/main.qml").write_text("B")
+    assert a != tx.plasmoid_fingerprint()
+
+
+def test_start_request_from_widget(tx):
+    assert tx.start_request(["--page", "update"]) == ("update", False)
+    assert tx.start_request(["--update-now"]) == ("update", True)
+    assert tx.start_request(["--page", "boese"]) == (None, False)
+    assert tx.start_request([]) == (None, False)

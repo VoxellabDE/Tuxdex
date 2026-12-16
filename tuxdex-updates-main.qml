@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.components as PlasmaComponents
@@ -412,7 +413,7 @@ PlasmoidItem {
             RowLayout {
                 visible: root.toast
                 spacing: 8
-                TuxButton { primary: true; text: "Open selection"; onClicked: { launcher.run("tuxdex"); root.expanded = false } }
+                TuxButton { primary: true; text: "Open updates"; onClicked: { launcher.run("tuxdex --page update"); root.expanded = false } }
                 TuxButton { visible: root.important; text: "Arch news"; onClicked: launcher.run("xdg-open https://archlinux.org/news/") }
                 TuxButton { text: "Later"; onClicked: root.expanded = false }
             }
@@ -451,56 +452,47 @@ PlasmoidItem {
                     Rectangle { width: parent.width * root.nNormal / Math.max(1, root.count); height: parent.height; color: root.cNormal }
                 }
             }
-            ColumnLayout {
+            ListView {                                          // scrollable, most important first
+                id: pkgList
                 visible: !root.toast
                 Layout.fillWidth: true
-                spacing: 0
-                Repeater {
-                    model: (root.u.items || []).slice(0, Plasmoid.configuration.listLength)
-                    delegate: Item {
-                        Layout.fillWidth: true
-                        implicitHeight: 24
-                        Text {
-                            id: nameText
-                            anchors.left: parent.left
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - versionText.implicitWidth - 12
-                            text: modelData.name
-                            elide: Text.ElideRight
-                            color: modelData.kind === "major" ? root.cMajor : (modelData.kind ? root.cKernel : root.ink)
-                            font.family: "monospace"
-                            font.pixelSize: 13
-                        }
-                        Text {
-                            id: versionText
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: modelData.old + " \u2192 " + modelData.new
-                            color: root.muted
-                            font.family: "monospace"
-                            font.pixelSize: 13
-                        }
-                        Rectangle {
-                            anchors.bottom: parent.bottom
-                            width: parent.width
-                            height: 1
-                            color: root.cardLine
-                        }
+                Layout.preferredHeight: Math.min(count, Math.max(3, Plasmoid.configuration.listLength)) * 24
+                Layout.minimumHeight: 24
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                model: root.u.items || []
+                ScrollBar.vertical: ScrollBar { policy: pkgList.contentHeight > pkgList.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
+                delegate: Item {
+                    width: pkgList.width - 10
+                    height: 24
+                    Text {
+                        anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - versionText.implicitWidth - 12
+                        text: modelData.name
+                        elide: Text.ElideRight
+                        color: modelData.kind === "major" ? root.cMajor : (modelData.kind ? root.cKernel : root.ink)
+                        font.family: "monospace"
+                        font.pixelSize: 13
                     }
-                }
-                Text {
-                    visible: root.count > Plasmoid.configuration.listLength
-                    text: "\u2026 and " + (root.count - Plasmoid.configuration.listLength) + " more"
-                    color: root.muted
-                    font.pixelSize: 12
-                    topPadding: 4
+                    Text {
+                        id: versionText
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: modelData.old + " \u2192 " + modelData.new
+                        color: root.muted
+                        font.family: "monospace"
+                        font.pixelSize: 13
+                    }
+                    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: root.cardLine }
                 }
             }
             Item { visible: !root.toast; Layout.fillHeight: true }
             RowLayout {
                 visible: !root.toast
                 spacing: 8
-                TuxButton { primary: true; text: "Open Tuxdex"; onClicked: { launcher.run("tuxdex"); root.expanded = false } }
+                TuxButton { visible: root.count > 0; primary: true; text: "Update now"; onClicked: { launcher.run("tuxdex --update-now"); root.expanded = false } }
+                TuxButton { primary: root.count === 0; text: "Open updates"; onClicked: { launcher.run("tuxdex --page update"); root.expanded = false } }
                 TuxButton { text: "Check now"; onClicked: root.checkNow() }
                 Item { Layout.fillWidth: true }
                 Text {

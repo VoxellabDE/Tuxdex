@@ -169,3 +169,13 @@ def test_metrics_power_matches_tuxdex(mt, tx):
                  (10.0, None, None, "", False), (None, None, None, "", False)):
         want = tx.estimate_power(*args)["total"]
         assert mt.estimate_power(*args)["total"] == (None if want is None else round(want, 1))
+
+
+def test_check_updates_sorted_by_importance(mt):
+    import types
+    out = "zzz 1.0-1 -> 1.1-1\nlinux 6.1-1 -> 6.2-1\nfoo 1.2-1 -> 2.0-1\naaa 1-1 -> 1-2\n"
+    run = lambda *a, **k: types.SimpleNamespace(returncode=2, stdout=out, stderr="")      # noqa: E731
+    r = mt.check_updates(run=run, have=lambda n: "/usr/bin/" + n)
+    kinds = [i["kind"] for i in r["items"]]
+    assert kinds == sorted(kinds, key=lambda k: {"major": 0, "system": 1}.get(k, 2))
+    assert r["items"][0]["name"] == "foo" and r["items"][1]["name"] == "linux"
