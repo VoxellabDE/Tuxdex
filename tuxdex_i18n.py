@@ -8,6 +8,7 @@ Pflege: python3 tools/i18n_extract.py zeigt fehlende und überflüssige Einträg
 
 EN = {
     'ja': 'yes',
+    'Der Drucker meldet „beschäftigt“ oder „nicht erreichbar“ – das ist ein Verbindungsproblem, kein Filterfehler. Brich hängende Aufträge ab, schalte den Drucker aus und wieder ein und prüfe die Verbindung (WLAN/LAN/USB, nicht gleichzeitig per USB und Netzwerk). Hilft das nicht: Schritt 3 (Warteschlange treiberlos neu anlegen).': 'The printer reports “busy” or “not reachable” – that is a connection problem, not a filter error. Cancel stuck jobs, switch the printer off and on again and check the connection (Wi-Fi/LAN/USB, not USB and network at the same time). If that does not help: step 3 (re-create the queue driverless).',
     'Suche im CUPS-Protokoll …': 'Searching the CUPS log …',
     'Im CUPS-Protokoll ist nichts Auffälliges.': 'Nothing unusual in the CUPS log.',
     'Kein CUPS-Protokoll lesbar ({e}). Läuft CUPS? (sudo systemctl enable --now cups.socket)': 'No CUPS log readable ({e}). Is CUPS running? (sudo systemctl enable --now cups.socket)',

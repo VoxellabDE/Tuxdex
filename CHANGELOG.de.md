@@ -2,6 +2,10 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.20.2
+
+- Behoben (Drucker reparieren): Die Protokoll-Auswertung versteht jetzt deutsche Meldungen und erkennt „Drucker beschäftigt / nicht erreichbar“ als Verbindungsproblem (mit Rat: hängende Aufträge abbrechen, Drucker aus- und einschalten, Verbindung prüfen) – und ignoriert harmloses Rauschen (colord, Abos, „Treiber veraltet“), statt es zu markieren.
+
 ## 1.20.1
 
 - Behoben (Drucker reparieren): „Fehler suchen“ las `/var/log/cups/error_log`, die es unter Arch nicht gibt (CUPS loggt ins Journal) – jetzt wird zuerst das Journal gelesen (die Datei als Rückfall) und die auffälligen Zeilen stehen direkt im Feld. „Testseite drucken“ meldet jetzt Erfolg oder den genauen Fehler im Feld, statt nur ins Ausgabefeld ganz unten zu schreiben.

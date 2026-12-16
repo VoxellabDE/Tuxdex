@@ -709,6 +709,13 @@ def test_printer_fix_helpers(tx, tmp_path):
     assert bad and "Ghostscript" in advice
     assert "cups-filters" in tx.cups_error_advice(["E [Job 1] cfFilterPDFToPDF failed"])[1]
     assert tx.cups_error_advice(["I [Job 1] Started"]) == ([], "")
+    noise = ["W [x] CreateProfile failed: org.freedesktop.DBus.Error.ServiceUnknown:The name is not activatable",
+             "E [x] [Client 3] Returning IPP client-error-bad-request for Create-Printer-Subscriptions (ipp://localhost/)",
+             "W [x] Printer drivers are deprecated and will stop working in a future version of CUPS."]
+    assert tx.cups_error_advice(noise) == ([], "")                                     # Rauschen wird nicht markiert
+    bad, advice = tx.cups_error_advice(noise + ["W [x] [Job 138] Der Drucker ist beschäftigt.",
+                                                "W [x] [Job 126] Der Drucker ist derzeit nicht erreichbar."])
+    assert len(bad) == 2 and "Verbindungsproblem" in advice and "Ghostscript" not in advice
     for name in ("ghostscript-10.05.0-1-x86_64.pkg.tar.zst", "ghostscript-10.04.0-2-x86_64.pkg.tar.zst",
                  "cups-filters-2.0.1-1-x86_64.pkg.tar.zst", "firefox-130-1-x86_64.pkg.tar.zst", "ghostscript-x.pkg.tar.zst"):
         (tmp_path / name).write_text("x")

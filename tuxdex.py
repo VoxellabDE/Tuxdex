@@ -732,7 +732,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.20.1"
+APP_VERSION = "1.20.2"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -7476,20 +7476,33 @@ def parse_lpstat_v(text):
     return out
 
 
+CUPS_NOISE = re.compile(r"CreateProfile|CreateDevice|Create-Printer-Subscriptions|Printer drivers are deprecated|"
+                        r"Notifier for subscription|No limit for|colord", re.I)
+
+
 def cups_error_advice(lines):
-    """Kurzdiagnose aus Zeilen des CUPS-Fehlerprotokolls → (Verdächtiges, Rat). Leer, wenn nichts auffällt."""
-    bad = [l for l in lines if re.search(r"Filter failed|stopped with status|\bE \[|Unable to|failed|\bgs\b|pdftops|"
-                                         r"cfFilter|ghostscript|Segmentation|crash", l, re.I)]
-    text = "\n".join(bad).lower()
-    if not bad:
-        return [], ""
-    if re.search(r"\bgs\b|ghostscript|pdftops", text):
-        return bad[-8:], ("Der PDF-/PostScript-Filter (Ghostscript) scheitert – typisch nach einem Update. "
-                          "Teste unten eine ältere Version von ghostscript.")
-    if re.search(r"cffilter|cups-filters|filter failed|stopped with status", text):
-        return bad[-8:], ("Ein CUPS-Filter bricht ab – meist cups-filters oder der Treiber (PPD). Lege die Warteschlange "
-                          "treiberlos neu an oder teste eine ältere Version von cups-filters.")
-    return bad[-8:], "Auffällige Zeilen gefunden – schau sie dir im Ausgabefeld an."
+    """Kurzdiagnose aus Zeilen des CUPS-Fehlerprotokolls (englisch und deutsch) → (Verdächtiges, Rat).
+    Bekanntes Rauschen (colord, Abos, „Treiber veraltet“) wird ignoriert. Leer, wenn nichts auffällt."""
+    lines = [l for l in lines if not CUPS_NOISE.search(l)]
+    busy = [l for l in lines if re.search(r"beschäftigt|busy|nicht erreichbar|unreachable|not reachable|offline|"
+                                          r"Connection refused|timed out|Zeitüberschreitung|no route", l, re.I)]
+    filt = [l for l in lines if re.search(r"Filter failed|stopped with status|\bgs\b|pdftops|cfFilter|ghostscript|"
+                                          r"Segmentation|crash|Unable to|\bE \[", l, re.I)]
+    text = "\n".join(filt).lower()
+    if filt and re.search(r"\bgs\b|ghostscript|pdftops", text):
+        return filt[-8:], ("Der PDF-/PostScript-Filter (Ghostscript) scheitert – typisch nach einem Update. "
+                           "Teste unten eine ältere Version von ghostscript.")
+    if filt and re.search(r"cffilter|cups-filters|filter failed|stopped with status", text):
+        return filt[-8:], ("Ein CUPS-Filter bricht ab – meist cups-filters oder der Treiber (PPD). Lege die Warteschlange "
+                           "treiberlos neu an oder teste eine ältere Version von cups-filters.")
+    if busy:
+        return busy[-6:], ("Der Drucker meldet „beschäftigt“ oder „nicht erreichbar“ – das ist ein Verbindungsproblem, "
+                           "kein Filterfehler. Brich hängende Aufträge ab, schalte den Drucker aus und wieder ein und "
+                           "prüfe die Verbindung (WLAN/LAN/USB, nicht gleichzeitig per USB und Netzwerk). Hilft das nicht: "
+                           "Schritt 3 (Warteschlange treiberlos neu anlegen).")
+    if filt:
+        return filt[-8:], "Auffällige Zeilen gefunden – schau sie dir im Ausgabefeld an."
+    return [], ""
 
 
 def cached_pkg_versions(names=CUPS_PKGS, cache="/var/cache/pacman/pkg"):

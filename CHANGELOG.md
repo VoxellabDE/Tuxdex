@@ -2,6 +2,10 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.20.2
+
+- Fixed (Repair printer): the log analysis now understands German messages and recognises “printer busy / not reachable” as a connection problem (with advice: cancel stuck jobs, power-cycle the printer, check the connection) – and ignores harmless noise (colord, subscriptions, “drivers are deprecated”) instead of flagging it.
+
 ## 1.20.1
 
 - Fixed (Repair printer): “Find errors” read `/var/log/cups/error_log`, which does not exist on Arch (CUPS logs to the journal) – it now reads the journal first (file as fallback) and shows the suspicious lines right in the panel. “Print test page” now reports success or the exact error in the panel instead of only writing to the output field at the bottom.
