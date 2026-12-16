@@ -748,7 +748,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.28.0"
+APP_VERSION = "1.28.1"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -23715,7 +23715,14 @@ def term_sessions():
     out = {}
     for name, tabs in (st.items() if isinstance(st, dict) else []):
         if isinstance(name, str) and isinstance(tabs, list):
-            good = [{"cwd": t["cwd"]} for t in tabs if isinstance(t, dict) and isinstance(t.get("cwd"), str)]
+            good = []
+            for t in tabs:
+                if isinstance(t, dict) and isinstance(t.get("cwd"), str):
+                    item = {"cwd": t["cwd"]}
+                    for k in ("title", "group"):
+                        if isinstance(t.get(k), str) and t[k].strip():
+                            item[k] = t[k].strip()[:40]
+                    good.append(item)
             if good:
                 out[name[:60]] = good
     return out
@@ -23986,6 +23993,7 @@ class TerminalView(QWidget):
         self.cols, self.rows, self.offset, self.sel = 80, 24, 0, None
         self.cursor_on, self._pix = True, None
         self._text_pix, self._dirty, self.backdrop = None, True, None
+        self.custom_title, self.group = None, None
         self._anim_timer = QTimer(self)
         self._anim_timer.timeout.connect(self._anim_step)
         self.apply_config(cfg)
@@ -24901,6 +24909,40 @@ class IsoBuilderTab(Page):
             self.run.cancel()
 
 
+TERM_GROUP_COLORS = ("#5aa6f0", "#ee6b6b", "#f0b35a", "#4cc38a", "#c6a0f6", "#2fb3a3", "#ff8fb1", "#8fa8ff")
+
+
+class TermTabButton(QToolButton):
+    """Kleiner runder Knopf in der Tab-Leiste, mittig gezeichnet: kind = "close" (×) oder "plus" (+)."""
+
+    def __init__(self, kind):
+        super().__init__()
+        self.kind = kind
+        self.setObjectName("TermTabBtn")
+        self.setCursor(Qt.PointingHandCursor)
+        self.setFixedSize(20, 20)
+        self.setFocusPolicy(Qt.NoFocus)
+
+    def paintEvent(self, e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        hover = self.underMouse()
+        if hover:
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(COLORS["bg3"]))
+            p.drawEllipse(QRectF(self.rect()).adjusted(1, 1, -1, -1))
+        col = QColor(COLORS["danger"] if hover and self.kind == "close" else COLORS["ink"] if hover else COLORS["muted"])
+        p.setPen(QPen(col, 1.6, Qt.SolidLine, Qt.RoundCap))
+        c, r = QPointF(self.width() / 2, self.height() / 2), 3.6
+        if self.kind == "close":
+            p.drawLine(QPointF(c.x() - r, c.y() - r), QPointF(c.x() + r, c.y() + r))
+            p.drawLine(QPointF(c.x() - r, c.y() + r), QPointF(c.x() + r, c.y() - r))
+        else:
+            p.drawLine(QPointF(c.x() - r - 0.5, c.y()), QPointF(c.x() + r + 0.5, c.y()))
+            p.drawLine(QPointF(c.x(), c.y() - r - 0.5), QPointF(c.x(), c.y() + r + 0.5))
+        p.end()
+
+
 class TerminalTab(Page):
     """Konsole mit mehreren Tabs, Themes und speicherbaren Sitzungen."""
 
@@ -24940,6 +24982,15 @@ class TerminalTab(Page):
         self.tabs.setDocumentMode(True)
         self.tabs.tabBar().setExpanding(False)
         self.tabs.tabBar().setDrawBase(False)
+        self.tabs.tabBar().setContextMenuPolicy(Qt.CustomContextMenu)
+        self.tabs.tabBar().customContextMenuRequested.connect(self._tab_menu)
+        self.tabs.tabBar().tabMoved.connect(lambda *_: self._place_plus())
+        self.tabs.tabBar().installEventFilter(self)
+        self.plus = TermTabButton("plus")
+        self.plus.setParent(self.tabs.tabBar())
+        self.plus.setToolTip(tr("Neuer Tab") + " (Ctrl+Shift+T)")
+        self.plus.clicked.connect(lambda: self.new_tab())
+        self.group_colors = {}
         self.tabs.setMinimumHeight(560)
         self.tabs.currentChanged.connect(lambda _i: self._style_tabs())
         self._style_tabs()
@@ -24949,7 +25000,7 @@ class TerminalTab(Page):
         if cfg["restore"] and isinstance(last, list) and last:
             for t in last[:12]:
                 if isinstance(t, dict):
-                    self.new_tab(cwd=t.get("cwd"))
+                    self.new_tab(cwd=t.get("cwd"), title=t.get("title"), group=t.get("group"))
         if not self.tabs.count():
             self.new_tab()
         self._title_timer = QTimer(self)
@@ -24958,21 +25009,123 @@ class TerminalTab(Page):
         QApplication.instance().aboutToQuit.connect(self.save_last)
 
     # ---- Tabs ----
-    def new_tab(self, cwd=None, argv=None):
+    def eventFilter(self, obj, ev):
+        tabs = getattr(self, "tabs", None)
+        if tabs is not None and obj is tabs.tabBar() and ev.type() in (QEvent.Resize, QEvent.LayoutRequest, QEvent.Show):
+            QTimer.singleShot(0, self._place_plus)
+        return super().eventFilter(obj, ev)
+
+    def _place_plus(self):
+        """Das + steht direkt hinter dem letzten Tab (wie im Browser)."""
+        bar = self.tabs.tabBar()
+        n = bar.count()
+        x = (bar.tabRect(n - 1).right() + 8) if n else 4
+        self.plus.move(min(x, max(4, bar.width() - 24)), (bar.height() - self.plus.height()) // 2 + 2)
+        self.plus.raise_()
+
+    def new_tab(self, cwd=None, argv=None, title=None, group=None):
         view = TerminalView(term_config(), cwd=cwd, argv=argv)
+        view.custom_title, view.group = title, group
         self._counter += 1
         i = self.tabs.addTab(view, f"{tr('Konsole')} {self._counter}")
-        close = QToolButton()
-        close.setText("×")
-        close.setObjectName("TermTabClose")
-        close.setCursor(Qt.PointingHandCursor)
+        close = TermTabButton("close")
         close.setToolTip(tr("Tab schließen"))
         close.clicked.connect(lambda _=False, v=view: self.close_tab(self.tabs.indexOf(v)))
         self.tabs.tabBar().setTabButton(i, QTabBar.RightSide, close)
         self.tabs.setCurrentIndex(i)
         view.exited.connect(lambda v=view: self._session_ended(v))
+        self._refresh_tab(view)
+        self._place_plus()
         view.setFocus()
         return view
+
+    # ---- Tab-Menü: umbenennen, Gruppen ----
+    def _group_color(self, name):
+        if name not in self.group_colors:
+            used = set(self.group_colors.values())
+            self.group_colors[name] = next((c for c in TERM_GROUP_COLORS if c not in used),
+                                           TERM_GROUP_COLORS[len(self.group_colors) % len(TERM_GROUP_COLORS)])
+        return self.group_colors[name]
+
+    def _refresh_tab(self, view):
+        i = self.tabs.indexOf(view)
+        if i < 0:
+            return
+        if view.custom_title:
+            self.tabs.setTabText(i, view.custom_title)
+        if view.group:
+            pm = QPixmap(14, 14)
+            pm.fill(Qt.transparent)
+            pp = QPainter(pm)
+            pp.setRenderHint(QPainter.Antialiasing)
+            pp.setPen(Qt.NoPen)
+            pp.setBrush(QColor(self._group_color(view.group)))
+            pp.drawEllipse(2, 2, 10, 10)
+            pp.end()
+            self.tabs.setTabIcon(i, QIcon(pm))
+            self.tabs.setTabToolTip(i, tr("Gruppe") + f": {view.group}")
+        else:
+            self.tabs.setTabIcon(i, QIcon())
+            self.tabs.setTabToolTip(i, "")
+
+    def _tab_menu(self, pos):
+        from PySide6.QtWidgets import QMenu
+        bar = self.tabs.tabBar()
+        i = bar.tabAt(pos)
+        if i < 0:
+            return
+        view = self.tabs.widget(i)
+        m = QMenu(self)
+        m.addAction(tr("Umbenennen …"), lambda: self.rename_tab(view))
+        gm = m.addMenu(tr("Zur Gruppe hinzufügen"))
+        for g in sorted({v.group for v in self.views() if v.group}):
+            gm.addAction(("✓ " if view.group == g else "") + g, lambda g=g: self.set_group(view, g))
+        if gm.actions():
+            gm.addSeparator()
+        gm.addAction(tr("Neue Gruppe …"), lambda: self.new_group(view))
+        if view.group:
+            m.addAction(tr("Aus Gruppe entfernen"), lambda: self.set_group(view, None))
+        m.addSeparator()
+        m.addAction(tr("Tab duplizieren"), lambda: self.new_tab(cwd=view.session.cwd(), group=view.group))
+        m.addAction(tr("Andere Tabs schließen"), lambda: self.close_others(view))
+        m.addAction(tr("Tab schließen"), lambda: self.close_tab(self.tabs.indexOf(view)))
+        m.exec(bar.mapToGlobal(pos))
+
+    def rename_tab(self, view):
+        from PySide6.QtWidgets import QInputDialog
+        i = self.tabs.indexOf(view)
+        if i < 0:
+            return
+        name, ok = QInputDialog.getText(self, tr("Tab umbenennen"), tr("Name (leer = automatisch):"), text=self.tabs.tabText(i))
+        if ok:
+            view.custom_title = name.strip()[:40] or None
+            if not view.custom_title:
+                self._update_titles()
+            self._refresh_tab(view)
+
+    def new_group(self, view):
+        from PySide6.QtWidgets import QInputDialog
+        name, ok = QInputDialog.getText(self, tr("Neue Gruppe"), tr("Name der Gruppe:"))
+        if ok and name.strip():
+            self.set_group(view, name.strip()[:30])
+
+    def set_group(self, view, group):
+        view.group = group
+        if group:
+            # Tabs einer Gruppe stehen beieinander: hinter den letzten Tab dieser Gruppe schieben
+            bar = self.tabs.tabBar()
+            i = self.tabs.indexOf(view)
+            others = [j for j, v in enumerate(self.views()) if v.group == group and v is not view]
+            if others:
+                j = max(others)
+                bar.moveTab(i, j + 1 if i > j else j)
+        self._refresh_tab(view)
+        self._place_plus()
+
+    def close_others(self, view):
+        for i in range(self.tabs.count() - 1, -1, -1):
+            if self.tabs.widget(i) is not view:
+                self.close_tab(i)
 
     def _session_ended(self, view):
         i = self.tabs.indexOf(view)
@@ -24993,6 +25146,8 @@ class TerminalTab(Page):
     def _update_titles(self):
         for i, v in enumerate(self.views()):
             cwd = v.session.cwd()
+            if v.custom_title:
+                continue
             if cwd and v.session.alive:
                 home = os.path.expanduser("~")
                 self.tabs.setTabText(i, "~" if cwd == home else os.path.basename(cwd.rstrip("/")) or "/")
@@ -25019,9 +25174,6 @@ class TerminalTab(Page):
                 border-top-left-radius: 10px; border-top-right-radius: 10px; }}
             #TermTabs QTabBar::tab:hover {{ background: {COLORS["bg3"]}; color: {COLORS["ink"]}; }}
             #TermTabs QTabBar::tab:selected {{ background: {bg}; color: {COLORS["ink"]}; margin-top: 0; padding-top: 12px; }}
-            #TermTabClose {{ border: none; border-radius: 9px; color: {COLORS["muted"]}; background: transparent;
-                font-size: 15px; min-width: 18px; min-height: 18px; max-width: 18px; max-height: 18px; padding: 0 0 2px 0; }}
-            #TermTabClose:hover {{ background: {COLORS["bg3"]}; color: {COLORS["danger"]}; }}
         """)
 
     def customize(self):
@@ -25036,7 +25188,15 @@ class TerminalTab(Page):
 
     # ---- Sitzungen ----
     def current_session(self):
-        return [{"cwd": v.session.cwd() or os.path.expanduser("~")} for v in self.views()]
+        out = []
+        for v in self.views():
+            item = {"cwd": v.session.cwd() or os.path.expanduser("~")}
+            if v.custom_title:
+                item["title"] = v.custom_title
+            if v.group:
+                item["group"] = v.group
+            out.append(item)
+        return out
 
     def save_last(self):
         try:
@@ -25079,7 +25239,7 @@ class TerminalTab(Page):
         for i in range(self.tabs.count() - 1, -1, -1):
             self.close_tab(i)
         for t in tabs:
-            self.new_tab(cwd=t["cwd"])
+            self.new_tab(cwd=t["cwd"], title=t.get("title"), group=t.get("group"))
         # close_tab hat vorher einen leeren Tab angelegt – überzählige Starttabs entfernen
         while self.tabs.count() > len(tabs):
             self.close_tab(0)

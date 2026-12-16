@@ -1457,3 +1457,39 @@ def test_terminal_animations_and_rounded_view(tx, qapp, tmp_path, monkeypatch):
         assert v.backdrop is None
     finally:
         v.close_session()
+
+
+def test_terminal_tab_rename_groups_and_sessions(tx, qapp, tmp_path, monkeypatch):
+    pytest.importorskip("pyte")
+    monkeypatch.setattr(tx, "SETTINGS_FILE", str(tmp_path / "s.json"))
+
+    class App:
+        def set_status(self, t):
+            pass
+    tab = tx.TerminalTab(App())
+    try:
+        a = tab.tabs.widget(0)
+        b = tab.new_tab(argv=["/bin/sh", "-c", "sleep 3"])
+        c = tab.new_tab(argv=["/bin/sh", "-c", "sleep 3"])
+        tab.set_group(a, "Arbeit")
+        tab.set_group(c, "Arbeit")                                          # Gruppen-Tabs rücken zusammen
+        order = [tab.tabs.widget(i) for i in range(3)]
+        assert order.index(a) + 1 == order.index(c) and order[2] is b
+        assert not tab.tabs.tabIcon(order.index(a)).isNull() and tab.tabs.tabIcon(2).isNull()
+        a.custom_title = "Server"
+        tab._refresh_tab(a)
+        tab._update_titles()
+        assert tab.tabs.tabText(tab.tabs.indexOf(a)) == "Server"            # eigener Name bleibt bei Ordnerwechsel
+        sess = tab.current_session()
+        assert {"title": "Server", "group": "Arbeit"}.items() <= next(x for x in sess if x.get("title")).items()
+        tx.save_settings({"terminal_sessions": {"x": sess}})
+        assert any(t.get("group") == "Arbeit" for t in tx.term_sessions()["x"])
+        tab.set_group(c, None)
+        assert c.group is None
+        tab.plus.click()
+        assert tab.tabs.count() == 4
+        tab.close_others(a)
+        assert tab.tabs.count() == 1
+    finally:
+        for v in tab.views():
+            v.close_session()

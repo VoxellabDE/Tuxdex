@@ -8,6 +8,16 @@ Pflege: python3 tools/i18n_extract.py zeigt fehlende und überflüssige Einträg
 
 EN = {
     'ja': 'yes',
+    'Name der Gruppe:': 'Group name:',
+    'Neue Gruppe': 'New group',
+    'Name (leer = automatisch):': 'Name (empty = automatic):',
+    'Tab umbenennen': 'Rename tab',
+    'Andere Tabs schließen': 'Close other tabs',
+    'Tab duplizieren': 'Duplicate tab',
+    'Aus Gruppe entfernen': 'Remove from group',
+    'Neue Gruppe …': 'New group …',
+    'Zur Gruppe hinzufügen': 'Add to group',
+    'Gruppe': 'Group',
     'Tab schließen': 'Close tab',
     'Animierter Hintergrund': 'Animated background',
     'Synthwave-Gitter': 'Synthwave grid',

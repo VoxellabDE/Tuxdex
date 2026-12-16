@@ -2,6 +2,11 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.28.1
+
+- Console tabs: the **× is now centred** (drawn instead of a text character), a **+ sits right after the last tab**.
+- **Right-click a tab**: rename, **add to a tab group** (coloured dot, grouped tabs move together, new groups on the fly), remove from group, duplicate, close others, close. Names and groups are saved with sessions and restored.
+
 ## 1.28.0
 
 - Update widget **follows the source selection live**: when you tick or untick Pacman / AUR / Flatpak (or change the AUR helper) in Tuxdex, the widget re-checks within a few seconds – no reload needed.

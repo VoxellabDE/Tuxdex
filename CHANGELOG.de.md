@@ -2,6 +2,11 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.28.1
+
+- Konsolen-Tabs: das **× ist jetzt mittig** (gezeichnet statt Textzeichen), ein **+ steht direkt hinter dem letzten Tab**.
+- **Rechtsklick auf einen Tab**: umbenennen, **zu einer Tabgruppe hinzufügen** (farbiger Punkt, Gruppen-Tabs rücken zusammen, neue Gruppen direkt anlegen), aus Gruppe entfernen, duplizieren, andere schließen, schließen. Namen und Gruppen werden mit den Sitzungen gespeichert und wiederhergestellt.
+
 ## 1.28.0
 
 - Das Update-Widget **folgt der Quellen-Auswahl sofort**: Wer in Tuxdex Pacman / AUR / Flatpak an- oder abhakt (oder den AUR-Helper ändert), bei dem prüft das Widget innerhalb weniger Sekunden neu – kein Neuladen nötig.
