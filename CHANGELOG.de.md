@@ -2,6 +2,11 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.29.0
+
+- **ISO-Builder erweitert**: neuer Schalter **Normal / Experte**. Normal zeigt das Wichtigste (Desktop, Programme, Benutzer, WLAN); Experte ergänzt Kernel, Shell, Kompression, nur UEFI, multilib, **Kernel-Parameter**, **Dienste beim Start**, **Pakete aus der Basis entfernen**, weitere Sprachen, weitere Benutzergruppen, ISO-Beschreibung/Herausgeber, Begrüßungstext, **eigene Dateien** (Ordner wird 1:1 ins Abbild kopiert) und ein **eigenes Startskript**. Im Normalmodus verborgene Werte werden ignoriert.
+- **Programme suchen und hinzufügen**: Suche in den offiziellen Arch-Quellen, Doppelklick fügt das Programm hinzu – es ist dann fest in der ISO. Mit **Logo-Vorschau** (braucht `archlinux-appstream-data`, im Panel per Klick installierbar); sonst Buchstaben-Symbol.
+
 ## 1.28.1
 
 - Konsolen-Tabs: das **× ist jetzt mittig** (gezeichnet statt Textzeichen), ein **+ steht direkt hinter dem letzten Tab**.

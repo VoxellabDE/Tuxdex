@@ -748,7 +748,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.28.1"
+APP_VERSION = "1.29.0"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -24557,6 +24557,16 @@ class IsoBuilderTab(Page):
             "10 bis 30 Minuten.", "Hint", wrap=True))
         self.arch_label = Label("", "Hint", wrap=True)
         self.lay.addWidget(self.arch_label)
+        self.expert = saved.get("mode") == "expert"
+        self.adv = []                              # Bedienelemente, die nur im Expertenmodus erscheinen
+        mrow = QHBoxLayout()
+        mrow.addWidget(Label("Modus".upper(), "FieldLabel"))
+        self.mode_seg = Segmented([tr("Normal"), tr("Experte")], self._mode_changed)
+        self.mode_seg.set(1 if self.expert else 0)
+        mrow.addWidget(self.mode_seg)
+        self.mode_hint = Label("", "Hint", wrap=True)
+        mrow.addWidget(self.mode_hint, 1)
+        self.lay.addLayout(mrow)
 
         def combo(items, cur, editable=True):
             cb = QComboBox()
@@ -24603,19 +24613,25 @@ class IsoBuilderTab(Page):
         for i, k in enumerate(L.COMPRESSION):
             self.c_comp.setItemData(i, k)
         self.c_comp.setCurrentIndex(max(0, self.c_comp.findData(saved.get("compression", "zstd"))))
+        p2.body.addLayout(Field("Desktop", self.c_desk))
+        adv2 = QWidget()
+        a2 = QVBoxLayout(adv2)
+        a2.setContentsMargins(0, 0, 0, 0)
+        a2.setSpacing(8)
         r = QHBoxLayout()
         r.setSpacing(12)
-        r.addLayout(Field("Kernel", self.c_kernel), 1)
-        r.addLayout(Field("Desktop", self.c_desk), 1)
-        p2.body.addLayout(r)
-        r = QHBoxLayout()
-        r.setSpacing(12)
+        r.addLayout(Field("Kernel", self.c_kernel), 2)
         r.addLayout(Field("Shell", self.c_shell), 1)
         r.addLayout(Field("Kompression", self.c_comp), 2)
-        p2.body.addLayout(r)
+        a2.addLayout(r)
         self.cb_uefi = QCheckBox("Nur UEFI (kein altes BIOS) – etwas kleiner und einfacher")
         self.cb_uefi.setChecked(bool(saved.get("uefi_only")))
-        p2.body.addWidget(self.cb_uefi)
+        a2.addWidget(self.cb_uefi)
+        self.cb_multilib = QCheckBox("multilib aktivieren (32-Bit-Pakete, z. B. für Steam)")
+        self.cb_multilib.setChecked(bool(saved.get("multilib")))
+        a2.addWidget(self.cb_multilib)
+        p2.body.addWidget(adv2)
+        self.adv.append(adv2)
         self.lay.addWidget(p2)
 
         # 3 · Programme
@@ -24631,8 +24647,55 @@ class IsoBuilderTab(Page):
             row.addWidget(Label(hint, "Hint"), 1)
             p3.body.addLayout(row)
         self.e_extra = LineEdit(saved.get("extra_packages", ""), "weitere Pakete, durch Leerzeichen getrennt")
-        p3.body.addLayout(Field("Eigene Pakete (pacman)", self.e_extra))
+        adv3 = QWidget()
+        a3 = QVBoxLayout(adv3)
+        a3.setContentsMargins(0, 0, 0, 0)
+        a3.addLayout(Field("Eigene Pakete (pacman)", self.e_extra))
+        p3.body.addWidget(adv3)
+        self.adv.append(adv3)
         self.lay.addWidget(p3)
+
+        # 3b · Programme suchen und fest einbauen
+        ps = Panel("Programme suchen und einbauen")
+        ps.body.addWidget(Label("Such ein Programm (z. B. „vlc“, „gimp“, „steam“) und füge es hinzu – es ist dann schon "
+                                "auf dem Stick installiert. Es gibt alles aus den offiziellen Arch-Quellen; AUR-Pakete "
+                                "gehen nicht in die ISO.", "Hint", wrap=True))
+        srow = QHBoxLayout()
+        srow.setSpacing(8)
+        self.e_search = LineEdit("", "Programm suchen …")
+        self.e_search.returnPressed.connect(self.search_packages)
+        srow.addWidget(self.e_search, 1)
+        srow.addWidget(Button("Suchen", "primary", self.search_packages))
+        ps.body.addLayout(srow)
+        self.res_list = QListWidget()
+        self.res_list.setIconSize(QSize(32, 32))
+        self.res_list.setMinimumHeight(190)
+        self.res_list.itemDoubleClicked.connect(lambda it: self.add_package(it.data(Qt.UserRole)))
+        ps.body.addWidget(self.res_list)
+        self.search_status = Label("", "Hint", wrap=True)
+        ps.body.addWidget(self.search_status)
+        arow = QHBoxLayout()
+        arow.addWidget(Button("Hinzufügen", "ghost", lambda: self.res_list.currentItem()
+                              and self.add_package(self.res_list.currentItem().data(Qt.UserRole))))
+        self.b_logos = Button("Logos installieren", "ghost", self.install_logos,
+                              "Installiert archlinux-appstream-data – dann zeigt die Suche die Programm-Logos.")
+        arow.addWidget(self.b_logos)
+        arow.addStretch(1)
+        ps.body.addLayout(arow)
+        ps.body.addWidget(Label("Hinzugefügt".upper(), "FieldLabel"))
+        self.picked_list = QListWidget()
+        self.picked_list.setIconSize(QSize(28, 28))
+        self.picked_list.setMaximumHeight(170)
+        ps.body.addWidget(self.picked_list)
+        prow = QHBoxLayout()
+        prow.addWidget(Button("Entfernen", "ghost", self.remove_package))
+        prow.addStretch(1)
+        ps.body.addLayout(prow)
+        self.picked = []
+        self.lay.addWidget(ps)
+        for pk in saved.get("packages", []):
+            self.add_package(pk, quiet=True)
+        self.b_logos.setVisible(not os.path.isdir("/usr/share/swcatalog/icons"))
 
         # 4 · Benutzer
         p4 = Panel("4 · Benutzer und Anmeldung")
@@ -24672,6 +24735,49 @@ class IsoBuilderTab(Page):
         p5.body.addWidget(self.cb_ssh)
         p5.body.addLayout(Field("Öffentlicher SSH-Schlüssel", self.e_key))
         self.lay.addWidget(p5)
+
+        # Expertenoptionen
+        px = Panel("Experte: alles anpassen")
+        px.body.addWidget(Label("Für Fortgeschrittene. Alles hier wird 1:1 ins archiso-Profil geschrieben – Fehler zeigen "
+                                "sich erst beim Start des Sticks.", "Warn", wrap=True))
+        self.e_args = LineEdit(saved.get("kernel_args", ""), "z. B. nomodeset quiet")
+        self.e_services = LineEdit(saved.get("enable_services", ""), "z. B. sshd.service cups.socket")
+        self.e_remove = LineEdit(saved.get("remove_packages", ""), "Pakete aus der Basis streichen")
+        r = QHBoxLayout()
+        r.setSpacing(12)
+        r.addLayout(Field("Kernel-Parameter", self.e_args), 1)
+        r.addLayout(Field("Dienste beim Start aktivieren", self.e_services), 1)
+        px.body.addLayout(r)
+        px.body.addLayout(Field("Pakete aus der Basis entfernen", self.e_remove))
+        self.e_locales = LineEdit(" ".join(saved.get("extra_locales", [])), "weitere Sprachen, z. B. fr_FR.UTF-8 es_ES.UTF-8")
+        self.e_groups = LineEdit(saved.get("user_groups", ""), "z. B. docker kvm")
+        r = QHBoxLayout()
+        r.setSpacing(12)
+        r.addLayout(Field("Zusätzliche Sprachen", self.e_locales), 1)
+        r.addLayout(Field("Weitere Gruppen des Benutzers", self.e_groups), 1)
+        px.body.addLayout(r)
+        self.e_app = LineEdit(saved.get("application", ""), "z. B. Mein Rettungsstick")
+        self.e_pub = LineEdit(saved.get("publisher", ""), "z. B. dein Name")
+        r = QHBoxLayout()
+        r.setSpacing(12)
+        r.addLayout(Field("Beschreibung (iso_application)", self.e_app), 1)
+        r.addLayout(Field("Herausgeber (iso_publisher)", self.e_pub), 1)
+        px.body.addLayout(r)
+        self.e_motd = LineEdit(saved.get("motd", "").replace("\n", " | "), "Begrüßungstext in der Konsole (ein Zeilenumbruch = |)")
+        px.body.addLayout(Field("Begrüßung (motd)", self.e_motd))
+        orow = QHBoxLayout()
+        orow.setSpacing(8)
+        self.e_overlay = LineEdit(saved.get("overlay_dir", ""), "Ordner, dessen Inhalt 1:1 ins Abbild kopiert wird (Pfade ab /)")
+        orow.addLayout(Field("Eigene Dateien (Ordner)", self.e_overlay), 1)
+        orow.addWidget(Button("Wählen …", "ghost", self.pick_overlay))
+        px.body.addLayout(orow)
+        self.e_script = QPlainTextEdit()
+        self.e_script.setPlaceholderText("#!/bin/bash\n# läuft einmal beim Start des Sticks als root")
+        self.e_script.setPlainText(saved.get("firstboot_script", ""))
+        self.e_script.setMinimumHeight(110)
+        px.body.addLayout(Field("Eigenes Startskript", self.e_script))
+        self.adv.append(px)
+        self.lay.addWidget(px)
 
         # Hinweise
         self.hint_panel = Panel("Hinweise")
@@ -24720,8 +24826,84 @@ class IsoBuilderTab(Page):
             w.currentIndexChanged.connect(self.refresh_hints)
         for w in (*self.sw_boxes.values(), self.cb_uefi, self.cb_sudo, self.cb_nopw, self.cb_auto, self.cb_ssh):
             w.toggled.connect(self.refresh_hints)
+        for w in (self.e_args, self.e_services, self.e_remove, self.e_locales, self.e_groups, self.e_app, self.e_pub,
+                  self.e_motd, self.e_overlay):
+            w.textChanged.connect(self.refresh_hints)
+        self.e_script.textChanged.connect(self.refresh_hints)
+        self.cb_multilib.toggled.connect(self.refresh_hints)
+        self._apply_mode()
         self.refresh_hints()
         self.check_archiso()
+
+    # ---- Modus: Normal / Experte
+    def _mode_changed(self, i):
+        self.expert = i == 1
+        self._apply_mode()
+        save_settings({"isobuilder": {**iso_settings(), "mode": "expert" if self.expert else "normal"}})
+        self.refresh_hints()
+
+    def _apply_mode(self):
+        for w in self.adv:
+            w.setVisible(self.expert)
+        self.mode_hint.setText(tr("Alle Einstellungen sind sichtbar – bis zu eigenen Dateien und Startskript.")
+                               if self.expert else tr("Das Wichtigste auf einen Blick. Für Kernel, Dienste, eigene Dateien … auf „Experte“ wechseln."))
+
+    # ---- Programme suchen
+    def search_packages(self):
+        q = self.e_search.text().strip()
+        if not re.fullmatch(r"[\w .+@:-]{2,60}", q):
+            self.search_status.setText(tr("Bitte mindestens 2 Zeichen (Buchstaben, Ziffern) eingeben."))
+            return
+        self.search_status.setText(tr("Suche …"))
+        self.res_list.clear()
+
+        def done(rc, out, err):
+            self.res_list.clear()
+            rows = self.lib.parse_pacman_search(out) if rc == 0 else []
+            for r in rows:
+                it = QListWidgetItem(self._pkg_icon(r["name"]), f"{r['name']}  {r['version']}\n{r['desc'][:110]}")
+                it.setData(Qt.UserRole, r["name"])
+                self.res_list.addItem(it)
+            self.search_status.setText(tr("{} Treffer – Doppelklick oder „Hinzufügen“.").format(len(rows)) if rows
+                                       else tr("Nichts gefunden."))
+        run_capture_async(["pacman", "-Ss", "--color", "never", "--", q], done, timeout=40)
+
+    def _pkg_icon(self, name):
+        path = self.lib.package_icon_path(name)
+        if path:
+            return QIcon(path)
+        ic = themed_icon(name)
+        return ic if not ic.isNull() else letter_icon(name)
+
+    def add_package(self, name, quiet=False):
+        if not name or name in self.picked or not re.fullmatch(r"[a-z0-9@_+][a-z0-9@._+-]*", name):
+            return
+        self.picked.append(name)
+        it = QListWidgetItem(self._pkg_icon(name), name)
+        it.setData(Qt.UserRole, name)
+        self.picked_list.addItem(it)
+        if not quiet:
+            self.refresh_hints()
+
+    def remove_package(self):
+        it = self.picked_list.currentItem()
+        if it:
+            self.picked.remove(it.data(Qt.UserRole))
+            self.picked_list.takeItem(self.picked_list.row(it))
+            self.refresh_hints()
+
+    def install_logos(self):
+        if not self.app.priv.ensure(self):
+            return
+        run_sequence([{"cmd": ["pacman", "-S", "--needed", "--noconfirm", "archlinux-appstream-data"], "needs_sudo": True,
+                       "label": "pacman -S archlinux-appstream-data"}], self.log,
+                     lambda: ui(lambda: (self.b_logos.setVisible(not os.path.isdir("/usr/share/swcatalog/icons")),
+                                         self.search_status.setText(tr("Logos installiert – Suche erneut starten.")))))
+
+    def pick_overlay(self):
+        d = QFileDialog.getExistingDirectory(self, "Ordner mit eigenen Dateien wählen", self.e_overlay.text() or os.path.expanduser("~"))
+        if d:
+            self.e_overlay.setText(d)
 
     # ---- WLAN-Zeilen
     def add_wifi(self, ssid="", psk="", hidden=False):
@@ -24755,14 +24937,30 @@ class IsoBuilderTab(Page):
         self.refresh_hints()
 
     # ---- Konfiguration
+    EXPERT_DEFAULTS = {"kernel": "linux", "shell": "bash", "compression": "zstd", "uefi_only": False, "multilib": False,
+                       "extra_packages": "", "kernel_args": "", "enable_services": "", "remove_packages": "",
+                       "extra_locales": [], "user_groups": "", "application": "", "publisher": "", "motd": "",
+                       "overlay_dir": "", "firstboot_script": ""}
+
     def collect(self):
+        cfg = self._collect_all()
+        if not self.expert:                       # im Normalmodus gelten die versteckten Expertenwerte nicht
+            cfg.update(self.EXPERT_DEFAULTS)
+        return cfg
+
+    def _collect_all(self):
         return {
             "iso_name": self.e_name.text().strip(), "label": self.e_label.text().strip(),
             "hostname": self.e_host.text().strip(), "locale": self.c_locale.currentText().strip(),
             "keymap": self.c_keymap.currentText().strip(), "timezone": self.c_tz.currentText().strip(),
             "kernel": self.c_kernel.currentData(), "desktop": self.c_desk.currentData(),
             "shell": self.c_shell.currentText(), "compression": self.c_comp.currentData(),
-            "uefi_only": self.cb_uefi.isChecked(),
+            "uefi_only": self.cb_uefi.isChecked(), "multilib": self.cb_multilib.isChecked(),
+            "packages": list(self.picked), "kernel_args": self.e_args.text(), "enable_services": self.e_services.text(),
+            "remove_packages": self.e_remove.text(), "extra_locales": self.e_locales.text().split(),
+            "user_groups": self.e_groups.text(), "application": self.e_app.text(), "publisher": self.e_pub.text(),
+            "motd": self.e_motd.text().replace(" | ", "\n").replace("|", "\n"), "overlay_dir": self.e_overlay.text().strip(),
+            "firstboot_script": self.e_script.toPlainText(),
             "software": [k for k, cb in self.sw_boxes.items() if cb.isChecked()],
             "extra_packages": self.e_extra.text(),
             "username": self.e_user.text().strip(), "password": self.e_pw.text(), "root_password": self.e_rpw.text(),
@@ -24773,8 +24971,11 @@ class IsoBuilderTab(Page):
 
     def save_config(self, cfg):
         """Ohne Passwörter und WLAN-Schlüssel speichern."""
-        keep = {k: v for k, v in cfg.items() if k not in ("password", "root_password")}
+        keep = {**self._collect_all(), **{k: v for k, v in cfg.items() if k not in ("password", "root_password", "wifi")}}
+        for k in ("password", "root_password"):
+            keep.pop(k, None)
         keep["wifi"] = [{"ssid": w["ssid"], "hidden": w["hidden"]} for w in cfg["wifi"]]
+        keep["mode"] = "expert" if self.expert else "normal"
         keep["out"] = self.e_out.text().strip()
         save_settings({"isobuilder": keep})
 

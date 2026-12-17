@@ -130,3 +130,64 @@ def test_hash_password_uses_stdin():
     assert iso.hash_password("pw", run=run) == "$6$x$y"
     assert "pw" not in " ".join(calls[0][0]) and calls[0][1]["input"] == "pw\n"
     assert iso.hash_password("") == ""
+
+
+@pytest.fixture
+def base2(base, tmp_path):
+    import pathlib
+    b = pathlib.Path(base)
+    (b / "syslinux").mkdir()
+    (b / "syslinux/archiso_sys-linux.cfg").write_text("LABEL arch\n    LINUX /x\n    APPEND archisobasedir=%INSTALL_DIR% quiet\n")
+    (b / "efiboot/loader/entries").mkdir(parents=True)
+    (b / "efiboot/loader/entries/01.conf").write_text("title Arch\nlinux /vmlinuz\noptions archisobasedir=%INSTALL_DIR%\n")
+    (b / "pacman.conf").write_text("[options]\n\n#[multilib]\n#Include = /etc/pacman.d/mirrorlist\n")
+    return base
+
+
+def test_expert_options(base2, tmp_path):
+    ov = tmp_path / "ov"
+    (ov / "etc").mkdir(parents=True)
+    (ov / "etc/hello").write_text("hi")
+    (ov / "opt").mkdir()
+    os.symlink("/etc/hello", ov / "opt/link")
+    c = cfg(packages=["vlc", "evil;rm", "git"], remove_packages="linux-firmware", kernel_args="nomodeset quiet",
+            enable_services="sshd.service cups.socket", motd="Willkommen", multilib=True, overlay_dir=str(ov),
+            firstboot_script="#!/bin/sh\necho hallo > /tmp/x", extra_locales=["fr_FR.UTF-8"], user_groups="docker, kvm",
+            username="max", password="x" * 9, application="Mein Stick")
+    n, e = iso.normalize(c)
+    assert not e and n["packages"] == ["vlc", "git"]          # Unsauberes fliegt raus
+    dest = str(tmp_path / "p")
+    iso.build_profile(c, dest, base=base2, hasher=fake_hash)
+    air = dest + "/airootfs"
+    pk = open(dest + "/packages.x86_64").read().split()
+    assert "vlc" in pk and "git" in pk and "linux-firmware" not in pk
+    assert "nomodeset" in open(dest + "/syslinux/archiso_sys-linux.cfg").read()
+    assert open(dest + "/efiboot/loader/entries/01.conf").read().rstrip().endswith("nomodeset quiet")
+    assert os.path.islink(air + "/etc/systemd/system/multi-user.target.wants/cups.socket")
+    assert open(air + "/etc/motd").read() == "Willkommen\n"
+    assert "\n[multilib]\nInclude" in open(dest + "/pacman.conf").read()
+    assert open(air + "/etc/hello").read() == "hi" and os.readlink(air + "/opt/link") == "/etc/hello"
+    sh = open(air + "/usr/local/bin/tuxdex-firstboot.sh").read()
+    assert sh.startswith("#!/usr/bin/env bash\n") and "echo hallo" in sh and stat.S_IMODE(os.stat(air + "/usr/local/bin/tuxdex-firstboot.sh").st_mode) == 0o755
+    assert "fr_FR.UTF-8 UTF-8" in open(air + "/etc/locale.gen").read()
+    assert "docker:x:" in open(air + "/etc/group").read() and "max" in [l for l in open(air + "/etc/group") if l.startswith("kvm")][0]
+    assert 'iso_application="Mein Stick"' in open(dest + "/profiledef.sh").read()
+
+
+def test_expert_validation():
+    _, e = iso.normalize(cfg(kernel_args="quiet $(evil)", enable_services="foo.exe", overlay_dir="/gibt/es/nicht"))
+    assert len(e) == 3
+
+
+def test_parse_pacman_search_and_icons(tmp_path):
+    out = ("extra/vlc 3.0.21-1 [installed]\n    Multi-platform MPEG, VCD/DVD, and DivX player\n"
+           "extra/vlc-plugin-ffmpeg 3.0-1 (vlc-plugins)\n    FFmpeg plugin\n    zweite Zeile\n")
+    r = iso.parse_pacman_search(out)
+    assert [x["name"] for x in r] == ["vlc", "vlc-plugin-ffmpeg"] and r[0]["installed"] and "DivX" in r[0]["desc"]
+    assert r[1]["desc"] == "FFmpeg plugin zweite Zeile"
+    d = tmp_path / "icons/archlinux-arch-extra/64x64"
+    d.mkdir(parents=True)
+    (d / "vlc_vlc.png").write_bytes(b"x")
+    assert iso.package_icon_path("vlc", (str(tmp_path / "icons"),)).endswith("vlc_vlc.png")
+    assert iso.package_icon_path("nope", (str(tmp_path / "icons"),)) is None
+    assert iso.package_icon_path("../x", (str(tmp_path / "icons"),)) is None

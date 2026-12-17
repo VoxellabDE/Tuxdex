@@ -76,6 +76,9 @@ _HOST_RE = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$")
 _PKG_RE = re.compile(r"^[a-z0-9@_+][a-z0-9@._+-]*$")
 _LOCALE_RE = re.compile(r"^[a-z]{2,3}_[A-Z]{2}(\.[A-Za-z0-9-]+)?(@[a-z]+)?$")
 _KEYMAP_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+_UNIT_RE = re.compile(r"^[A-Za-z0-9@._-]+\.(service|socket|timer|target)$")
+_GROUP_RE = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
+_ARG_RE = re.compile(r"^[A-Za-z0-9._:=,/@+-]+$")
 _TZ_RE = re.compile(r"^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+){0,2}$")
 
 
@@ -87,6 +90,10 @@ def default_config():
         "compression": "zstd", "uefi_only": False, "shell": "bash",
         "username": "", "password": "", "root_password": "", "sudo": True, "sudo_nopasswd": False,
         "autologin": False, "ssh": False, "ssh_key": "", "wifi": [],
+        # gesuchte Einzelpakete (Normal und Experte) und Expertenoptionen
+        "packages": [], "extra_locales": [], "user_groups": "", "motd": "", "multilib": False,
+        "kernel_args": "", "enable_services": "", "remove_packages": "", "overlay_dir": "", "firstboot_script": "",
+        "application": "",
     }
 
 
@@ -160,6 +167,29 @@ def normalize(cfg):
         errors.append("SSH-Schlüssel sieht nicht wie eine öffentliche Schlüsselzeile aus (ssh-ed25519 AAAA…).")
         key = ""
     c["ssh_key"] = key.splitlines()[0] if key else ""
+    # --- Einzelpakete und Expertenoptionen
+    c["packages"] = clean_packages(" ".join(c["packages"] or []))
+    c["remove_packages"] = " ".join(clean_packages(c["remove_packages"]))
+    c["extra_locales"] = [x for x in (c["extra_locales"] or []) if _LOCALE_RE.match(str(x))]
+    c["user_groups"] = " ".join(g for g in re.split(r"[\s,]+", str(c["user_groups"] or "")) if _GROUP_RE.match(g))
+    c["multilib"] = bool(c["multilib"])
+    c["application"] = re.sub(r"[\r\n\"$`\\]", "", str(c["application"]))[:80]
+    c["motd"] = str(c["motd"] or "")[:2000]
+    bad_args = [a for a in str(c["kernel_args"] or "").split() if not _ARG_RE.match(a)]
+    if bad_args:
+        errors.append("Kernel-Parameter: nur einfache Parameter wie quiet oder nomodeset erlaubt (nicht: " + bad_args[0][:20] + ").")
+    c["kernel_args"] = " ".join(a for a in str(c["kernel_args"] or "").split() if _ARG_RE.match(a))
+    units = [u for u in re.split(r"[\s,]+", str(c["enable_services"] or "")) if u]
+    bad = [u for u in units if not _UNIT_RE.match(u)]
+    if bad:
+        errors.append("Dienst „" + bad[0][:30] + "“: Name muss auf .service, .socket, .timer oder .target enden.")
+    c["enable_services"] = " ".join(u for u in units if _UNIT_RE.match(u))
+    od = str(c["overlay_dir"] or "").strip()
+    if od and not os.path.isdir(os.path.expanduser(od)):
+        errors.append("Ordner mit eigenen Dateien existiert nicht: " + od[:60])
+        od = ""
+    c["overlay_dir"] = os.path.expanduser(od) if od else ""
+    c["firstboot_script"] = str(c["firstboot_script"] or "")[:20000]
     return c, errors
 
 
@@ -184,6 +214,7 @@ def all_packages(cfg):
     if cfg["ssh"]:
         add(["openssh"])
     add(clean_packages(cfg["extra_packages"]))
+    add(cfg.get("packages", []))
     return pk
 
 
@@ -239,6 +270,14 @@ def hints(cfg, archiso_installed=True, free_gb=None, t=lambda s: s):
         out.append(("info", t("Auto-Anmeldung meldet den Benutzer an der Konsole (tty1) an.")))
     if cfg["sudo_nopasswd"]:
         out.append(("warn", t("sudo ohne Passwort: bequem, aber jeder, der den Stick startet, ist Administrator.")))
+    if cfg.get("firstboot_script", "").strip():
+        out.append(("warn", t("Das eigene Startskript läuft beim Start des Sticks als root – prüfe es genau.")))
+    if cfg.get("overlay_dir"):
+        out.append(("info", t("Dateien aus deinem Ordner landen 1:1 im Abbild (Pfade relativ zu /). Enthält er Schlüssel oder Passwörter, steckt das in der ISO.")))
+    if cfg.get("multilib"):
+        out.append(("info", t("multilib ist aktiv: 32-Bit-Pakete (z. B. Steam) lassen sich auf dem Stick installieren.")))
+    if cfg.get("packages"):
+        out.append(("info", t("{} einzeln gewählte Pakete werden fest in die ISO eingebaut.").format(len(cfg["packages"]))))
     if cfg["uefi_only"]:
         out.append(("warn", t("Nur UEFI: Ältere PCs mit BIOS-Start können den Stick nicht booten.")))
     if cfg["locale"] != "en_US.UTF-8" and not cfg["locale"].startswith("en_US"):
@@ -340,6 +379,85 @@ def _add_group_member(text, group, user):
     return "\n".join(out) + "\n", found
 
 
+def _add_kernel_args(dest, args):
+    """Hängt Kernel-Parameter an alle Bootmenü-Einträge des Profils (syslinux APPEND, systemd-boot options)."""
+    n = 0
+    for root, _d, files in os.walk(dest):
+        for name in files:
+            path = os.path.join(root, name)
+            rel = os.path.relpath(path, dest)
+            if not (rel.startswith("syslinux") and name.endswith(".cfg") or rel.startswith("efiboot") and name.endswith(".conf")
+                    or rel.startswith("grub") and name.endswith(".cfg")):
+                continue
+            try:
+                with open(path, encoding="utf-8") as f:
+                    lines = f.read().split("\n")
+            except (OSError, UnicodeDecodeError):
+                continue
+            changed = False
+            for i, ln in enumerate(lines):
+                st = ln.lstrip()
+                if st.startswith("APPEND ") or st.startswith("options ") or re.match(r"^linux\s+\S+\s+", st):
+                    lines[i] = ln.rstrip() + " " + args
+                    changed = True
+            if changed:
+                _write(path, "\n".join(lines))
+                n += 1
+    return n
+
+
+def copy_overlay(src, air):
+    """Eigene Dateien in das Abbild übernehmen (Pfade relativ zu /). Symlinks bleiben Symlinks, nichts verlässt air."""
+    src = os.path.realpath(src)
+    for root, dirs, files in os.walk(src, followlinks=False):
+        rel = os.path.relpath(root, src)
+        tgt = air if rel == "." else os.path.join(air, rel)
+        os.makedirs(tgt, exist_ok=True)
+        for name in files + [d for d in dirs if os.path.islink(os.path.join(root, d))]:
+            f = os.path.join(root, name)
+            out = os.path.join(tgt, name)
+            if os.path.realpath(os.path.dirname(out)) != os.path.realpath(tgt) or not os.path.realpath(out).startswith(os.path.realpath(air)):
+                continue
+            if os.path.islink(f):
+                if os.path.lexists(out):
+                    os.remove(out)
+                os.symlink(os.readlink(f), out)
+            else:
+                shutil.copy2(f, out)
+
+
+def parse_pacman_search(text, limit=60):
+    """Ausgabe von `pacman -Ss` -> [{repo, name, version, desc, installed}]; die Beschreibung steht eingerückt darunter."""
+    out, cur = [], None
+    for line in (text or "").splitlines():
+        m = re.match(r"^([\w.+-]+)/(\S+)\s+(\S+)(.*)$", line)
+        if m and not line.startswith(" "):
+            cur = {"repo": m.group(1), "name": m.group(2), "version": m.group(3), "desc": "",
+                   "installed": "[installed" in m.group(4)}
+            out.append(cur)
+        elif cur is not None and line.startswith(" "):
+            cur["desc"] = (cur["desc"] + " " + line.strip()).strip()
+        if len(out) >= limit and not line.startswith(" "):
+            break
+    return [r for r in out if _PKG_RE.match(r["name"])][:limit]
+
+
+ICON_DIRS = ("/usr/share/swcatalog/icons", "/usr/share/app-info/icons")
+
+
+def package_icon_path(name, dirs=ICON_DIRS):
+    """Logo eines Pakets aus den AppStream-Daten (Paket archlinux-appstream-data), sonst None."""
+    if not _PKG_RE.match(name or ""):
+        return None
+    import glob
+    for size in ("128x128", "64x64", "48x48"):
+        for base in dirs:
+            hits = sorted(glob.glob(os.path.join(glob.escape(base), "*", size, glob.escape(name) + "_*.png")))
+            if hits:
+                return hits[0]
+    return None
+
+
 def find_base(configs_dir=ARCHISO_CONFIGS):
     """Pfad zum mitgelieferten releng-Profil, sonst None."""
     p = os.path.join(configs_dir, "releng")
@@ -394,6 +512,10 @@ def build_profile(cfg, dest, base=None, hasher=hash_password, now=None):
     have = {ln.strip() for ln in existing if ln.strip() and not ln.startswith("#")}
     add = [p for p in all_packages(cfg) if p not in have]
     kernel = cfg["kernel"]
+    drop = set(cfg["remove_packages"].split())
+    if drop:
+        existing = [ln for ln in existing if ln.strip() not in drop]
+        add = [p for p in add if p not in drop]
     if kernel != "linux" and "linux" in have:
         # Standard-Kernel ersetzen, damit nur der gewählte im Abbild landet
         existing = [ln for ln in existing if ln.strip() != "linux"]
@@ -406,10 +528,14 @@ def build_profile(cfg, dest, base=None, hasher=hash_password, now=None):
     gen = f"{cfg['locale']} {charset.upper() if charset.lower() == 'utf-8' else charset}\n"
     if not cfg["locale"].startswith("en_US"):
         gen += "en_US.UTF-8 UTF-8\n"
+    for extra in cfg["extra_locales"]:
+        line = f"{extra} {extra.split('.', 1)[1].upper() if '.' in extra and extra.split('.', 1)[1].lower() == 'utf-8' else extra.split('.', 1)[1] if '.' in extra else 'UTF-8'}\n"
+        if line not in gen:
+            gen += line
     _write(os.path.join(air, "etc/locale.gen"), gen)
     _write(os.path.join(air, "etc/vconsole.conf"), f"KEYMAP={cfg['keymap']}\n")
     _link(os.path.join(air, "etc/localtime"), f"../usr/share/zoneinfo/{cfg['timezone']}")
-    if not cfg["locale"].startswith("en_US"):
+    if not cfg["locale"].startswith("en_US") or cfg["extra_locales"]:
         _write(os.path.join(air, "etc/systemd/system/tuxdex-locale-gen.service"),
                "[Unit]\nDescription=Generate locales (Tuxdex ISO-Builder)\nBefore=getty.target display-manager.service\n"
                "After=local-fs.target\n\n[Service]\nType=oneshot\nExecStart=/usr/bin/locale-gen\n\n"
@@ -449,11 +575,13 @@ def build_profile(cfg, dest, base=None, hasher=hash_password, now=None):
         group = group.rstrip("\n") + f"\n{u}:x:1000:\n"
         gshadow = gshadow.rstrip("\n") + f"\n{u}:!::\n"
         groups = ["wheel"] if cfg["sudo"] else []
-        groups += ["audio", "video", "storage", "optical"]
+        groups += ["audio", "video", "storage", "optical"] + cfg["user_groups"].split()
         for g in groups:
             group, found = _add_group_member(group, g, u)
             if not found and g == "wheel":
                 group = group.rstrip("\n") + f"\nwheel:x:998:{u}\n"
+            elif not found and g in cfg["user_groups"].split():
+                group = group.rstrip("\n") + f"\n{g}:x:{960 + len(group.splitlines())}:{u}\n"
             gshadow, found = _add_group_member(gshadow, g, u)
             if not found and g == "wheel":
                 gshadow = gshadow.rstrip("\n") + f"\nwheel:!::{u}\n"
@@ -522,6 +650,41 @@ def build_profile(cfg, dest, base=None, hasher=hash_password, now=None):
         perms["/var/lib/iwd"] = "0:0:700"
         perms["/etc/NetworkManager/system-connections"] = "0:0:700"
         notes.append(f"{len(cfg['wifi'])} WLAN-Netz(e) vorgespeichert")
+
+    # --- Expertenoptionen
+    if cfg["multilib"]:
+        pc = os.path.join(dest, "pacman.conf")
+        if os.path.isfile(pc):
+            with open(pc, encoding="utf-8") as f:
+                txt = f.read()
+            txt = re.sub(r"^#\s*\[multilib\]\s*\n#\s*Include", "[multilib]\nInclude", txt, flags=re.M)
+            if "[multilib]" not in txt:
+                txt += "\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n"
+            _write(pc, txt)
+            notes.append("multilib aktiv")
+    if cfg["kernel_args"]:
+        n = _add_kernel_args(dest, cfg["kernel_args"])
+        notes.append(f"Kernel-Parameter in {n} Bootdatei(en)")
+    for unit in cfg["enable_services"].split():
+        _link(os.path.join(wants, unit), f"/usr/lib/systemd/system/{unit}")
+    if cfg["motd"].strip():
+        _write(os.path.join(air, "etc/motd"), cfg["motd"].rstrip("\n") + "\n")
+    if cfg["application"]:
+        pdef = _set_var(pdef, "iso_application", cfg["application"])
+    if cfg["overlay_dir"]:
+        copy_overlay(cfg["overlay_dir"], air)
+        notes.append("eigene Dateien übernommen")
+    if cfg["firstboot_script"].strip():
+        _write(os.path.join(air, "usr/local/bin/tuxdex-firstboot.sh"),
+               "#!/usr/bin/env bash\n" + re.sub(r"^#!.*\n", "", cfg["firstboot_script"].replace("\r\n", "\n")).rstrip("\n")
+               + "\n", 0o755)
+        perms["/usr/local/bin/tuxdex-firstboot.sh"] = "0:0:755"
+        _write(os.path.join(air, "etc/systemd/system/tuxdex-firstboot.service"),
+               "[Unit]\nDescription=Eigenes Startskript (Tuxdex ISO-Builder)\nAfter=network-online.target\n"
+               "Wants=network-online.target\n\n[Service]\nType=oneshot\nExecStart=/usr/local/bin/tuxdex-firstboot.sh\n\n"
+               "[Install]\nWantedBy=multi-user.target\n")
+        _link(os.path.join(wants, "tuxdex-firstboot.service"), "/etc/systemd/system/tuxdex-firstboot.service")
+        notes.append("eigenes Startskript")
 
     # --- Dateirechte anhängen (bash-Syntax: assoziatives Array erweitern)
     pdef = pdef.rstrip("\n") + "\n\n# Tuxdex ISO-Builder\n"

@@ -1493,3 +1493,34 @@ def test_terminal_tab_rename_groups_and_sessions(tx, qapp, tmp_path, monkeypatch
     finally:
         for v in tab.views():
             v.close_session()
+
+
+def test_iso_builder_modes_search_and_packages(tx, qapp, tmp_path, monkeypatch):
+    monkeypatch.setattr(tx, "SETTINGS_FILE", str(tmp_path / "s.json"))
+
+    class App:
+        class priv:
+            @staticmethod
+            def ensure(w):
+                return True
+    out = "extra/vlc 3.0.21-1\n    Media player\nextra/vlc-plugins-all 3.0-1\n    Plugins\n"
+    monkeypatch.setattr(tx, "run_capture_async", lambda args, cb, needs_sudo=False, timeout=60: cb(0, out, ""))
+    tab = tx.IsoBuilderTab(App())
+    tab.e_search.setText("vlc")
+    tab.search_packages()
+    assert tab.res_list.count() == 2 and "Media player" in tab.res_list.item(0).text()
+    tab.add_package(tab.res_list.item(0).data(tx.Qt.UserRole))
+    tab.add_package("vlc")                                              # doppelt ignoriert
+    tab.add_package("evil;rm")                                          # ungültig ignoriert
+    assert tab.picked == ["vlc"] and tab.picked_list.count() == 1
+    tab.e_args.setText("nomodeset")
+    tab.cb_multilib.setChecked(True)
+    assert not tab.expert and tab.collect()["kernel_args"] == "" and tab.collect()["multilib"] is False   # Normal: Expertenwerte ruhen
+    assert tab.collect()["packages"] == ["vlc"]
+    tab._mode_changed(1)
+    assert tab.expert and tab.collect()["kernel_args"] == "nomodeset" and tab.collect()["multilib"] is True
+    tab.save_config(tab.lib.normalize(tab.collect())[0])
+    st = tx.load_settings()["isobuilder"]
+    assert st["mode"] == "expert" and st["packages"] == ["vlc"]
+    tab.remove_package() if tab.picked_list.setCurrentRow(0) is None else None
+    assert tab.picked == []

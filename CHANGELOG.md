@@ -2,6 +2,11 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.29.0
+
+- **ISO builder extended**: new **Normal / Expert** switch. Normal shows the essentials (desktop, programs, user, Wi-Fi); Expert adds kernel, shell, compression, UEFI-only, multilib, **kernel parameters**, **services to enable**, **packages to remove from the base**, extra languages, extra user groups, ISO description/publisher, welcome message, **own files** (a folder copied 1:1 into the image) and an **own startup script**. Values hidden in Normal mode are ignored.
+- **Search and add programs**: search the official Arch repositories, add programs with a double-click – they are built into the ISO. With **logo preview** (needs `archlinux-appstream-data`, one-click install in the panel); letter icon otherwise.
+
 ## 1.28.1
 
 - Console tabs: the **× is now centred** (drawn instead of a text character), a **+ sits right after the last tab**.

@@ -1,6 +1,6 @@
 # Maintainer: PyloGER (Voxellab) <contact@voxellab.de>
 pkgname=tuxdex
-pkgver=1.28.1
+pkgver=1.29.0
 epoch=1
 pkgrel=1
 pkgdesc="Graphical system management for Arch Linux: updates, software, backup, Flatpak permissions, disks, storage, task manager, antivirus, security & Mullvad VPN"
@@ -9,6 +9,7 @@ url="https://github.com/VoxellabDE/Tuxdex"
 license=('GPL-3.0-or-later')
 depends=('python' 'pyside6' 'qt6-svg' 'sudo' 'util-linux' 'iproute2' 'pciutils' 'hwdata' 'pacman-contrib' 'ttf-ibm-plex' 'rsync' 'python-pyte')
 optdepends=(
+    'archlinux-appstream-data: program logos in the ISO builder search'
     'archiso: build custom Arch Linux ISOs (ISO builder module)'
     'paru: update and install AUR packages'
     'yay: update and install AUR packages (alternative to paru)'
@@ -74,10 +75,10 @@ source=(
         tuxdex-256.png
         tuxdex-512.png
         LICENSE)
-sha256sums=('ab55d7dfb123b5919c337c1fa9851323b06e1e1259132e90a7c1d6ff873f403c'
-            'e5a72497f9ce0c9eb3698fb7254a98bbe90fe106aecea1e97dd15016c351c0a8'
+sha256sums=('4f02a5e6ac902d9338db3256c25a27e84084c0cd469685bac7c57470dd9d7b35'
+            '0028499ee3a6b49a45303c393a545eb0129b3c23767202dfe3b11d20c6d40ed0'
             'b31eb0aae1dca06b33924d2f3be5d465b3ceccd5e86d0249770c681915641a08'
-            'b05d226f52720cc70aa43647d2465470d2223edc88e8a606cb540d0cd58cc1d1'
+            'fb0fa5cf2efcf2dc98ed375e3ab99ed60dd4f7fb709b47d4189b1e5b4eeef4a3'
             '2ab317ad8951f834986f7382e9cd13ec88905f79e9fa3c282cf7b94065c4500f'
             '04b76830371e1cbd3c0d14eeb773ec6de356123ee78ec00f38b8bba8e1d5f0ea'
             'd3600ce960ed7e68e49cdfbdcb15bfd9b9b1511286fe65d41d86ca219d815c4d'
@@ -85,22 +86,22 @@ sha256sums=('ab55d7dfb123b5919c337c1fa9851323b06e1e1259132e90a7c1d6ff873f403c'
             '0e3b9b9fd84f69d4e512a27d2eb74b435c41d88c8ccd3871a52e52659c1ddecc'
             'f78cb7f6fe39506f562f866a0c506545196aa292380841b00ba067588b288a7a'
             '3c5369f59e8f88c2cbcb21d18b1e2ee10c8f37adb5ae56670c067c0c83ce742b'
-            '85ce76401de65c3523cdb2ead87099a4d696ba8cbb0f5d35b122673a87eb8ebd'
+            'd65686ecd9d608af2b86822800314b27c6cb461cfaa087b41a471c8e2f618e8f'
             '19bc1276f915a73756bfd428034e4030f42a505631bbd24984051b74c23df383'
             '233cc2a9ccb74514c8b62c81fec6396222a0f24a6b0e5abd8059ed18ba7b7df7'
             '87b2b3c656b2af189e2e1057f7d2fcb047d42deef6b92cd6367d201ecaba79cc'
             '4af75392bb89ce24dffd808c4ef436a97ec73e46f6740eb31672e1afee575f5b'
-            'd2d6afbe5bdc2f11569de50ecafbc43029aabd54ce94f423e28061a2130e97a1'
+            '3e28bb1243021fdb95a437a16be45e0ce063f4fb813123e1077cd5ea1a25f601'
             'bf5961e84607de17d6a8d2ddeb4bc42483a55876877964f52e61afcaef5eec39'
             '0a667d53448a2fa39d2d97c0b34c68bb833f3b11ae66bb009f9b579ca2e27c87'
             'd67b7e784cb01bedbbd46becbf334b06c4c6840867c0b67c946aa6fdf277340b'
             '691889af1e81bb3d885de28962fe6f8f54df6d5f470d0250de34ab526f2dbecb'
-            '92f90bbc6df43bc2f89179ea2e55ea5bd0bd57c7cd07b91ec601eb7d07cf77b8'
+            '414247192cbf14625ed5e13267ee8f0607edf924f4381a9c3fc8015db9f696f8'
             '55e4615da50da20db027d6de9999d7b7636c6d05036000d2c8772a559385f4ed'
             'a3c177424bd4867e7b207e8d94d8da74d539aad10bee5e0a49be6ac4746e7d7e'
             '57602033c8ab01f194c204e3ce36751430232132e50f080c27f8a0ebe594ea11'
             '6cb8ea00431bde89bd8140411fd2d747d758c271aabef83e5715736c5e921b91'
-            '93bc726bb44479db13f9cd29b7514d6f17569fe833207de4434a00aba140ca06'
+            '35d18c211014e89539347954f35408811f2cc2071ddaec233f1269caf4e7959f'
             '80117f84df08de4cfefe9d46ba4f1189c467bf031b6efcc4284969530238906c'
             'a67852adffe5d12ccd2c9eda437962319560b18e12a3f8352b718ec77d6dcc42'
             'ca852a81ba24273fc41c8229b37e46d1e4cd247ee53488538f73d3f54372ec5c'
