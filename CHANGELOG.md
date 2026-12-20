@@ -2,6 +2,11 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.30.0
+
+- **Modules in groups**: sidebar and dashboard are now divided into **System · Software · Hardware & storage · Network & security · Tools** (your module order and alphabetical sorting still apply inside a group; groups without active modules disappear).
+- **Console pinned at the bottom** in every window: button “▲ Console” in the status bar or **Ctrl+J** opens a drag-resizable console without leaving the current module (same themes and animated backgrounds as the Console module; starts only when opened). The Console module stays for sessions with tabs.
+
 ## 1.29.0
 
 - **ISO builder extended**: new **Normal / Expert** switch. Normal shows the essentials (desktop, programs, user, Wi-Fi); Expert adds kernel, shell, compression, UEFI-only, multilib, **kernel parameters**, **services to enable**, **packages to remove from the base**, extra languages, extra user groups, ISO description/publisher, welcome message, **own files** (a folder copied 1:1 into the image) and an **own startup script**. Values hidden in Normal mode are ignored.

@@ -2,6 +2,11 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.30.0
+
+- **Module in Bereichen**: Seitenleiste und Dashboard gliedern sich jetzt in **System · Software · Hardware & Speicher · Netzwerk & Sicherheit · Werkzeuge** (deine Modul-Reihenfolge und die alphabetische Sortierung gelten innerhalb eines Bereichs; Bereiche ohne aktive Module verschwinden).
+- **Konsole unten angepinnt** in jedem Fenster: Knopf „▲ Konsole“ in der Statusleiste oder **Strg+J** öffnet eine in der Höhe ziehbare Konsole, ohne das aktuelle Modul zu verlassen (gleiche Themes und animierte Hintergründe wie im Konsolen-Modul; startet erst beim Öffnen). Das Konsolen-Modul bleibt für Sitzungen mit Tabs.
+
 ## 1.29.0
 
 - **ISO-Builder erweitert**: neuer Schalter **Normal / Experte**. Normal zeigt das Wichtigste (Desktop, Programme, Benutzer, WLAN); Experte ergänzt Kernel, Shell, Kompression, nur UEFI, multilib, **Kernel-Parameter**, **Dienste beim Start**, **Pakete aus der Basis entfernen**, weitere Sprachen, weitere Benutzergruppen, ISO-Beschreibung/Herausgeber, Begrüßungstext, **eigene Dateien** (Ordner wird 1:1 ins Abbild kopiert) und ein **eigenes Startskript**. Im Normalmodus verborgene Werte werden ignoriert.

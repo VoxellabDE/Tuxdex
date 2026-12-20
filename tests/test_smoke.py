@@ -169,8 +169,10 @@ def test_tab_order_follows_settings(tx, qapp, monkeypatch):
     try:
         keys = [m[0] for m in tx.MODULES]
         layout = win._tab_layout
-        shown = [keys[win.tabs.index(layout.itemAt(i).widget())] for i in range(layout.count()) if layout.itemAt(i).widget()]
-        assert shown[:2] == ["backup", "software"] and len(shown) == len(keys)
+        shown = [keys[win.tabs.index(layout.itemAt(i).widget())] for i in range(layout.count())
+                 if layout.itemAt(i).widget() in win.tabs]
+        flat = [k for _g, _n, ks in tx.grouped_order() for k in ks]
+        assert shown == flat and len(shown) == len(keys) and shown[0] == "backup"        # Bereiche, darin die eigene Reihenfolge
         assert win.first_tab_index() == keys.index("backup")
     finally:
         win.close()
@@ -281,8 +283,11 @@ def test_settings_module_order_is_saved_and_applied(tx, qapp, monkeypatch, tmp_p
         assert tx.module_order()[0] == order[-1]
         layout = win._tab_layout
         keys = [m[0] for m in tx.MODULES]
-        first = keys[win.tabs.index(layout.itemAt(0).widget())]
-        assert first == order[-1]                                      # Leiste folgt sofort
+        shown = [keys[win.tabs.index(layout.itemAt(i).widget())] for i in range(layout.count())
+                 if layout.itemAt(i).widget() in win.tabs]
+        assert shown == [k for _g, _n, ks in tx.grouped_order() for k in ks]
+        grp = next(ks for _g, _n, ks in tx.grouped_order() if order[-1] in ks)
+        assert grp[0] == order[-1]                                     # Leiste folgt sofort (ganz vorn in seinem Bereich)
         assert page.mod_list.order()[0] == order[-1]                   # Liste in den Einstellungen auch
     finally:
         win.close()
@@ -304,7 +309,7 @@ def test_dashboard_is_start_menu_and_modules_get_a_sidebar(tx, qapp, monkeypatch
         assert win.stack.currentWidget() is win.dash                      # Start im Dashboard
         assert win.sidebar.isHidden() and win.b_back.isHidden()           # dort gibt es keine Seitenleiste
         order = list(win.dash.tiles)
-        assert order[:2] == ["backup", "software"]                        # Reihenfolge gilt auch für die Kacheln
+        assert order == [k for _g, _n, ks in tx.grouped_order() for k in ks if tx.module_enabled(k)]   # Bereiche + Reihenfolge
         assert set(order) == {k for k in keys if tx.module_enabled(k)}
         assert all(t.icon.pixmap() and not t.icon.pixmap().isNull() for t in win.dash.tiles.values())
 
@@ -1123,8 +1128,9 @@ def test_module_sort_alphabetical_or_custom(tx, qapp, monkeypatch, tmp_path):
         assert tx.load_settings()["module_sort"] == "alpha" and not sp.mod_list.isEnabled()
         keys = [m[0] for m in tx.MODULES]
         shown = [keys[win.tabs.index(win._tab_layout.itemAt(i).widget())] for i in range(win._tab_layout.count())
-                 if win._tab_layout.itemAt(i).widget()]
-        assert shown == tx.module_order() and list(win.dash.tiles) == [k for k in tx.module_order() if tx.module_enabled(k)]
+                 if win._tab_layout.itemAt(i).widget() in win.tabs]
+        flat = [k for _g, _n, ks in tx.grouped_order() for k in ks]
+        assert shown == flat and list(win.dash.tiles) == [k for k in flat if tx.module_enabled(k)]
         sp.sort_seg.btns[0].click()                                              # zurück zu „Eigene Reihenfolge“
         _pump(qapp, 0.1)
         assert tx.module_order()[:2] == ["backup", "software"] and sp.mod_list.isEnabled()
@@ -1524,3 +1530,29 @@ def test_iso_builder_modes_search_and_packages(tx, qapp, tmp_path, monkeypatch):
     assert st["mode"] == "expert" and st["packages"] == ["vlc"]
     tab.remove_package() if tab.picked_list.setCurrentRow(0) is None else None
     assert tab.picked == []
+
+
+def test_console_dock_toggles_and_runs_a_shell(tx, qapp, tmp_path, monkeypatch):
+    pytest.importorskip("pyte")
+    monkeypatch.setattr(tx, "SETTINGS_FILE", str(tmp_path / "s.json"))
+    win = tx.MainWindow()
+    try:
+        assert win.console_dock.isHidden() and win.console_dock.view is None            # kostet beim Start nichts
+        win.toggle_console()
+        assert not win.console_dock.isHidden() and win.b_console.isChecked()
+        v = win.console_dock.view
+        v.session.write(b"echo dockhallo\n")
+        for _ in range(40):
+            _pump(qapp, 0.05)
+            if "dockhallo" in v.text().replace("echo dockhallo", ""):
+                break
+        assert "dockhallo" in v.text()
+        win.console_dock.restart()
+        assert win.console_dock.view is not v
+        win.toggle_console()
+        assert win.console_dock.isHidden() and not win.b_console.isChecked()
+        assert [g for g, _n, _k in tx.grouped_order()][0] == "system" and set(win.group_heads) >= {"system", "tools"}
+    finally:
+        win.console_dock.shutdown()
+        win.deleteLater()
+        _pump(qapp, 0.1)

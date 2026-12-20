@@ -989,3 +989,12 @@ def test_update_panel_save_keeps_changes_from_other_pages(tx, tmp_path, monkeypa
     tx.UpdatePanel._save(panel)
     st = tx.load_settings()
     assert st["repo"] == "x/y" and st["update_sources"]["aur"] is False   # Auswahl bleibt erhalten
+
+
+def test_module_groups_cover_every_module_once(tx):
+    keys = [m[0] for m in tx.MODULES]
+    grouped = [k for _g, _n, ks in tx.MODULE_GROUPS for k in ks]
+    assert sorted(grouped) == sorted(keys) and len(grouped) == len(set(grouped))       # jedes Modul genau einmal
+    got = tx.grouped_order(["backup", "update", "network"])
+    assert [g for g, _n, _k in got] == ["system", "net"] and got[0][2] == ["backup", "update"]   # Reihenfolge bleibt im Bereich
+    assert tx.grouped_order(["update", "neues_modul"])[-1] == ("other", "Weitere", ["neues_modul"])

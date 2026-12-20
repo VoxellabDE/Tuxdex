@@ -220,13 +220,14 @@ def _show_fatal_error(title, message):
 try:
     from PySide6.QtCore import QObject, Qt, Signal, Slot, QTimer, QSize, QRectF, QEvent, QPoint, QPointF
     from PySide6.QtGui import (QColor, QFont, QFontDatabase, QPainter, QPainterPath, QPen, QTextCharFormat,
-                               QTextCursor, QIcon, QPixmap, QPalette, QFontMetricsF, QCursor, QRadialGradient)
+                               QTextCursor, QIcon, QPixmap, QPalette, QFontMetricsF, QCursor, QRadialGradient,
+                               QShortcut, QKeySequence)
     from PySide6.QtWidgets import (
         QApplication, QWidget, QFrame, QLabel, QPushButton, QHBoxLayout, QVBoxLayout,
         QGridLayout, QStackedWidget, QPlainTextEdit, QLineEdit, QCheckBox, QComboBox,
         QListWidget, QListWidgetItem, QAbstractItemView, QHeaderView, QTableWidget, QTableWidgetItem,
         QTreeWidget, QTreeWidgetItem, QLayout,
-        QSlider, QDialog, QMessageBox, QScrollArea, QSizePolicy, QFileDialog, QRadioButton, QButtonGroup, QTabWidget, QSpinBox, QFontComboBox, QTabBar, QToolButton,
+        QSlider, QDialog, QMessageBox, QScrollArea, QSizePolicy, QFileDialog, QRadioButton, QButtonGroup, QTabWidget, QSpinBox, QFontComboBox, QTabBar, QToolButton, QSplitter,
     )
 except Exception as e:
     log_caught("Modul")
@@ -718,6 +719,28 @@ def module_order(settings=None):
     return order + [k for k in known if k not in order]
 
 
+# Module in Bereichen: gliedert Seitenleiste und Dashboard. Neue Module ohne Eintrag landen unter „Weitere“.
+MODULE_GROUPS = (
+    ("system", "System", ("update", "setup", "kernel", "restore", "backup", "swap", "tasks", "diagnose")),
+    ("software", "Software", ("software", "flatpak", "windows")),
+    ("hardware", "Hardware & Speicher", ("drivers", "printer", "fans", "disks", "storage", "flash")),
+    ("net", "Netzwerk & Sicherheit", ("network", "security", "antivirus", "users")),
+    ("tools", "Werkzeuge", ("terminal", "isobuilder")),
+)
+
+
+def grouped_order(order=None):
+    """[(Bereich-Schlüssel, Name, [Modulschlüssel …])] – Bereiche in fester Reihenfolge, darin die gewählte Modul-Reihenfolge.
+    Leere Bereiche entfallen; Module ohne Bereich kommen unter „Weitere“."""
+    order = module_order() if order is None else order
+    known = {k for _g, _n, ks in MODULE_GROUPS for k in ks}
+    out = [(g, n, [k for k in order if k in ks]) for g, n, ks in MODULE_GROUPS]
+    rest = [k for k in order if k not in known]
+    if rest:
+        out.append(("other", "Weitere", rest))
+    return [x for x in out if x[2]]
+
+
 def reordered(order, key, gap):
     """`order` mit `key` in die Lücke `gap` verschoben (0 = ganz vorn, len(order) = ganz hinten; gezählt in der
     alten Liste, wie beim Ziehen: Lücke i liegt vor dem Eintrag i)."""
@@ -748,7 +771,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.29.0"
+APP_VERSION = "1.30.0"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -929,6 +952,7 @@ QToolTip { background: $bg2; color: $ink; border: 1px solid $line; padding: 4px 
 /* Typografie */
 #PageTitle { font-size: 15pt; font-weight: 600; }
 #Muted { color: $muted; }
+#SideGroup { color: $muted; font-size: 10px; font-weight: 700; letter-spacing: 1px; background: transparent; }
 #Small { color: $muted; font-size: 9pt; }
 #Error { color: $danger; }
 #FieldLabel { color: $muted; font-size: 8pt; font-weight: 600; }
@@ -22373,9 +22397,13 @@ class DashboardPage(Page):
             t.hide()
             t.deleteLater()
         self.tiles = {}
+        self.group_of = {}
+        for gkey, gname, gkeys in grouped_order():
+            for k in gkeys:
+                self.group_of[k] = (gkey, gname)
         info = {m[0]: m for m in MODULES}
         keys = [m[0] for m in MODULES]
-        for key in module_order():
+        for key in [k for _g, _n, ks in grouped_order() for k in ks]:
             if not module_enabled(key):
                 continue
             _k, label, color = info[key]
@@ -22397,6 +22425,8 @@ class DashboardPage(Page):
     def _clear_rows(self):
         while self.rows_box.count():
             item = self.rows_box.takeAt(0)
+            if item.widget() is not None:
+                continue
             lay = item.layout()
             if lay is not None:
                 while lay.count():
@@ -22406,16 +22436,28 @@ class DashboardPage(Page):
     def _relayout(self):
         self._clear_rows()
         cols = self.columns()
-        tiles = list(self.tiles.values())
-        for i in range(0, len(tiles), cols):
-            row = QHBoxLayout()
-            row.setSpacing(self.GAP)
-            row.addStretch(1)
-            for tile in tiles[i:i + cols]:
-                row.addWidget(tile)
-                tile.show()
-            row.addStretch(1)
-            self.rows_box.addLayout(row)
+        for lab in getattr(self, "group_labels", []):
+            lab.hide()
+            lab.deleteLater()
+        self.group_labels = []
+        groups = {}
+        for key, tile in self.tiles.items():
+            groups.setdefault(self.group_of.get(key, ("other", "Weitere")), []).append(tile)
+        for (_gk, gname), tiles in groups.items():
+            head = Label(tr(gname).upper(), "SideGroup")
+            head.setAlignment(Qt.AlignCenter)
+            head.setContentsMargins(0, 8, 0, 0)
+            self.group_labels.append(head)
+            self.rows_box.addWidget(head)
+            for i in range(0, len(tiles), cols):
+                row = QHBoxLayout()
+                row.setSpacing(self.GAP)
+                row.addStretch(1)
+                for tile in tiles[i:i + cols]:
+                    row.addWidget(tile)
+                    tile.show()
+                row.addStretch(1)
+                self.rows_box.addLayout(row)
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
@@ -25362,6 +25404,9 @@ class TerminalTab(Page):
         cfg = term_config()
         for v in self.views():
             v.apply_config(cfg)
+        dock = getattr(self.app, "console_dock", None)
+        if dock is not None:
+            dock.apply_config()
         self._style_tabs()
 
     def _style_tabs(self):
@@ -25460,6 +25505,72 @@ class TerminalTab(Page):
                           timeout=300)
 
 
+class ConsoleDock(QFrame):
+    """Konsole, unten in jedem Fenster angepinnt (Strg+J): kurz etwas eintippen, ohne das Modul zu verlassen."""
+
+    def __init__(self, on_hide):
+        super().__init__()
+        self.setObjectName("ConsoleDock")
+        self.on_hide = on_hide
+        self.view = None
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(10, 6, 10, 10)
+        lay.setSpacing(6)
+        head = QHBoxLayout()
+        head.setSpacing(8)
+        head.addWidget(Label("Konsole".upper(), "SideGroup"))
+        head.addStretch(1)
+        head.addWidget(Button("Neu starten", "ghost", self.restart, "Frische Shell starten"))
+        close = TermTabButton("close")
+        close.setToolTip(tr("Ausblenden") + " (Strg+J)")
+        close.clicked.connect(on_hide)
+        head.addWidget(close)
+        lay.addLayout(head)
+        self.holder = QVBoxLayout()
+        lay.addLayout(self.holder, 1)
+
+    def ensure_view(self):
+        if self.view is not None:
+            return
+        if _pyte() is None:
+            self.view = Label("Für die Konsole fehlt das Paket python-pyte – unter Konsole lässt es sich installieren.", "Muted", wrap=True)
+            self.holder.addWidget(self.view)
+            return
+        self.view = TerminalView(term_config())
+        self.view.exited.connect(self._ended)
+        self.holder.addWidget(self.view)
+
+    def _ended(self):
+        self.drop_view()
+        self.on_hide()
+
+    def drop_view(self):
+        v, self.view = self.view, None
+        if v is not None:
+            if isinstance(v, TerminalView):
+                v.close_session()
+            v.setParent(None)
+            v.deleteLater()
+
+    def restart(self):
+        self.drop_view()
+        self.ensure_view()
+        if isinstance(self.view, TerminalView):
+            self.view.setFocus()
+
+    def focus_input(self):
+        self.ensure_view()
+        if isinstance(self.view, TerminalView):
+            self.view.setFocus()
+
+    def apply_config(self):
+        if isinstance(self.view, TerminalView):
+            self.view.apply_config(term_config())
+
+    def shutdown(self):
+        self.drop_view()
+
+
 class MainWindow(QWidget):
     def __init__(self):
         super().__init__()
@@ -25538,7 +25649,20 @@ class MainWindow(QWidget):
         body.setSpacing(0)
         body.addWidget(side)
         body.addWidget(self.stack, 1)
-        root.addLayout(body, 1)
+        top_part = QWidget()
+        top_part.setLayout(body)
+        self.console_dock = ConsoleDock(lambda: self.toggle_console(False))
+        self.console_dock.hide()
+        self.split = QSplitter(Qt.Vertical)
+        self.split.setChildrenCollapsible(False)
+        self.split.setHandleWidth(5)
+        self.split.addWidget(top_part)
+        self.split.addWidget(self.console_dock)
+        self.split.setStretchFactor(0, 1)
+        self.split.setStretchFactor(1, 0)
+        root.addWidget(self.split, 1)
+        QShortcut(QKeySequence("Ctrl+J"), self, activated=self.toggle_console)
+        QApplication.instance().aboutToQuit.connect(self.console_dock.shutdown)
 
         # Statusleiste
         sb = QFrame()
@@ -25555,6 +25679,9 @@ class MainWindow(QWidget):
         self.gear.setCheckable(True)
         self.gear.clicked.connect(self.open_settings)
         sl.addWidget(self.gear)
+        self.b_console = Button("▲ Konsole", "ghost", self.toggle_console, "Konsole unten ein- und ausblenden (Strg+J)")
+        self.b_console.setCheckable(True)
+        sl.addWidget(self.b_console)
         sl.addSpacing(8)
         self.b_back = Button("←  Zurück", "ghost", self._back_clicked, "Zurück zum Dashboard")
         self.b_back.hide()                                  # bleibt aus: der Home-Knopf der Seitenleiste ersetzt ihn
@@ -25763,6 +25890,18 @@ class MainWindow(QWidget):
         else:
             self.upd_hint.hide()
 
+    def toggle_console(self, show=None):
+        """Konsole unten anzeigen oder verstecken (ohne Argument: umschalten)."""
+        want = self.console_dock.isHidden() if show is None else bool(show)
+        self.console_dock.setVisible(want)
+        self.b_console.setChecked(want)
+        self.b_console.setText(("▼ " if want else "▲ ") + tr("Konsole"))
+        if want:
+            self.console_dock.ensure_view()
+            h = max(self.height(), 600)
+            self.split.setSizes([h - 280, 280])
+            QTimer.singleShot(0, self.console_dock.focus_input)
+
     def closeEvent(self, e):
         """Beim Schließen laufende Scans/Backups/Befehle nicht als Waisen zurücklassen."""
         busy = running_children()
@@ -25842,6 +25981,7 @@ class MainWindow(QWidget):
         else:
             new.select(last)
         QApplication.instance()._tuxdex_window = new      # Referenz halten, sonst räumt Python das Fenster ab
+        self.console_dock.shutdown()
         self.hide()
         self.deleteLater()
         return True
@@ -25908,11 +26048,28 @@ class MainWindow(QWidget):
         while tb.count():
             tb.takeAt(0)
         keys = [m[0] for m in MODULES]
-        for key in module_order():
-            tb.addWidget(self.tabs[keys.index(key)])
+        for lab in getattr(self, "group_heads", {}).values():
+            lab.hide()
+            lab.deleteLater()
+        self.group_heads = {}
+        for gkey, gname, gkeys in grouped_order():
+            head = Label(tr(gname).upper(), "SideGroup")
+            head.setContentsMargins(10, 10, 0, 2)
+            tb.addWidget(head)
+            self.group_heads[gkey] = head
+            for key in gkeys:
+                tb.addWidget(self.tabs[keys.index(key)])
         tb.addStretch(1)
+        self._update_group_heads()
         if hasattr(self, "dash"):
             self.dash.rebuild()
+
+    def _update_group_heads(self):
+        """Bereichsüberschrift nur zeigen, wenn mindestens ein Modul des Bereichs aktiv ist."""
+        for gkey, _n, gkeys in grouped_order():
+            head = self.group_heads.get(gkey)
+            if head is not None:
+                head.setVisible(any(module_enabled(k) for k in gkeys))
 
     def first_tab_index(self):
         """Index (in MODULES) des ersten sichtbaren Tabs der Leiste – dort startet Tuxdex."""
@@ -25929,6 +26086,7 @@ class MainWindow(QWidget):
         save_settings(st, force=("modules",))
         i = [m[0] for m in MODULES].index(key)
         self.tabs[i].setVisible(bool(on))
+        self._update_group_heads()
         if hasattr(self, "dash"):
             self.dash.rebuild()
         if not on and self._last_tab == i:
@@ -25939,6 +26097,7 @@ class MainWindow(QWidget):
         save_settings({"modules": dict(mods), "profile": profile, "setup_done": True}, force=("modules",))
         for i, (key, _l, _c) in enumerate(MODULES):
             self.tabs[i].setVisible(module_enabled(key))
+        self._update_group_heads()
         self.dash.rebuild()
         if not module_enabled(MODULES[self._last_tab][0]):
             self._last_tab = self.first_tab_index()

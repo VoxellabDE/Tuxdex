@@ -8,6 +8,14 @@ Pflege: python3 tools/i18n_extract.py zeigt fehlende und überflüssige Einträg
 
 EN = {
     'ja': 'yes',
+    'Für die Konsole fehlt das Paket python-pyte – unter Konsole lässt es sich installieren.': 'The console needs the package python-pyte – it can be installed under Console.',
+    'Konsole unten ein- und ausblenden (Strg+J)': 'Show or hide the console at the bottom (Ctrl+J)',
+    'Ausblenden': 'Hide',
+    'Frische Shell starten': 'Start a fresh shell',
+    'Weitere': 'More',
+    'Netzwerk & Sicherheit': 'Network & security',
+    'Hardware & Speicher': 'Hardware & storage',
+    'Software': 'Software',
     'Kernel-Parameter: nur einfache Parameter wie quiet oder nomodeset erlaubt (nicht: ': 'Kernel parameters: only simple ones like quiet or nomodeset allowed (not: ',
     '{} einzeln gewählte Pakete werden fest in die ISO eingebaut.': '{} individually chosen packages are built into the ISO.',
     'multilib ist aktiv: 32-Bit-Pakete (z. B. Steam) lassen sich auf dem Stick installieren.': 'multilib is on: 32-bit packages (e.g. Steam) can be installed on the stick.',
