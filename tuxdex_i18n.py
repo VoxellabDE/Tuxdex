@@ -8,6 +8,7 @@ Pflege: python3 tools/i18n_extract.py zeigt fehlende und überflüssige Einträg
 
 EN = {
     'ja': 'yes',
+    'Maximieren / wiederherstellen (Strg+Umschalt+J) – die Höhe lässt sich auch am oberen Rand ziehen': 'Maximise / restore (Ctrl+Shift+J) – you can also drag the top edge to resize',
     'Für die Konsole fehlt das Paket python-pyte – unter Konsole lässt es sich installieren.': 'The console needs the package python-pyte – it can be installed under Console.',
     'Konsole unten ein- und ausblenden (Strg+J)': 'Show or hide the console at the bottom (Ctrl+J)',
     'Ausblenden': 'Hide',

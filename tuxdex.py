@@ -771,7 +771,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.30.0"
+APP_VERSION = "1.30.1"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -952,6 +952,8 @@ QToolTip { background: $bg2; color: $ink; border: 1px solid $line; padding: 4px 
 /* Typografie */
 #PageTitle { font-size: 15pt; font-weight: 600; }
 #Muted { color: $muted; }
+QSplitter::handle:vertical { background: $line; margin: 0 40%; border-radius: 2px; }
+QSplitter::handle:vertical:hover { background: $accent; }
 #SideGroup { color: $muted; font-size: 10px; font-weight: 700; letter-spacing: 1px; background: transparent; }
 #Small { color: $muted; font-size: 9pt; }
 #Error { color: $danger; }
@@ -25508,7 +25510,7 @@ class TerminalTab(Page):
 class ConsoleDock(QFrame):
     """Konsole, unten in jedem Fenster angepinnt (Strg+J): kurz etwas eintippen, ohne das Modul zu verlassen."""
 
-    def __init__(self, on_hide):
+    def __init__(self, on_hide, on_maximize=None):
         super().__init__()
         self.setObjectName("ConsoleDock")
         self.on_hide = on_hide
@@ -25521,6 +25523,9 @@ class ConsoleDock(QFrame):
         head.addWidget(Label("Konsole".upper(), "SideGroup"))
         head.addStretch(1)
         head.addWidget(Button("Neu starten", "ghost", self.restart, "Frische Shell starten"))
+        self.b_max = Button("⤢", "ghost", on_maximize, "Maximieren / wiederherstellen (Strg+Umschalt+J) – die Höhe lässt sich auch am oberen Rand ziehen")
+        self.b_max.setFixedWidth(40)
+        head.addWidget(self.b_max)
         close = TermTabButton("close")
         close.setToolTip(tr("Ausblenden") + " (Strg+J)")
         close.clicked.connect(on_hide)
@@ -25651,7 +25656,8 @@ class MainWindow(QWidget):
         body.addWidget(self.stack, 1)
         top_part = QWidget()
         top_part.setLayout(body)
-        self.console_dock = ConsoleDock(lambda: self.toggle_console(False))
+        self.console_dock = ConsoleDock(lambda: self.toggle_console(False), self.maximize_console)
+        self._dock_max = False
         self.console_dock.hide()
         self.split = QSplitter(Qt.Vertical)
         self.split.setChildrenCollapsible(False)
@@ -25662,6 +25668,8 @@ class MainWindow(QWidget):
         self.split.setStretchFactor(1, 0)
         root.addWidget(self.split, 1)
         QShortcut(QKeySequence("Ctrl+J"), self, activated=self.toggle_console)
+        QShortcut(QKeySequence("Ctrl+Shift+J"), self, activated=self.maximize_console)
+        self.split.splitterMoved.connect(self._dock_moved)
         QApplication.instance().aboutToQuit.connect(self.console_dock.shutdown)
 
         # Statusleiste
@@ -25898,9 +25906,33 @@ class MainWindow(QWidget):
         self.b_console.setText(("▼ " if want else "▲ ") + tr("Konsole"))
         if want:
             self.console_dock.ensure_view()
+            self._dock_max = False
             h = max(self.height(), 600)
-            self.split.setSizes([h - 280, 280])
+            dh = int(load_settings().get("console_dock_h", 280))
+            dh = max(120, min(h - 160, dh))
+            self.split.setSizes([h - dh, dh])
             QTimer.singleShot(0, self.console_dock.focus_input)
+
+    def maximize_console(self):
+        """Konsole über (fast) das ganze Fenster ziehen und wieder zurück."""
+        if self.console_dock.isHidden():
+            self.toggle_console(True)
+        h = max(self.height(), 600)
+        if self._dock_max:
+            dh = max(120, min(h - 160, int(load_settings().get("console_dock_h", 280))))
+            self.split.setSizes([h - dh, dh])
+        else:
+            self.split.setSizes([140, h - 140])
+        self._dock_max = not self._dock_max
+        self.console_dock.b_max.setText("⤡" if self._dock_max else "⤢")
+
+    def _dock_moved(self, *_):
+        """Höhe merken, wenn der Nutzer am Rand zieht (nicht bei Maximieren)."""
+        if self.console_dock.isHidden() or self._dock_max:
+            return
+        sizes = self.split.sizes()
+        if len(sizes) == 2 and sizes[1] > 80:
+            save_settings({"console_dock_h": int(sizes[1])})
 
     def closeEvent(self, e):
         """Beim Schließen laufende Scans/Backups/Befehle nicht als Waisen zurücklassen."""

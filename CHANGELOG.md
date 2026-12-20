@@ -2,6 +2,10 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.30.1
+
+- Pinned console: **maximise / restore** button (⤢, or Ctrl+Shift+J), a clearly visible **drag handle** at the top edge, and the chosen height is remembered.
+
 ## 1.30.0
 
 - **Modules in groups**: sidebar and dashboard are now divided into **System · Software · Hardware & storage · Network & security · Tools** (your module order and alphabetical sorting still apply inside a group; groups without active modules disappear).

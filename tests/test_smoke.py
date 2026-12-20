@@ -1547,6 +1547,13 @@ def test_console_dock_toggles_and_runs_a_shell(tx, qapp, tmp_path, monkeypatch):
             if "dockhallo" in v.text().replace("echo dockhallo", ""):
                 break
         assert "dockhallo" in v.text()
+        win.resize(1000, 800)
+        win.show()
+        _pump(qapp, 0.3)
+        win.maximize_console()                                                  # Maximieren und zurück
+        assert win._dock_max and win.split.sizes()[1] > win.split.sizes()[0]
+        win.maximize_console()
+        assert not win._dock_max and win.split.sizes()[1] < win.split.sizes()[0]
         win.console_dock.restart()
         assert win.console_dock.view is not v
         win.toggle_console()

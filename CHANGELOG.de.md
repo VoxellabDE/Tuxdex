@@ -2,6 +2,10 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.30.1
+
+- Angepinnte Konsole: Knopf **Maximieren / Wiederherstellen** (⤢ oder Strg+Umschalt+J), gut sichtbarer **Ziehgriff** am oberen Rand; die gewählte Höhe wird gemerkt.
+
 ## 1.30.0
 
 - **Module in Bereichen**: Seitenleiste und Dashboard gliedern sich jetzt in **System · Software · Hardware & Speicher · Netzwerk & Sicherheit · Werkzeuge** (deine Modul-Reihenfolge und die alphabetische Sortierung gelten innerhalb eines Bereichs; Bereiche ohne aktive Module verschwinden).
