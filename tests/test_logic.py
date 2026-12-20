@@ -1011,3 +1011,9 @@ def test_dash_pack_and_config(tx):
     assert [w["type"] for w in cfg["widgets"]] == ["clock", "command"] and cfg["widgets"][0]["w"] == 12
     assert len(cfg["widgets"][1]["label"]) == 24 and "\n" not in cfg["widgets"][1]["command"]
     assert tx.dash_config({})["widgets"] == [] and tx.dash_config({"dash": "x"})["cols"] == 6
+
+
+def test_expert_profile_enables_modules_added_later(tx):
+    assert tx.module_enabled("gaming", {"profile": "expert"}) and tx.module_enabled("tuning", {"profile": "expert", "modules": {}})
+    assert not tx.module_enabled("gaming", {"profile": "expert", "modules": {"gaming": False}})      # ausdrückliche Wahl bleibt
+    assert not tx.module_enabled("gaming", {"profile": "normal"}) and not tx.module_enabled("gaming", {})

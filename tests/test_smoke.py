@@ -1122,10 +1122,12 @@ def test_module_sort_alphabetical_or_custom(tx, qapp, monkeypatch, tmp_path):
         win.show()
         _pump(qapp, 0.3)
         sp = win.settings_page
-        assert sp.mod_list.isEnabled()
+        grips = sp.mod_list.findChildren(tx.ModuleGrip)
+        assert grips and all(g.isEnabled() for g in grips)
         sp.sort_seg.btns[1].click()                                              # Alphabetisch
         _pump(qapp, 0.1)
-        assert tx.load_settings()["module_sort"] == "alpha" and not sp.mod_list.isEnabled()
+        assert tx.load_settings()["module_sort"] == "alpha" and not any(g.isEnabled() for g in grips)
+        assert all(b.isEnabled() for b in sp.mod_buttons.values())                  # Hinzufügen/Entfernen geht auch alphabetisch
         keys = [m[0] for m in tx.MODULES]
         shown = [keys[win.tabs.index(win._tab_layout.itemAt(i).widget())] for i in range(win._tab_layout.count())
                  if win._tab_layout.itemAt(i).widget() in win.tabs]
@@ -1133,7 +1135,7 @@ def test_module_sort_alphabetical_or_custom(tx, qapp, monkeypatch, tmp_path):
         assert shown == flat and list(win.dash.tiles) == [k for k in flat if tx.module_enabled(k)]
         sp.sort_seg.btns[0].click()                                              # zurück zu „Eigene Reihenfolge“
         _pump(qapp, 0.1)
-        assert tx.module_order()[:2] == ["backup", "software"] and sp.mod_list.isEnabled()
+        assert tx.module_order()[:2] == ["backup", "software"] and all(g.isEnabled() for g in grips)
     finally:
         win.close()
         win.deleteLater()

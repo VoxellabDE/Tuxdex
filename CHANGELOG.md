@@ -2,6 +2,11 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.33.1
+
+- Fix: Settings → Modules: with **alphabetical sorting** the whole list was greyed out, so **Add / Remove** did nothing. Now only dragging is locked; the buttons always work.
+- **Expert profile = everything on**: modules added in later versions (Gaming, Tuning, ISO builder, Console …) are switched on automatically for the Expert profile; an explicit choice per module still wins.
+
 ## 1.33.0
 
 - New: **Tuning** module (under Hardware, off by default; for advanced users) for **AMD, Intel and NVIDIA**: CPU **governor, energy preference (EPP), boost/turbo, maximum clock and sustained power limit** (RAPL), AMD GPU **performance level, power cap and – where the kernel enables it – maximum GPU/memory clock**, Intel GPU **maximum clock**, NVIDIA **power limit**. Live temperatures, a mandatory risk confirmation, **Reset** to the values from the first opening.

@@ -2,6 +2,11 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.33.1
+
+- Fix: Einstellungen → Module: bei **alphabetischer Sortierung** war die ganze Liste ausgegraut, **Hinzufügen / Entfernen** ging deshalb nicht. Jetzt ist nur das Ziehen gesperrt, die Knöpfe funktionieren immer.
+- **Profil Experte = alles an**: Module, die in späteren Versionen dazukommen (Gaming, Tuning, ISO-Builder, Konsole …), sind für das Profil Experte automatisch eingeschaltet; eine ausdrückliche Wahl pro Modul gilt weiter.
+
 ## 1.33.0
 
 - Neu: Modul **Tuning** (unter Hardware, standardmäßig aus; für Fortgeschrittene) für **AMD, Intel und NVIDIA**: CPU **Governor, Energie-Vorgabe (EPP), Boost/Turbo, Höchsttakt und dauerhafte Leistungsgrenze** (RAPL), AMD-Grafik **Leistungsstufe, Leistungsgrenze und – wo der Kernel es freigibt – maximaler GPU-/Speichertakt**, Intel-Grafik **Höchsttakt**, NVIDIA **Leistungsgrenze**. Live-Temperaturen, verpflichtende Risiko-Bestätigung, **Zurücksetzen** auf die Werte vom ersten Öffnen.

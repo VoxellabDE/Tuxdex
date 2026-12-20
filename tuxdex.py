@@ -770,14 +770,19 @@ def moved(order, key, step):
 def module_enabled(key, settings=None):
     if key in MODULES_CORE:
         return True
-    mods = (settings if settings is not None else load_settings()).get("modules", {})
-    return bool(mods.get(key, key not in MODULES_OFF_BY_DEFAULT))
+    st = settings if settings is not None else load_settings()
+    mods = st.get("modules", {})
+    if key in mods:
+        return bool(mods[key])
+    if st.get("profile") == "expert":                  # Experte: alles an – auch Module, die erst später dazukommen
+        return True
+    return key not in MODULES_OFF_BY_DEFAULT
 
 
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.33.0"
+APP_VERSION = "1.33.1"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -23821,7 +23826,8 @@ class SettingsPage(Page):
 
     def _paint_sort(self, alpha):
         """Bei alphabetischer Sortierung lässt sich die eigene Reihenfolge nicht ändern (sie bleibt gespeichert)."""
-        self.mod_list.setEnabled(not alpha)
+        for grip in self.mod_list.findChildren(ModuleGrip):          # nur das Ziehen ist gesperrt – Hinzufügen/Entfernen bleibt
+            grip.setEnabled(not alpha)
         self.reset_btn.setEnabled(not alpha)
         self.mod_list.setToolTip(tr("Alphabetisch sortiert – für eine eigene Reihenfolge oben „Eigene Reihenfolge“ wählen.")
                                  if alpha else "")
