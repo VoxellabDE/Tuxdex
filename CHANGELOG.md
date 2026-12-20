@@ -2,6 +2,11 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.31.0
+
+- New: **Gaming** module (under Tools, off by default – enable in Settings → Modules): **readiness check** with one-click fixes (Vulkan drivers 64/32-bit for AMD/Intel/NVIDIA, multilib, Steam, GameMode + MangoHud, Wine + Winetricks, controller rules, `vm.max_map_count`), Lutris and ProtonUp-Qt installers, a **Steam launch-option builder** (GameMode, MangoHud, NVIDIA/AMD offload for hybrid laptops, DLSS/NVAPI, FSR, Wayland), **power profile** switch and cleaning of **shader, browser and log caches**.
+- New file `tuxdex_gaming.py`.
+
 ## 1.30.1
 
 - Pinned console: **maximise / restore** button (⤢, or Ctrl+Shift+J), a clearly visible **drag handle** at the top edge, and the chosen height is remembered.

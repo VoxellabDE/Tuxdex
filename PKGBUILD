@@ -1,6 +1,6 @@
 # Maintainer: PyloGER (Voxellab) <contact@voxellab.de>
 pkgname=tuxdex
-pkgver=1.30.1
+pkgver=1.31.0
 epoch=1
 pkgrel=1
 pkgdesc="Graphical system management for Arch Linux: updates, software, backup, Flatpak permissions, disks, storage, task manager, antivirus, security & Mullvad VPN"
@@ -37,6 +37,7 @@ source=(
         tuxdex_i18n.py
         tuxdex_fans.py
         tuxdex_iso.py
+        tuxdex_gaming.py
         tuxdex_autoupdate.py
         tuxdex_metrics.py
         tuxdex-fans.service
@@ -75,10 +76,11 @@ source=(
         tuxdex-256.png
         tuxdex-512.png
         LICENSE)
-sha256sums=('70e77334b2577e16eec9e9ff2669678fe750c26cd2d23ef08ffe6d65eea90601'
-            '461c253c0ae4d28f5883ec2ce52111a08d00a343d7e4f1967ea53d0a8d69ac5c'
+sha256sums=('07a397a9500e89b75ec510af7e581c33038aed81bc18d4f33638b09d079d0371'
+            'bde567162970f68866e0b34495ba9047b6ba43a3cc3bb55529a6fba43c73c8bc'
             'b31eb0aae1dca06b33924d2f3be5d465b3ceccd5e86d0249770c681915641a08'
             'fb0fa5cf2efcf2dc98ed375e3ab99ed60dd4f7fb709b47d4189b1e5b4eeef4a3'
+            '4de89439ec5aee476e19912ff35722c81a24ab62a3838d5702b060105c44a50a'
             '2ab317ad8951f834986f7382e9cd13ec88905f79e9fa3c282cf7b94065c4500f'
             '04b76830371e1cbd3c0d14eeb773ec6de356123ee78ec00f38b8bba8e1d5f0ea'
             'd3600ce960ed7e68e49cdfbdcb15bfd9b9b1511286fe65d41d86ca219d815c4d'
@@ -86,22 +88,22 @@ sha256sums=('70e77334b2577e16eec9e9ff2669678fe750c26cd2d23ef08ffe6d65eea90601'
             '0e3b9b9fd84f69d4e512a27d2eb74b435c41d88c8ccd3871a52e52659c1ddecc'
             'f78cb7f6fe39506f562f866a0c506545196aa292380841b00ba067588b288a7a'
             '3c5369f59e8f88c2cbcb21d18b1e2ee10c8f37adb5ae56670c067c0c83ce742b'
-            'ffca3be49f7f20bb737f606a3bb9795a63627f751b6906e3398b90e601c0bf3e'
+            '94c62724a7c2af18f6a2dc6c7eced322b8e81598d8d96d8dc79cad2d43183e2d'
             '19bc1276f915a73756bfd428034e4030f42a505631bbd24984051b74c23df383'
             '233cc2a9ccb74514c8b62c81fec6396222a0f24a6b0e5abd8059ed18ba7b7df7'
             '87b2b3c656b2af189e2e1057f7d2fcb047d42deef6b92cd6367d201ecaba79cc'
             '4af75392bb89ce24dffd808c4ef436a97ec73e46f6740eb31672e1afee575f5b'
-            '50cf549c81a884b2a088fc95a10a0153ef34e833f02a1d21f2d75bdce0636916'
+            '05e62f29c1c163d90200065061eefa49aecf4f7e7bcb525cf8878a9f7de7d0c5'
             'bf5961e84607de17d6a8d2ddeb4bc42483a55876877964f52e61afcaef5eec39'
             '0a667d53448a2fa39d2d97c0b34c68bb833f3b11ae66bb009f9b579ca2e27c87'
             'd67b7e784cb01bedbbd46becbf334b06c4c6840867c0b67c946aa6fdf277340b'
             '691889af1e81bb3d885de28962fe6f8f54df6d5f470d0250de34ab526f2dbecb'
-            'e964618bd5f173fe3f28243f656b8facfc725c0c2d44b52ffaedba37d68c88a7'
+            'ef566e2f26a7390ec0942e25277ace3b6a07ee1ff4aae51a900f4d6e274eff4d'
             '55e4615da50da20db027d6de9999d7b7636c6d05036000d2c8772a559385f4ed'
             'a3c177424bd4867e7b207e8d94d8da74d539aad10bee5e0a49be6ac4746e7d7e'
             '57602033c8ab01f194c204e3ce36751430232132e50f080c27f8a0ebe594ea11'
             '6cb8ea00431bde89bd8140411fd2d747d758c271aabef83e5715736c5e921b91'
-            '791122e481810adb8dcefa729fbab8a7facac6835ebd167d92b0aefcc0893af0'
+            '072ca62e640b5ef55fe4a3bac7399475ee8810b0092ef83626c908be46887ce3'
             '80117f84df08de4cfefe9d46ba4f1189c467bf031b6efcc4284969530238906c'
             'a67852adffe5d12ccd2c9eda437962319560b18e12a3f8352b718ec77d6dcc42'
             'ca852a81ba24273fc41c8229b37e46d1e4cd247ee53488538f73d3f54372ec5c'
@@ -123,6 +125,7 @@ package() {
     install -Dm644 tuxdex_i18n.py "$pkgdir/usr/lib/$pkgname/tuxdex_i18n.py"
     install -Dm644 tuxdex_fans.py "$pkgdir/usr/lib/$pkgname/tuxdex_fans.py"
     install -Dm644 tuxdex_iso.py "$pkgdir/usr/lib/$pkgname/tuxdex_iso.py"
+    install -Dm644 tuxdex_gaming.py "$pkgdir/usr/lib/$pkgname/tuxdex_gaming.py"
     install -Dm644 tuxdex_autoupdate.py "$pkgdir/usr/lib/$pkgname/tuxdex_autoupdate.py"
     install -Dm644 tuxdex_metrics.py "$pkgdir/usr/lib/$pkgname/tuxdex_metrics.py"
     _w="$pkgdir/usr/share/plasma/plasmoids/de.voxellab.tuxdex.monitor"

@@ -628,6 +628,7 @@ MODULES = [
     ("tasks", "Taskmanager", "#b5d86b"),
     ("terminal", "Konsole", "#7dcfff"),
     ("isobuilder", "ISO-Builder", "#f2cd6e"),
+    ("gaming", "Gaming", "#ff7a59"),
     ("fans", "Lüfter", "#6ec6e8"),
     ("antivirus", "Antivirus", "#a98bf0"),
     ("network", "Netzwerk", "#4fc3f7"),
@@ -655,6 +656,7 @@ MODULE_INFO = {
     "swap": "Auslagerungsspeicher (Swapfile, zram) einrichten. Für Fortgeschrittene.",
     "tasks": "Laufende Programme, Leistung, Autostart und Bootzeit.",
     "terminal": "Eingebaute Konsole mit Tabs, Themes, eigenen Farben, Hintergrundbild und speicherbaren Sitzungen.",
+    "gaming": "Spielbereitschaft prüfen und einrichten: Treiber, Steam, Proton, GameMode, MangoHud, Controller – dazu Startoptionen.",
     "isobuilder": "Eigene Arch-Linux-Live-ISO zusammenklicken: Desktop, Programme, Benutzer, WLAN – mit Hinweisen.",
     "fans": "Lüfterdrehzahlen und Temperaturen ansehen, Lüfter fest einstellen oder eine eigene Lüfterkurve festlegen.",
     "antivirus": "ClamAV-Virenscanner. Auf Linux-Desktops wenig nützlich – vor allem für Server und "
@@ -686,6 +688,7 @@ MODULE_ICONS = {key: _ICON_WRAP % body for key, body in {
     "swap": '<path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/>',
     "tasks": '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
     "terminal": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/>',
+    "gaming": '<rect x="2.5" y="7" width="19" height="10.5" rx="5"/><path d="M7.5 10.5v3.5M5.75 12.25h3.5M15.5 11h.01M17.8 13.2h.01"/>',
     "isobuilder": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3v3M21 12h-3"/>',
     "fans": '<circle cx="12" cy="12" r="1.8"/><path d="M12 10.2C11 6 12 3 14.5 3.5s2 4.3-.8 6.4M13.8 12c4-1.4 7-.4 7 2.2s-4 3-6.6 1M12 13.8c1 4.2 0 7.2-2.5 6.7s-2-4.3.8-6.4M10.2 12c-4 1.4-7 .4-7-2.2s4-3 6.6-1"/>',
     "antivirus": '<path d="M9 8a3 3 0 0 1 6 0v1H9z"/><rect x="8" y="9" width="8" height="10" rx="4"/>'
@@ -695,7 +698,7 @@ MODULE_ICONS = {key: _ICON_WRAP % body for key, body in {
     "users": '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',
 }.items()}
 MODULES_CORE = {"update"}
-MODULES_OFF_BY_DEFAULT = {"swap", "antivirus", "users", "terminal", "isobuilder"}
+MODULES_OFF_BY_DEFAULT = {"swap", "antivirus", "users", "terminal", "isobuilder", "gaming"}
 
 
 def nav_mode(settings=None):
@@ -725,7 +728,7 @@ MODULE_GROUPS = (
     ("software", "Software", ("software", "flatpak", "windows")),
     ("hardware", "Hardware & Speicher", ("drivers", "printer", "fans", "disks", "storage", "flash")),
     ("net", "Netzwerk & Sicherheit", ("network", "security", "antivirus", "users")),
-    ("tools", "Werkzeuge", ("terminal", "isobuilder")),
+    ("tools", "Werkzeuge", ("terminal", "isobuilder", "gaming")),
 )
 
 
@@ -771,7 +774,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.30.1"
+APP_VERSION = "1.31.0"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -19714,7 +19717,7 @@ DEFAULT_REPO = "VoxellabDE/Tuxdex"   # GitHub-Repository für Updates (in den Ei
 DEFAULT_BRANCH = "main"
 
 # Dateien, die im selben Ordner wie tuxdex.py liegen müssen (das Paket installiert sie nach /usr/lib/tuxdex)
-SCRIPT_SIBLINGS = ("tuxdex_i18n.py", "tuxdex_fans.py", "tuxdex_iso.py", "tuxdex_autoupdate.py", "tuxdex_metrics.py")
+SCRIPT_SIBLINGS = ("tuxdex_i18n.py", "tuxdex_fans.py", "tuxdex_iso.py", "tuxdex_gaming.py", "tuxdex_autoupdate.py", "tuxdex_metrics.py")
 
 # Signatur der Release-Pakete. Beides setzt `tools/release.py key <datei.asc>` – von Hand nichts eintragen.
 # Solange der Fingerabdruck leer ist, sind die Pakete nicht signiert und Updates laufen wie bisher (Bau aus dem
@@ -22228,6 +22231,8 @@ SEARCH_INDEX = (
     ("windows", "Windows-Daten übernehmen", "windows daten übernehmen dokumente laufwerk ntfs"),
     ("antivirus", "Virenscanner (ClamAV)", "antivirus virus clamav scan quarantäne"),
     ("users", "Benutzer anlegen und verwalten", "benutzer user konto anlegen passwort gruppe"),
+    ("gaming", "Gaming: Steam, Proton, GameMode, MangoHud einrichten", "spiele gaming steam proton wine lutris gamemode mangohud controller vulkan"),
+    ("gaming", "Steam-Startoptionen bauen", "steam startoptionen launch options gamemoderun mangohud dlss prime offload"),
     ("isobuilder", "Eigene Arch-Linux-ISO bauen (archiso)", "iso builder archiso live stick eigene distribution mkarchiso"),
     ("isobuilder", "ISO mit WLAN und Benutzer vorkonfigurieren", "iso wlan wifi passwort benutzer vorkonfiguriert archiso"),
     ("terminal", "Konsole (Terminal) benutzen", "konsole terminal shell bash zsh befehl kommandozeile console"),
@@ -23532,6 +23537,7 @@ class SettingsPage(Page):
             "swap": "Fallback-Speicher (Swapfile) und Swappiness",
             "tasks": "Prozesse, Leistung, Hardware- und Netzwerkinfos",
             "terminal": "Eingebaute Konsole: Tabs, Themes, Farben, Hintergrundbild, Sitzungen speichern",
+            "gaming": "Spielbereitschaft: Treiber, Steam, Proton, GameMode, MangoHud, Startoptionen",
             "isobuilder": "Eigene Arch-ISO zusammenklicken: Desktop, Programme, Benutzer, WLAN, Hinweise",
             "antivirus": "ClamAV: Signaturen, Scans, Quarantäne",
             "network": "Speedtest, offene Ports, IP, Leak-Test, Mullvad VPN, Firewall",
@@ -25507,6 +25513,209 @@ class TerminalTab(Page):
                           timeout=300)
 
 
+# --------------------------------------------------------------------------
+# Modul: Gaming (Bereitschafts-Check, Steam-Startoptionen, Leistung, Aufräumen – Logik in tuxdex_gaming.py)
+# --------------------------------------------------------------------------
+
+_GAMING_LIB = None
+
+
+def gaming_lib():
+    """tuxdex_gaming.py laden (liegt neben tuxdex.py). None, wenn sie fehlt."""
+    global _GAMING_LIB
+    if _GAMING_LIB is None:
+        import importlib.util
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tuxdex_gaming.py")
+        try:
+            spec = importlib.util.spec_from_file_location("tuxdex_gaming", path)
+            _GAMING_LIB = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(_GAMING_LIB)
+        except Exception:
+            log_caught("gaming_lib")
+            _GAMING_LIB = False
+    return _GAMING_LIB or None
+
+
+class GamingTab(Page):
+    """Spielbereitschaft prüfen und mit einem Klick herstellen, Steam-Startoptionen bauen, Leistung, Caches."""
+
+    def __init__(self, app):
+        super().__init__()
+        self.app = app
+        self.lib = gaming_lib()
+        self.rows, self.multilib, self.cache_rows = {}, False, {}
+        self.badge = StatusBadge("off", "Prüfe …")
+        self.lay.addLayout(page_header("Gaming", self.badge))
+        if self.lib is None:
+            self.lay.addWidget(Label("tuxdex_gaming.py fehlt – bitte Tuxdex neu installieren.", "Warn", wrap=True))
+            return
+        self.lay.addWidget(Label("Alles, damit Spiele unter Arch laufen: Treiber, Steam, Proton-Werkzeuge, GameMode, "
+                                 "MangoHud und Controller. Fehlendes richtest du mit einem Klick ein.", "Hint", wrap=True))
+        # Bereitschaft
+        p1 = Panel("Bereit zum Spielen?", [Button("↻", "icon", self.refresh, "Neu prüfen")])
+        for key, title in (("vulkan", "Vulkan-Treiber (64 und 32 Bit)"), ("multilib", "multilib (32-Bit-Pakete)"),
+                           ("steam", "Steam"), ("gamemode", "GameMode + MangoHud"), ("wine", "Wine + Winetricks"),
+                           ("controller", "Controller-Regeln (udev)"), ("mapcount", "Speicher-Limit für Spiele")):
+            row = CheckRow(title)
+            self.rows[key] = row
+            p1.body.addWidget(row)
+        extra = QHBoxLayout()
+        extra.addWidget(Button("Lutris installieren", "ghost", lambda: self.install(["lutris"]),
+                               "Ein Ort für Spiele aus GOG, Epic, Battle.net …"))
+        extra.addWidget(Button("ProtonUp-Qt (Flatpak)", "ghost", self.install_protonup,
+                               "Proton-GE und Wine-GE bequem verwalten – oft besser als das Proton von Steam."))
+        extra.addStretch(1)
+        p1.body.addLayout(extra)
+        self.lay.addWidget(p1)
+        # Startoptionen
+        p2 = Panel("Steam-Startoptionen bauen")
+        p2.body.addWidget(Label("Haken setzen, Zeile kopieren und in Steam bei einem Spiel unter Eigenschaften → "
+                                "Startoptionen einfügen.", "Hint", wrap=True))
+        self.opt_boxes = {}
+        for key, text in (("gamemode", "GameMode (Leistung beim Spielen anheben)"), ("mangohud", "MangoHud (FPS-Anzeige)"),
+                          ("nvidia_offload", "Mit der NVIDIA-Grafikkarte starten (Hybrid-Laptop)"),
+                          ("amd_offload", "Mit der zweiten (AMD-)Grafikkarte starten (Hybrid-Laptop)"),
+                          ("nvapi", "NVIDIA DLSS / NVAPI in Proton aktivieren"), ("wayland", "Proton unter Wayland (experimentell)"),
+                          ("fsr", "FSR-Skalierung im Vollbild (Proton)"), ("no_intro", "Intro-Videos überspringen (falls das Spiel es kennt)")):
+            cb = QCheckBox(text)
+            cb.toggled.connect(self._opts_changed)
+            self.opt_boxes[key] = cb
+            p2.body.addWidget(cb)
+        row = QHBoxLayout()
+        self.opt_out = LineEdit("%command%", "", mono=True)
+        self.opt_out.setReadOnly(True)
+        row.addWidget(self.opt_out, 1)
+        row.addWidget(Button("Kopieren", "primary", self._copy_opts))
+        p2.body.addLayout(row)
+        self.lay.addWidget(p2)
+        # Leistung
+        self.p3 = Panel("Leistungsprofil")
+        self.perf_label = Label("", "Hint", wrap=True)
+        self.p3.body.addWidget(self.perf_label)
+        self.perf_seg = None
+        self.lay.addWidget(self.p3)
+        # Aufräumen
+        self.p4 = Panel("Aufräumen")
+        self.p4.body.addWidget(Label("Steam sammelt Zwischenspeicher an. Das Leeren ist ungefährlich – Shader werden beim "
+                                     "nächsten Start neu berechnet (der erste Start eines Spiels ruckelt dann kurz).",
+                                     "Hint", wrap=True))
+        self.cache_box = QVBoxLayout()
+        self.p4.body.addLayout(self.cache_box)
+        self.lay.addWidget(self.p4)
+        out = Panel("Ausgabe")
+        self.log = LogView(130)
+        out.body.addWidget(self.log)
+        self.lay.addWidget(out)
+        self.lay.addStretch(1)
+        self.refresh()
+        self._build_perf()
+        self._build_caches()
+
+    # ---- Prüfung
+    def refresh(self):
+        L = self.lib
+        self.badge.set("off", tr("Prüfe …"))
+
+        def work():
+            installed = set(_cmd_out(["pacman", "-Qq"], timeout=20).split())
+            vendors = L.parse_gpu_vendors(_cmd_out(["lspci"], timeout=10))
+            flat = L.installed_flatpaks(_cmd_out(["flatpak", "list", "--app", "--columns=application"], timeout=15))
+            ml = L.multilib_enabled(L.read_text("/etc/pacman.conf"))
+            rows = L.check_status(installed, vendors, ml, L.max_map_count(), flat)
+            ui(lambda: self._render(rows, ml))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _render(self, rows, multilib):
+        self.multilib = multilib
+        bad = 0
+        for r in rows:
+            row = self.rows.get(r["key"])
+            if row is None:
+                continue
+            bad += 0 if r["ok"] else 1
+            fix = r["fix"]
+            row.set("ok" if r["ok"] else "warn", tr("OK") if r["ok"] else tr("Fehlt"), tr(r["detail"]),
+                    tr("Einrichten") if fix else None, (lambda f=fix: self.apply_fix(f)) if fix else None)
+        self.badge.set("ok" if not bad else "warn", tr("Alles bereit") if not bad else tr("{} offen").format(bad))
+
+    def apply_fix(self, fix):
+        steps = self.lib.fix_steps(fix, self.multilib)
+        if not steps:
+            return
+        if not ask_confirm(self, "Einrichten", "\n".join(label for label, _c in steps), "Einrichten") or \
+                not self.app.priv.ensure(self):
+            return
+        self._run([{"cmd": c, "needs_sudo": True, "label": "sudo " + " ".join(c[:3]) if c[0] != "bash" else label}
+                   for label, c in steps])
+
+    def install(self, pkgs):
+        self.apply_fix(("pacman", pkgs))
+
+    def install_protonup(self):
+        if not which("flatpak"):
+            show_info(self, "Flatpak fehlt", "Bitte zuerst im Modul „Flatpak“ einrichten.")
+            return
+        self._run([{"cmd": ["flatpak", "install", "-y", "--noninteractive", "flathub", "net.davidotek.pupgui2"],
+                    "needs_sudo": False, "label": "flatpak install flathub net.davidotek.pupgui2"}])
+
+    def _run(self, steps):
+        run_sequence(steps, self.log, lambda: ui(self.refresh))
+
+    # ---- Startoptionen
+    def _opts_changed(self, *_):
+        self.opt_out.setText(self.lib.launch_options({k: cb.isChecked() for k, cb in self.opt_boxes.items()}))
+
+    def _copy_opts(self):
+        QApplication.clipboard().setText(self.opt_out.text())
+        self.app.set_status(tr("Startoptionen kopiert."))
+
+    # ---- Leistungsprofil (power-profiles-daemon)
+    def _build_perf(self):
+        if not which("powerprofilesctl"):
+            self.perf_label.setText(tr("power-profiles-daemon ist nicht installiert – dann gibt es keine umschaltbaren Profile."))
+            return
+        cur = _cmd_out(["powerprofilesctl", "get"]).strip()
+        profs = [("power-saver", tr("Sparsam")), ("balanced", tr("Ausgewogen")), ("performance", tr("Leistung"))]
+        self.perf_label.setText(tr("Aktuell: {}.").format(dict(profs).get(cur, cur or "?")) + " " +
+                                tr("„Leistung“ lässt CPU und GPU höher takten – das Gerät wird wärmer und lauter."))
+        self.perf_seg = Segmented([t for _k, t in profs],
+                                  lambda i: run_capture_async(["powerprofilesctl", "set", profs[i][0]],
+                                                              lambda rc, o, e: self.app.set_status(
+                                                                  tr("Profil gesetzt.") if rc == 0 else (e or o)[:120])))
+        self.perf_seg.set(max(0, [k for k, _t in profs].index(cur)) if cur in dict(profs) else 1)
+        self.p3.body.addWidget(self.perf_seg)
+
+    # ---- Caches
+    def _build_caches(self):
+        L = self.lib
+        found = L.cache_dirs(os.path.expanduser("~"))
+        if not found:
+            self.cache_box.addWidget(Label("Keine Steam-Ordner gefunden.", "Muted"))
+            return
+        for key, title, path in found:
+            row = QHBoxLayout()
+            lab = Label(f"{tr(title)} · …", "Muted")
+            row.addWidget(lab, 1)
+            row.addWidget(Button("Leeren", "ghost", lambda p=path, t=title: self._clear(p, t)))
+            self.cache_box.addLayout(row)
+            self.cache_rows[path] = (lab, title)
+
+            def size(p=path, lab=lab, t=title):
+                n = L.dir_size(p)
+                ui(lambda: lab.setText(f"{tr(t)} · {fmt_bytes(n)}"))
+            threading.Thread(target=size, daemon=True).start()
+
+    def _clear(self, path, title):
+        if not ask_confirm(self, "Aufräumen", tr("{} leeren?").format(tr(title)), "Leeren"):
+            return
+
+        def work():
+            n = self.lib.clear_dir(path)
+            ui(lambda: (self.app.set_status(tr("{} Einträge entfernt.").format(n)),
+                        self.cache_rows[path][0].setText(f"{tr(title)} · {fmt_bytes(self.lib.dir_size(path))}")))
+        threading.Thread(target=work, daemon=True).start()
+
+
 class ConsoleDock(QFrame):
     """Konsole, unten in jedem Fenster angepinnt (Strg+J): kurz etwas eintippen, ohne das Modul zu verlassen."""
 
@@ -25724,7 +25933,7 @@ class MainWindow(QWidget):
         # bis dahin steht ein leerer Platzhalter im Stack, damit die Indizes stimmen.
         self.page_classes = {
             "update": UpdaterTab, "software": SoftwareTab, "flatpak": FlatpakTab, "swap": SwapTab, "restore": RestoreTab, "setup": SetupTab, "drivers": DriversTab, "printer": PrinterTab, "diagnose": DiagnoseTab, "kernel": KernelTab, "windows": WindowsTab,
-            "disks": DisksTab, "flash": FlashTab, "storage": StorageTab, "backup": BackupTab, "tasks": TaskTab, "terminal": TerminalTab, "isobuilder": IsoBuilderTab, "fans": FansTab, "antivirus": AntivirusTab,
+            "disks": DisksTab, "flash": FlashTab, "storage": StorageTab, "backup": BackupTab, "tasks": TaskTab, "terminal": TerminalTab, "isobuilder": IsoBuilderTab, "gaming": GamingTab, "fans": FansTab, "antivirus": AntivirusTab,
             "network": NetworkTab, "security": SecurityTab, "users": UsersTab,
         }
         self.tabs = []

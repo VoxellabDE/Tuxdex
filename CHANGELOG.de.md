@@ -2,6 +2,11 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.31.0
+
+- Neu: Modul **Gaming** (unter Werkzeuge, standardmäßig aus – in den Einstellungen unter Module aktivieren): **Bereitschafts-Check** mit Ein-Klick-Korrektur (Vulkan-Treiber 64/32 Bit für AMD/Intel/NVIDIA, multilib, Steam, GameMode + MangoHud, Wine + Winetricks, Controller-Regeln, `vm.max_map_count`), Installer für Lutris und ProtonUp-Qt, **Steam-Startoptionen-Baukasten** (GameMode, MangoHud, NVIDIA-/AMD-Offload für Hybrid-Laptops, DLSS/NVAPI, FSR, Wayland), Umschalter für das **Leistungsprofil** und Leeren von **Shader-, Browser- und Protokoll-Cache**.
+- Neue Datei `tuxdex_gaming.py`.
+
 ## 1.30.1
 
 - Angepinnte Konsole: Knopf **Maximieren / Wiederherstellen** (⤢ oder Strg+Umschalt+J), gut sichtbarer **Ziehgriff** am oberen Rand; die gewählte Höhe wird gemerkt.

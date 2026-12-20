@@ -175,7 +175,7 @@ def test_catalog_has_no_empty_translation(tx):
     assert not bad, "leere Übersetzung:\n" + "\n".join(bad[:20])
 
 
-SAME = ("Updates", "Software", "Flatpak", "Kernel", "Backup", "Swap", "Antivirus")     # in beiden Sprachen gleich
+SAME = ("Updates", "Software", "Flatpak", "Kernel", "Backup", "Swap", "Antivirus", "Gaming")     # in beiden Sprachen gleich
 
 
 def test_module_names_are_translated(tx):

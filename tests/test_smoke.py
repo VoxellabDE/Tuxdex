@@ -1563,3 +1563,40 @@ def test_console_dock_toggles_and_runs_a_shell(tx, qapp, tmp_path, monkeypatch):
         win.console_dock.shutdown()
         win.deleteLater()
         _pump(qapp, 0.1)
+
+
+def test_gaming_tab_checks_and_builds_launch_options(tx, qapp, tmp_path, monkeypatch):
+    monkeypatch.setattr(tx, "SETTINGS_FILE", str(tmp_path / "s.json"))
+    monkeypatch.setattr(tx, "HOME_DIR", str(tmp_path), raising=False)
+
+    def fake_out(cmd, timeout=4):
+        if cmd[0] == "pacman":
+            return "steam\nvulkan-radeon\n"
+        if cmd[0] == "lspci":
+            return "00:02.0 VGA compatible controller: Advanced Micro Devices, Inc. [AMD/ATI] Cezanne\n"
+        return ""
+    monkeypatch.setattr(tx, "_cmd_out", fake_out)
+    monkeypatch.setattr(tx, "which", lambda n: None)
+    ran = []
+    monkeypatch.setattr(tx, "run_sequence", lambda steps, log, on_all_done=None: ran.append(steps) or object())
+    monkeypatch.setattr(tx, "ask_confirm", lambda *a, **k: True)
+
+    class App:
+        def set_status(self, t):
+            pass
+
+        class priv:
+            @staticmethod
+            def ensure(w):
+                return True
+    tab = tx.GamingTab(App())
+    for _ in range(40):
+        _pump(qapp, 0.05)
+        if tab.rows["steam"].badge.text():
+            break
+    assert "OK" in tab.rows["steam"].badge.text() or "Fehlt" not in tab.rows["steam"].badge.text()
+    tab.opt_boxes["gamemode"].setChecked(True)
+    tab.opt_boxes["mangohud"].setChecked(True)
+    assert tab.opt_out.text() == "gamemoderun mangohud %command%"
+    tab.apply_fix(("pacman", ["lib32-mangohud"]))                       # ohne multilib: erst aktivieren, dann installieren
+    assert len(ran[-1]) == 2 and ran[-1][0]["needs_sudo"] and ran[-1][1]["cmd"][-1] == "lib32-mangohud"
