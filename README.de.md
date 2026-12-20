@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.32.0--beta-2fb3a3">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.33.0--beta-2fb3a3">
   <img alt="Lizenz" src="https://img.shields.io/badge/lizenz-GPL--3.0-2fb3a3">
   <img alt="Für Arch Linux" src="https://img.shields.io/badge/f%C3%BCr-Arch%20Linux-1793d1">
   <img alt="Python" src="https://img.shields.io/badge/python-3.11%2B-3776ab">
@@ -75,6 +75,7 @@ Tuxdex ist ein **Baukasten**: Unter **Einstellungen → Module** wählst du selb
 | **Taskmanager** | Prozesse mit Programm-Icons, CPU, RAM, Datenträger-I/O, Energie-Schätzung · Leistung: CPU (Takt, Temperatur), RAM, GPU, Netzwerk, Datenträger, Akku · System: CPU-/GPU-Name, Mainboard, IP-Adressen, DNS · **Autostart & Bootzeit** · **Versionsstand** von Grafiktreiber, Microcode, BIOS, Kernel, Firmware · **Gesamtverbrauch** (am Akku gemessen, am Netzteil geschätzt) mit kWh-Zähler und Kosten |
 | **Lüfter** | Drehzahlen (U/min) und Temperaturen live · Lüfter auf eine **feste Geschwindigkeit** setzen oder eine eigene **Lüfterkurve** zeichnen (Punkte ziehen, Vorlagen Leise/Ausgewogen/Kräftig) · ein kleiner Hintergrunddienst setzt sie um, schaltet bei der Notfalltemperatur (90 °C) oder einem ausgefallenen Fühler auf 100 % und gibt die Lüfter beim Beenden an die Firmware zurück · für Notebooks ohne Lüfterzugriff ein **Energieprofil** (leise / ausgewogen / Leistung), das das Lüfterverhalten ändert · direkte Regelung nur für Lüfter, die Linux regeln kann (viele Notebooks können das nicht – das Modul sagt dann, warum) · *noch nicht offiziell getestet* |
 | **Antivirus** *(anfangs ausgeblendet)* | ClamAV ist vor allem für Server gedacht und auf Linux-Desktops wenig nützlich – ein eigenes Werkzeug für Desktop-Nutzer steht auf der [Roadmap](#roadmap). Bedienung für ein bereits installiertes ClamAV (optional): Signaturen aktualisieren, Ordner oder ganzes System scannen – mit **Live-Fortschritt** (Dateien, Datenmenge, Tempo, Restzeit) und Status, ob der Scan läuft oder hängt · Quarantäne mit Wiederherstellen |
+| **Tuning** | CPU/GPU für **AMD, Intel, NVIDIA**: Governor, EPP, Boost, Höchsttakt, Leistungsgrenzen, AMD-GPU-Takt (wo freigegeben), Intel-GPU-Höchsttakt, NVIDIA-Leistungsgrenze · nur Positivliste, bis zum Neustart (optional Start-Dienst), Zurücksetzen |
 | **Gaming** | Bereitschafts-Check (Vulkan 64/32 Bit, multilib, Steam, GameMode, MangoHud, Wine, Controller-Regeln, `vm.max_map_count`) mit Ein-Klick-Korrektur · **Steam-Startoptionen-Baukasten** (auch Hybrid-Grafik/PRIME) · Leistungsprofil · Shader- und Browser-Cache leeren |
 | **ISO-Builder** | Eigene Arch-Live-ISO (archiso) zusammenklicken: Desktop, Programme (**Suche mit Logos**), vorkonfigurierter Benutzer, SSH und **WLAN**, laufende Hinweise · Modus **Normal / Experte** (Kernel-Parameter, Dienste, eigene Dateien, Startskript …) |
 | **Dashboard** | Modul-Kacheln in Bereichen plus **Widgets mit frei wählbarem Raster** (Spalten, Feldhöhe, Kachelgröße): Uhr, CPU/RAM, Speicherplatz, Updates, Notiz, Schnellbefehl |
@@ -291,6 +292,7 @@ tuxdex_i18n.py         Englischer Sprachkatalog (nur Daten)
 tuxdex_fans.py         Lüftersteuerung: Erkennung, Kurven und Hintergrunddienst
 tuxdex_iso.py          ISO-Builder: Erzeugung des archiso-Profils
 tuxdex_gaming.py       Gaming: Bereitschafts-Check, Steam-Startoptionen, Cache-Aufräumen
+tuxdex_tuning.py       Tuning: CPU-/GPU-Einstellungen mit Positivliste für sysfs-Schreibzugriffe
 tuxdex_autoupdate.py   Automatische Updates: Zeitplan, Haltegründe und der Timer-Lauf
 tuxdex_metrics.py       Messwerte für das Plasma-Widget (nur Standardbibliothek)
 tuxdex-fans.service    systemd-Dienst für die Lüftersteuerung

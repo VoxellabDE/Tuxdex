@@ -1,0 +1,10 @@
+[Unit]
+Description=Tuxdex: gespeicherte CPU- und GPU-Einstellungen anwenden
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/lib/tuxdex/tuxdex_tuning.py apply
+
+[Install]
+WantedBy=multi-user.target

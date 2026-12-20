@@ -2,6 +2,12 @@
 
 Deutsche Fassung / German version: [CHANGELOG.de.md](CHANGELOG.de.md). Entries before 1.0.0 are only available in German.
 
+## 1.33.0
+
+- New: **Tuning** module (under Hardware, off by default; for advanced users) for **AMD, Intel and NVIDIA**: CPU **governor, energy preference (EPP), boost/turbo, maximum clock and sustained power limit** (RAPL), AMD GPU **performance level, power cap and – where the kernel enables it – maximum GPU/memory clock**, Intel GPU **maximum clock**, NVIDIA **power limit**. Live temperatures, a mandatory risk confirmation, **Reset** to the values from the first opening.
+- **Safety by design**: only an allow-list of sysfs paths with validated values (plus `nvidia-smi -pl`) is ever written, limited to the ranges the hardware reports; everything lasts **until reboot** unless you tick “Apply at boot” (service `tuxdex-tuning`, off by default, applies the same allow-list).
+- New files `tuxdex_tuning.py` and `tuxdex-tuning.service`.
+
 ## 1.32.0
 
 - **Dashboard widgets with a freely chosen grid** (like in OBS): button **⚙ Adjust** next to the search. You decide the **number of columns** (2–12), the **height of one cell** and the **size of the module tiles** (small / medium / large). Widgets: **clock and date, CPU and RAM, disk space, updates (click opens them), note** (saved) and **quick command** (runs in the pinned console after confirmation) – each 1×1 up to 4×2 cells, add / remove / reorder in a dialog. Widgets fill the grid first-fit from the top left and follow the window size.

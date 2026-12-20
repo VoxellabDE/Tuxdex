@@ -629,6 +629,7 @@ MODULES = [
     ("terminal", "Konsole", "#7dcfff"),
     ("isobuilder", "ISO-Builder", "#f2cd6e"),
     ("gaming", "Gaming", "#ff7a59"),
+    ("tuning", "Tuning", "#ff6b6b"),
     ("fans", "Lüfter", "#6ec6e8"),
     ("antivirus", "Antivirus", "#a98bf0"),
     ("network", "Netzwerk", "#4fc3f7"),
@@ -656,6 +657,7 @@ MODULE_INFO = {
     "swap": "Auslagerungsspeicher (Swapfile, zram) einrichten. Für Fortgeschrittene.",
     "tasks": "Laufende Programme, Leistung, Autostart und Bootzeit.",
     "terminal": "Eingebaute Konsole mit Tabs, Themes, eigenen Farben, Hintergrundbild und speicherbaren Sitzungen.",
+    "tuning": "CPU und GPU (AMD, Intel, NVIDIA) einstellen: Governor, Boost, Leistungsgrenzen, Takt – mit Sicherheitsgrenzen. Für Fortgeschrittene.",
     "gaming": "Spielbereitschaft prüfen und einrichten: Treiber, Steam, Proton, GameMode, MangoHud, Controller – dazu Startoptionen.",
     "isobuilder": "Eigene Arch-Linux-Live-ISO zusammenklicken: Desktop, Programme, Benutzer, WLAN – mit Hinweisen.",
     "fans": "Lüfterdrehzahlen und Temperaturen ansehen, Lüfter fest einstellen oder eine eigene Lüfterkurve festlegen.",
@@ -688,6 +690,7 @@ MODULE_ICONS = {key: _ICON_WRAP % body for key, body in {
     "swap": '<path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/>',
     "tasks": '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
     "terminal": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/>',
+    "tuning": '<path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="5"/><path d="M12 12l2.6-2.6"/>',
     "gaming": '<rect x="2.5" y="7" width="19" height="10.5" rx="5"/><path d="M7.5 10.5v3.5M5.75 12.25h3.5M15.5 11h.01M17.8 13.2h.01"/>',
     "isobuilder": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3v3M21 12h-3"/>',
     "fans": '<circle cx="12" cy="12" r="1.8"/><path d="M12 10.2C11 6 12 3 14.5 3.5s2 4.3-.8 6.4M13.8 12c4-1.4 7-.4 7 2.2s-4 3-6.6 1M12 13.8c1 4.2 0 7.2-2.5 6.7s-2-4.3.8-6.4M10.2 12c-4 1.4-7 .4-7-2.2s4-3 6.6-1"/>',
@@ -698,7 +701,7 @@ MODULE_ICONS = {key: _ICON_WRAP % body for key, body in {
     "users": '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',
 }.items()}
 MODULES_CORE = {"update"}
-MODULES_OFF_BY_DEFAULT = {"swap", "antivirus", "users", "terminal", "isobuilder", "gaming"}
+MODULES_OFF_BY_DEFAULT = {"swap", "antivirus", "users", "terminal", "isobuilder", "gaming", "tuning"}
 
 
 def nav_mode(settings=None):
@@ -726,7 +729,7 @@ def module_order(settings=None):
 MODULE_GROUPS = (
     ("system", "System", ("update", "setup", "kernel", "restore", "backup", "swap", "tasks", "diagnose")),
     ("software", "Software", ("software", "flatpak", "windows")),
-    ("hardware", "Hardware & Speicher", ("drivers", "printer", "fans", "disks", "storage", "flash")),
+    ("hardware", "Hardware & Speicher", ("drivers", "printer", "fans", "tuning", "disks", "storage", "flash")),
     ("net", "Netzwerk & Sicherheit", ("network", "security", "antivirus", "users")),
     ("tools", "Werkzeuge", ("terminal", "isobuilder", "gaming")),
 )
@@ -774,7 +777,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.32.0"
+APP_VERSION = "1.33.0"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -19717,7 +19720,7 @@ DEFAULT_REPO = "VoxellabDE/Tuxdex"   # GitHub-Repository für Updates (in den Ei
 DEFAULT_BRANCH = "main"
 
 # Dateien, die im selben Ordner wie tuxdex.py liegen müssen (das Paket installiert sie nach /usr/lib/tuxdex)
-SCRIPT_SIBLINGS = ("tuxdex_i18n.py", "tuxdex_fans.py", "tuxdex_iso.py", "tuxdex_gaming.py", "tuxdex_autoupdate.py", "tuxdex_metrics.py")
+SCRIPT_SIBLINGS = ("tuxdex_i18n.py", "tuxdex_fans.py", "tuxdex_iso.py", "tuxdex_gaming.py", "tuxdex_tuning.py", "tuxdex_autoupdate.py", "tuxdex_metrics.py")
 
 # Signatur der Release-Pakete. Beides setzt `tools/release.py key <datei.asc>` – von Hand nichts eintragen.
 # Solange der Fingerabdruck leer ist, sind die Pakete nicht signiert und Updates laufen wie bisher (Bau aus dem
@@ -22231,6 +22234,7 @@ SEARCH_INDEX = (
     ("windows", "Windows-Daten übernehmen", "windows daten übernehmen dokumente laufwerk ntfs"),
     ("antivirus", "Virenscanner (ClamAV)", "antivirus virus clamav scan quarantäne"),
     ("users", "Benutzer anlegen und verwalten", "benutzer user konto anlegen passwort gruppe"),
+    ("tuning", "Übertakten und Tuning: CPU- und GPU-Takt, Leistungsgrenze", "übertakten tuning overclock cpu gpu takt governor boost turbo leistungsgrenze power limit nvidia amd intel undervolt"),
     ("gaming", "Gaming: Steam, Proton, GameMode, MangoHud einrichten", "spiele gaming steam proton wine lutris gamemode mangohud controller vulkan"),
     ("gaming", "Steam-Startoptionen bauen", "steam startoptionen launch options gamemoderun mangohud dlss prime offload"),
     ("isobuilder", "Eigene Arch-Linux-ISO bauen (archiso)", "iso builder archiso live stick eigene distribution mkarchiso"),
@@ -23938,6 +23942,7 @@ class SettingsPage(Page):
             "swap": "Fallback-Speicher (Swapfile) und Swappiness",
             "tasks": "Prozesse, Leistung, Hardware- und Netzwerkinfos",
             "terminal": "Eingebaute Konsole: Tabs, Themes, Farben, Hintergrundbild, Sitzungen speichern",
+            "tuning": "CPU und GPU einstellen: Governor, Boost, Leistungsgrenzen, Takt (AMD, Intel, NVIDIA)",
             "gaming": "Spielbereitschaft: Treiber, Steam, Proton, GameMode, MangoHud, Startoptionen",
             "isobuilder": "Eigene Arch-ISO zusammenklicken: Desktop, Programme, Benutzer, WLAN, Hinweise",
             "antivirus": "ClamAV: Signaturen, Scans, Quarantäne",
@@ -26117,6 +26122,260 @@ class GamingTab(Page):
         threading.Thread(target=work, daemon=True).start()
 
 
+# --------------------------------------------------------------------------
+# Modul: Tuning (CPU- und GPU-Einstellungen für AMD, Intel, NVIDIA – Logik und Positivliste in tuxdex_tuning.py)
+# --------------------------------------------------------------------------
+
+_TUNING_LIB = None
+TUNING_DEFAULTS_FILE = os.path.expanduser("~/.cache/tuxdex/tuning_defaults.json")
+
+
+def tuning_lib():
+    """tuxdex_tuning.py laden (liegt neben tuxdex.py). None, wenn sie fehlt."""
+    global _TUNING_LIB
+    if _TUNING_LIB is None:
+        import importlib.util
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tuxdex_tuning.py")
+        try:
+            spec = importlib.util.spec_from_file_location("tuxdex_tuning", path)
+            _TUNING_LIB = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(_TUNING_LIB)
+        except Exception:
+            log_caught("tuning_lib")
+            _TUNING_LIB = False
+    return _TUNING_LIB or None
+
+
+class TuningTab(Page):
+    """CPU und GPU (AMD, Intel, NVIDIA) einstellen: Governor, Boost, Leistungsgrenzen, Takt. Alles bis zum Neustart,
+    außer man wählt „Beim Start anwenden“."""
+
+    def __init__(self, app):
+        super().__init__()
+        self.app = app
+        self.lib = tuning_lib()
+        self.ctl = {}                          # Name -> Bedienelement
+        self.badge = StatusBadge("off", "Bereit")
+        self.lay.addLayout(page_header("Tuning", self.badge))
+        if self.lib is None:
+            self.lay.addWidget(Label("tuxdex_tuning.py fehlt – bitte Tuxdex neu installieren.", "Warn", wrap=True))
+            return
+        self.snap = self.lib.read_all()
+        self._save_defaults()
+        warn = Panel("Wichtig")
+        warn.body.addWidget(Label("Falsche Werte können Abstürze, Datenverlust oder im schlimmsten Fall Hardwareschäden "
+                                  "verursachen. Tuxdex setzt nur Werte, die der Treiber erlaubt, und alles gilt nur bis zum "
+                                  "nächsten Neustart – außer du schaltest „Beim Start anwenden“ ein. Taste dich in kleinen "
+                                  "Schritten heran und beobachte die Temperatur.", "Warn", wrap=True))
+        self.ack = QCheckBox("Ich habe das verstanden und trage das Risiko")
+        self.ack.toggled.connect(lambda on: self.b_apply.setEnabled(on))
+        warn.body.addWidget(self.ack)
+        self.lay.addWidget(warn)
+        self.live = Label("", "Hint", wrap=True)
+        self.lay.addWidget(self.live)
+        self._build_cpu()
+        for g in self.snap["gpus"]:
+            self._build_gpu(g)
+        if not self.snap["cpu"].get("present") and not self.snap["gpus"]:
+            self.lay.addWidget(Label("Keine einstellbare Hardware gefunden.", "Muted"))
+        bar = Panel("Anwenden")
+        brow = QHBoxLayout()
+        brow.setSpacing(8)
+        self.b_apply = Button("Anwenden", "primary", self.apply)
+        self.b_apply.setEnabled(False)
+        brow.addWidget(self.b_apply)
+        brow.addWidget(Button("Zurücksetzen", "ghost", self.reset, "Setzt auf die Werte zurück, die beim ersten Öffnen dieses Moduls galten."))
+        brow.addStretch(1)
+        bar.body.addLayout(brow)
+        self.persist = QCheckBox("Beim Start anwenden (Dienst tuxdex-tuning)")
+        self.persist.setChecked(os.path.exists(self.lib.CONFIG_FILE))
+        bar.body.addWidget(self.persist)
+        self.lay.addWidget(bar)
+        out = Panel("Ausgabe")
+        self.log = LogView(120)
+        out.body.addWidget(self.log)
+        self.lay.addWidget(out)
+        self.lay.addStretch(1)
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self._live)
+        self.timer.start(3000)
+        self._live()
+
+    def _save_defaults(self):
+        if not os.path.exists(TUNING_DEFAULTS_FILE):
+            try:
+                os.makedirs(os.path.dirname(TUNING_DEFAULTS_FILE), exist_ok=True)
+                with open(TUNING_DEFAULTS_FILE, "w", encoding="utf-8") as f:
+                    json.dump(self.snap, f, default=str)
+            except OSError:
+                log_caught("TuningTab._save_defaults")
+
+    # ---- Bausteine
+    def _slider(self, panel, key, title, lo, hi, val, step, unit):
+        row = QHBoxLayout()
+        row.setSpacing(10)
+        lab = Label(title, "FieldLabel")
+        lab.setMinimumWidth(190)
+        sl = QSlider(Qt.Horizontal)
+        sl.setRange(int(lo), int(max(hi, lo + 1)))
+        sl.setSingleStep(step)
+        sl.setPageStep(step * 5)
+        sl.setValue(int(val))
+        out = Label(f"{int(val)} {unit}", "Value")
+        out.setMinimumWidth(90)
+        sl.valueChanged.connect(lambda v: out.setText(f"{v} {unit}"))
+        row.addWidget(lab)
+        row.addWidget(sl, 1)
+        row.addWidget(out)
+        panel.body.addLayout(row)
+        self.ctl[key] = sl
+
+    def _combo(self, panel, key, title, options, cur):
+        cb = QComboBox()
+        cb.addItems(options)
+        cb.setCurrentText(cur)
+        cb.setMinimumHeight(34)
+        panel.body.addLayout(Field(title, cb))
+        self.ctl[key] = cb
+
+    def _build_cpu(self):
+        c = self.snap["cpu"]
+        if not c.get("present"):
+            return
+        p = Panel("Prozessor (CPU)")
+        p.body.addWidget(Label(tr("Treiber: {}").format(c.get("driver") or "?"), "Hint"))
+        if c.get("governors"):
+            self._combo(p, "cpu.governor", "Governor (Taktstrategie)", c["governors"], c["governor"])
+        if c.get("epps"):
+            self._combo(p, "cpu.epp", "Energie-Vorgabe (EPP)", c["epps"], c["epp"])
+        if c.get("boost") is not None:
+            cb = QCheckBox("Boost / Turbo erlauben")
+            cb.setChecked(c["boost"]["on"])
+            p.body.addWidget(cb)
+            self.ctl["cpu.boost"] = cb
+        if c.get("fmax"):
+            self._slider(p, "cpu.max_mhz", tr("Höchsttakt"), c["fmin"], c["fmax"], c["fcur_max"] or c["fmax"], 100, "MHz")
+        if c.get("rapl"):
+            r = c["rapl"][0]
+            self._slider(p, "cpu.rapl", tr("Leistungsgrenze (dauerhaft)"), 5, int(r["max_watts"] or max(r["watts"], 15) * 2),
+                         r["watts"], 1, "W")
+        self.lay.addWidget(p)
+
+    def _gpu_key(self, g):
+        return g["card"] if "card" in g else f"nvidia{g['index']}"
+
+    def _build_gpu(self, g):
+        k = self._gpu_key(g)
+        title = {"amd": "AMD", "intel": "Intel", "nvidia": "NVIDIA"}[g["vendor"]]
+        p = Panel(f"{tr('Grafik')} · {title} · {g.get('name', '')}")
+        if g["vendor"] == "amd":
+            if g.get("level"):
+                self._combo(p, f"{k}.level", "Leistungsstufe", g["level"]["options"], g["level"]["value"])
+            if g.get("cap") and g["cap"]["max"]:
+                self._slider(p, f"{k}.watts", tr("Leistungsgrenze"), g["cap"]["min"] or 1, g["cap"]["max"], g["cap"]["watts"], 1, "W")
+            od = g.get("od")
+            if od:
+                if "sclk_range" in od:
+                    self._slider(p, f"{k}.sclk_max", tr("Höchsttakt GPU"), od["sclk_range"][0], od["sclk_range"][1], od["sclk_max"], 10, "MHz")
+                if "mclk_range" in od:
+                    self._slider(p, f"{k}.mclk_max", tr("Höchsttakt Speicher"), od["mclk_range"][0], od["mclk_range"][1], od["mclk_max"], 10, "MHz")
+            else:
+                p.body.addWidget(Label("Takt ändern ist bei dieser Karte nicht freigeschaltet. Dafür braucht der Kernel den "
+                                       "Parameter amdgpu.ppfeaturemask=0xffffffff (Bootmenü) – das ist ein Eingriff, den "
+                                       "Tuxdex dir überlässt.", "Hint", wrap=True))
+        elif g["vendor"] == "intel":
+            m = g["max"]
+            self._slider(p, f"{k}.max_mhz", tr("Höchsttakt GPU"), m["lo"], m["hi"], m["value"], 50, "MHz")
+        else:
+            self._slider(p, f"{k}.watts", tr("Leistungsgrenze"), g["min"], g["max"], g["limit"], 1, "W")
+            p.body.addWidget(Label("Takt-Offsets (Übertakten) erfordern bei NVIDIA „Coolbits“ unter X11 und gehören nicht zu "
+                                   "Tuxdex – hier geht die sichere Leistungsgrenze.", "Hint", wrap=True))
+        self.lay.addWidget(p)
+
+    # ---- Anzeige
+    def _live(self):
+        if not self.isVisible():
+            return
+        parts = []
+        t = self.lib.cpu_temperature()
+        if t:
+            parts.append(f"CPU {t:.0f} °C")
+        for g in self.lib.read_nvidia_gpus():
+            parts.append(f"NVIDIA {g['temp']:.0f} °C · {g['draw']:.0f} W · {g['clock']:.0f} MHz")
+        for g in self.lib.read_amd_gpus():
+            if g.get("temp"):
+                parts.append(f"AMD {g['temp']:.0f} °C")
+        self.live.setText(tr("Jetzt: ") + "  ·  ".join(parts) if parts else "")
+
+    # ---- Werte einsammeln und anwenden
+    def _val(self, key):
+        w = self.ctl.get(key)
+        if isinstance(w, QComboBox):
+            return w.currentText()
+        if isinstance(w, QCheckBox):
+            return w.isChecked()
+        if isinstance(w, QSlider):
+            return w.value()
+        return None
+
+    def collect(self):
+        cpu = {"governor": self._val("cpu.governor"), "epp": self._val("cpu.epp"), "boost": self._val("cpu.boost"),
+               "max_mhz": self._val("cpu.max_mhz"), "rapl_watts": self._val("cpu.rapl")}
+        cpu = {k: v for k, v in cpu.items() if v is not None}
+        gpus = {}
+        for g in self.snap["gpus"]:
+            k = self._gpu_key(g)
+            gpus[k] = {n: self._val(f"{k}.{n}") for n in ("level", "watts", "sclk_max", "mclk_max", "max_mhz")
+                       if self._val(f"{k}.{n}") is not None}
+        return cpu, gpus
+
+    def _plan(self, cpu_want, gpu_wants):
+        cur = self.lib.read_all()
+        writes = list(self.lib.plan_cpu(cur["cpu"], cpu_want))
+        for g in cur["gpus"]:
+            writes += self.lib.plan_gpu(g, gpu_wants.get(self._gpu_key(g), {}))
+        return writes
+
+    def apply(self):
+        self._run_plan(*self.collect(), what="Anwenden")
+
+    def reset(self):
+        try:
+            with open(TUNING_DEFAULTS_FILE, encoding="utf-8") as f:
+                snap = json.load(f)
+        except (OSError, ValueError):
+            show_info(self, "Zurücksetzen", "Keine gespeicherten Ausgangswerte gefunden.")
+            return
+        cw, gw = self.lib.defaults_want(snap)
+        self.persist.setChecked(False)
+        self._run_plan(cw, gw, what="Zurücksetzen", remove_persist=True)
+
+    def _run_plan(self, cpu_want, gpu_wants, what, remove_persist=False):
+        writes = self._plan(cpu_want, gpu_wants)
+        steps = self.lib.to_steps(writes)
+        persist = self.persist.isChecked() and not remove_persist
+        if not steps and not remove_persist and not persist:
+            show_info(self, what, "Nichts zu ändern – die Werte entsprechen schon dem aktuellen Stand.")
+            return
+        if not ask_confirm(self, what, "\n".join(label for label, _c in steps) or tr("Start-Dienst anpassen"), what) \
+                or not self.app.priv.ensure(self):
+            return
+        seq = [{"cmd": c, "needs_sudo": True, "label": "sudo " + l} for l, c in steps]
+        cfg_path = self.lib.CONFIG_FILE
+        if persist:
+            tmp = os.path.join(tempfile.mkdtemp(prefix="tuxdex-tuning-"), "tuning.json")
+            self.lib.save_config(writes, tmp)
+            seq += [{"cmd": ["install", "-Dm644", tmp, cfg_path], "needs_sudo": True, "label": f"sudo install {cfg_path}"},
+                    {"cmd": ["systemctl", "enable", "tuxdex-tuning.service"], "needs_sudo": True,
+                     "label": "systemctl enable tuxdex-tuning.service"}]
+        elif remove_persist or os.path.exists(cfg_path):
+            seq += [{"cmd": ["systemctl", "disable", "tuxdex-tuning.service"], "needs_sudo": True,
+                     "label": "systemctl disable tuxdex-tuning.service"},
+                    {"cmd": ["rm", "-f", cfg_path], "needs_sudo": True, "label": f"sudo rm -f {cfg_path}"}]
+        self.badge.set("warn", tr("Läuft …"))
+        run_sequence(seq, self.log, lambda: ui(lambda: self.badge.set("ok", tr("Fertig"))))
+
+
 class ConsoleDock(QFrame):
     """Konsole, unten in jedem Fenster angepinnt (Strg+J): kurz etwas eintippen, ohne das Modul zu verlassen."""
 
@@ -26334,7 +26593,7 @@ class MainWindow(QWidget):
         # bis dahin steht ein leerer Platzhalter im Stack, damit die Indizes stimmen.
         self.page_classes = {
             "update": UpdaterTab, "software": SoftwareTab, "flatpak": FlatpakTab, "swap": SwapTab, "restore": RestoreTab, "setup": SetupTab, "drivers": DriversTab, "printer": PrinterTab, "diagnose": DiagnoseTab, "kernel": KernelTab, "windows": WindowsTab,
-            "disks": DisksTab, "flash": FlashTab, "storage": StorageTab, "backup": BackupTab, "tasks": TaskTab, "terminal": TerminalTab, "isobuilder": IsoBuilderTab, "gaming": GamingTab, "fans": FansTab, "antivirus": AntivirusTab,
+            "disks": DisksTab, "flash": FlashTab, "storage": StorageTab, "backup": BackupTab, "tasks": TaskTab, "terminal": TerminalTab, "isobuilder": IsoBuilderTab, "gaming": GamingTab, "tuning": TuningTab, "fans": FansTab, "antivirus": AntivirusTab,
             "network": NetworkTab, "security": SecurityTab, "users": UsersTab,
         }
         self.tabs = []

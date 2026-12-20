@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.32.0--beta-2fb3a3">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.33.0--beta-2fb3a3">
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-2fb3a3">
   <img alt="For Arch Linux" src="https://img.shields.io/badge/for-Arch%20Linux-1793d1">
   <img alt="Python" src="https://img.shields.io/badge/python-3.11%2B-3776ab">
@@ -75,6 +75,7 @@ Tuxdex is a **toolkit**: under **Settings → Modules** you choose which tools a
 | **Task manager** | Processes with program icons, CPU, RAM, disk I/O, energy estimate · performance tiles with details on click: CPU (clock, caches, virtualization), RAM (speed, slots, type), drives, GPU (clock, power, VRAM, PCIe), network, battery, fans · system: CPU/GPU name, mainboard, IP addresses, DNS · **autostart & boot time** · **version status** of graphics driver, microcode, BIOS, kernel, firmware · **total power consumption** (measured on battery, estimated on AC) with kWh counter and cost |
 | **Fans** | Fan speeds (rpm) and temperatures live · set a fan to a **fixed speed** or draw your own **fan curve** (drag points, presets Quiet/Balanced/Strong) · a small background service applies it, raises to 100 % at the emergency temperature (90 °C) or if a sensor fails, and hands the fans back to the firmware on exit · for laptops without fan access, a **power profile** (quiet / balanced / performance) changes the fan behavior · only direct control for fans Linux can control (many laptops cannot – the module then says why) · *not officially tested yet* |
 | **Antivirus** *(hidden at first)* | ClamAV is mainly meant for servers and of little use on Linux desktops – an own tool for desktop users is on the [roadmap](#roadmap). Front end for an already installed ClamAV (optional): update signatures, scan folders or the whole system – with **live progress** (files, data, speed, time left) and whether the scan is running or stuck · quarantine with restore |
+| **Tuning** | CPU/GPU for **AMD, Intel, NVIDIA**: governor, EPP, boost, max clock, power limits, AMD GPU clocks (where enabled), Intel GPU max clock, NVIDIA power limit · allow-list only, until reboot (optional boot service), reset |
 | **Gaming** | Readiness check (Vulkan 64/32-bit, multilib, Steam, GameMode, MangoHud, Wine, controller rules, `vm.max_map_count`) with one-click fixes · **Steam launch-option builder** (incl. hybrid GPU/PRIME) · power profile · clean shader/browser caches |
 | **ISO builder** | Click together your own Arch live ISO (archiso): desktop, programs (**search with logos**), preset user, SSH and **Wi-Fi**, live hints · **Normal / Expert** mode (kernel parameters, services, own files, startup script …) |
 | **Dashboard** | Module tiles in groups plus **widgets with a freely chosen grid** (columns, cell height, tile size): clock, CPU/RAM, disk space, updates, note, quick command |
@@ -293,6 +294,7 @@ tuxdex_i18n.py         English language catalog (data only)
 tuxdex_fans.py         Fan control: detection, curves and the background service
 tuxdex_iso.py          ISO builder: archiso profile generation
 tuxdex_gaming.py       Gaming: readiness check, Steam launch options, cache cleanup
+tuxdex_tuning.py       Tuning: CPU/GPU settings with an allow-list of sysfs writes
 tuxdex_autoupdate.py   Automatic updates: schedule, hold rules and the timer runner
 tuxdex_metrics.py       Measurements for the Plasma widget (stdlib only)
 tuxdex-fans.service    systemd unit for the fan service

@@ -1,6 +1,6 @@
 # Maintainer: PyloGER (Voxellab) <contact@voxellab.de>
 pkgname=tuxdex
-pkgver=1.32.0
+pkgver=1.33.0
 epoch=1
 pkgrel=1
 pkgdesc="Graphical system management for Arch Linux: updates, software, backup, Flatpak permissions, disks, storage, task manager, antivirus, security & Mullvad VPN"
@@ -38,6 +38,8 @@ source=(
         tuxdex_fans.py
         tuxdex_iso.py
         tuxdex_gaming.py
+        tuxdex_tuning.py
+        tuxdex-tuning.service
         tuxdex_autoupdate.py
         tuxdex_metrics.py
         tuxdex-fans.service
@@ -76,11 +78,13 @@ source=(
         tuxdex-256.png
         tuxdex-512.png
         LICENSE)
-sha256sums=('f5b72d9a79a828b7a960fa744d764681b0063ba03029eb1dce24329a8f40766f'
-            '7a7721a3065120f5ff5ed0186bd356d7169d08d082318fc292871971a7217ba1'
+sha256sums=('6ff484a616cdc68279eba5b30ff60397a229602d972ac3ae8d43f5cedfccdb80'
+            'da69c21aed67f680e3212460759aae85c46e469300b3df486d25602f3cf1331b'
             'b31eb0aae1dca06b33924d2f3be5d465b3ceccd5e86d0249770c681915641a08'
             'fb0fa5cf2efcf2dc98ed375e3ab99ed60dd4f7fb709b47d4189b1e5b4eeef4a3'
             '4de89439ec5aee476e19912ff35722c81a24ab62a3838d5702b060105c44a50a'
+            'df2f7bfeabaf1cf6de39bd680694c344a5ad6219f624455e433de629cc2c685e'
+            'c44c9f91e5138e7bdf85f25635065e680078e5f9769038f74b989e129f3a3a6c'
             '2ab317ad8951f834986f7382e9cd13ec88905f79e9fa3c282cf7b94065c4500f'
             '04b76830371e1cbd3c0d14eeb773ec6de356123ee78ec00f38b8bba8e1d5f0ea'
             'd3600ce960ed7e68e49cdfbdcb15bfd9b9b1511286fe65d41d86ca219d815c4d'
@@ -88,22 +92,22 @@ sha256sums=('f5b72d9a79a828b7a960fa744d764681b0063ba03029eb1dce24329a8f40766f'
             '0e3b9b9fd84f69d4e512a27d2eb74b435c41d88c8ccd3871a52e52659c1ddecc'
             'f78cb7f6fe39506f562f866a0c506545196aa292380841b00ba067588b288a7a'
             '3c5369f59e8f88c2cbcb21d18b1e2ee10c8f37adb5ae56670c067c0c83ce742b'
-            '055782fafa503f20db7f0e06e10508cd6529783392ee3a19b9b0de08c3cb051e'
+            '5db18157ccd43d341151c250fbef3ec1d7652102e9b520c9c3cca34c7040b448'
             '19bc1276f915a73756bfd428034e4030f42a505631bbd24984051b74c23df383'
             '233cc2a9ccb74514c8b62c81fec6396222a0f24a6b0e5abd8059ed18ba7b7df7'
             '87b2b3c656b2af189e2e1057f7d2fcb047d42deef6b92cd6367d201ecaba79cc'
             '4af75392bb89ce24dffd808c4ef436a97ec73e46f6740eb31672e1afee575f5b'
-            'd2b111b8e0fa5873622a8a3b76f435dec751309c3adf7a76e6ec53b8fd89cead'
+            '48c84f3535fcbacf343059eeeb8e0b0ffe1cc04cda62073e96a3691146924149'
             'bf5961e84607de17d6a8d2ddeb4bc42483a55876877964f52e61afcaef5eec39'
             '0a667d53448a2fa39d2d97c0b34c68bb833f3b11ae66bb009f9b579ca2e27c87'
             'd67b7e784cb01bedbbd46becbf334b06c4c6840867c0b67c946aa6fdf277340b'
             '691889af1e81bb3d885de28962fe6f8f54df6d5f470d0250de34ab526f2dbecb'
-            '0d78bf6c29a01b5625dd16714fe94dc46b10b75e0f35cf485675d4654b857db9'
+            '02b954dda0dfeb39e35f3e830ecfd549af2e67147b30c686d2d6aa605bea28c9'
             '55e4615da50da20db027d6de9999d7b7636c6d05036000d2c8772a559385f4ed'
             'a3c177424bd4867e7b207e8d94d8da74d539aad10bee5e0a49be6ac4746e7d7e'
             '57602033c8ab01f194c204e3ce36751430232132e50f080c27f8a0ebe594ea11'
             '6cb8ea00431bde89bd8140411fd2d747d758c271aabef83e5715736c5e921b91'
-            '4700ff5df8b3e8707dad03e17794e6ad4248dc2c414f5b88b92ff0471ca113a1'
+            'ac98277c55d4260376da79e267400c37a93bda7470290ca124d94c184076aded'
             '80117f84df08de4cfefe9d46ba4f1189c467bf031b6efcc4284969530238906c'
             'a67852adffe5d12ccd2c9eda437962319560b18e12a3f8352b718ec77d6dcc42'
             'ca852a81ba24273fc41c8229b37e46d1e4cd247ee53488538f73d3f54372ec5c'
@@ -126,6 +130,8 @@ package() {
     install -Dm644 tuxdex_fans.py "$pkgdir/usr/lib/$pkgname/tuxdex_fans.py"
     install -Dm644 tuxdex_iso.py "$pkgdir/usr/lib/$pkgname/tuxdex_iso.py"
     install -Dm644 tuxdex_gaming.py "$pkgdir/usr/lib/$pkgname/tuxdex_gaming.py"
+    install -Dm644 tuxdex_tuning.py "$pkgdir/usr/lib/$pkgname/tuxdex_tuning.py"
+    install -Dm644 tuxdex-tuning.service "$pkgdir/usr/lib/systemd/system/tuxdex-tuning.service"
     install -Dm644 tuxdex_autoupdate.py "$pkgdir/usr/lib/$pkgname/tuxdex_autoupdate.py"
     install -Dm644 tuxdex_metrics.py "$pkgdir/usr/lib/$pkgname/tuxdex_metrics.py"
     _w="$pkgdir/usr/share/plasma/plasmoids/de.voxellab.tuxdex.monitor"

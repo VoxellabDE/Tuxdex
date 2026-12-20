@@ -1636,3 +1636,45 @@ def test_dashboard_widgets_follow_the_grid(tx, qapp, tmp_path, monkeypatch):
         win.close()
         win.deleteLater()
         _pump(qapp, 0.1)
+
+
+def test_tuning_tab_plans_only_allowed_changes(tx, qapp, tmp_path, monkeypatch):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("tt", os.path.join(os.path.dirname(os.path.abspath(tx.__file__)), "tests", "test_tuning.py"))
+    tt = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tt)
+    root = tt.fake_sys(tmp_path / "sys")
+    lib = tx.tuning_lib()
+    monkeypatch.setattr(tx, "TUNING_DEFAULTS_FILE", str(tmp_path / "defaults.json"))
+    monkeypatch.setattr(lib, "read_all", lambda *a, **k: {"cpu": lib.read_cpu(root), "gpus": lib.read_amd_gpus(root) + lib.read_intel_gpus(root)})
+    for fn in ("read_nvidia_gpus", "cpu_temperature"):
+        monkeypatch.setattr(lib, fn, lambda *a, **k: [] if fn == "read_nvidia_gpus" else None)
+    real_plan_cpu, real_plan_gpu = lib.plan_cpu, lib.plan_gpu
+    monkeypatch.setattr(lib, "plan_cpu", lambda cpu, want, r=root: real_plan_cpu(cpu, want, r))
+    monkeypatch.setattr(lib, "plan_gpu", lambda g, want, r=root: real_plan_gpu(g, want, r))
+    monkeypatch.setattr(lib, "to_steps", lambda writes, r=root, f=lib.to_steps: f(writes, r))
+    seen, asked = [], []
+    monkeypatch.setattr(tx, "ask_confirm", lambda *a, **k: asked.append(a[2]) or True)
+    monkeypatch.setattr(tx, "run_sequence", lambda steps, log, on_all_done=None: seen.append(steps) or object())
+
+    class App:
+        def set_status(self, t):
+            pass
+
+        class priv:
+            @staticmethod
+            def ensure(w):
+                return True
+    tab = tx.TuningTab(App())
+    assert not tab.b_apply.isEnabled()                                    # erst nach der Risiko-Bestätigung
+    tab.ack.setChecked(True)
+    assert tab.b_apply.isEnabled() and os.path.exists(str(tmp_path / "defaults.json"))
+    tab.ctl["cpu.governor"].setCurrentText("performance")
+    tab.ctl["cpu.boost"].setChecked(False)
+    tab.ctl["card1.watts"].setValue(110)
+    tab.apply()
+    cmds = [s["cmd"] for s in seen[-1]]
+    assert all(c[:2] == ["sh", "-c"] for c in cmds) and any(c[-2] == "performance" for c in cmds)
+    assert any(c[-2] == "110000000" for c in cmds) and any(c[-1].endswith("cpufreq/boost") and c[-2] == "0" for c in cmds)
+    assert all(s["needs_sudo"] for s in seen[-1])
+    tab.timer.stop()

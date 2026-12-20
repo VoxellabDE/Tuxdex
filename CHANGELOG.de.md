@@ -2,6 +2,12 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.33.0
+
+- Neu: Modul **Tuning** (unter Hardware, standardmäßig aus; für Fortgeschrittene) für **AMD, Intel und NVIDIA**: CPU **Governor, Energie-Vorgabe (EPP), Boost/Turbo, Höchsttakt und dauerhafte Leistungsgrenze** (RAPL), AMD-Grafik **Leistungsstufe, Leistungsgrenze und – wo der Kernel es freigibt – maximaler GPU-/Speichertakt**, Intel-Grafik **Höchsttakt**, NVIDIA **Leistungsgrenze**. Live-Temperaturen, verpflichtende Risiko-Bestätigung, **Zurücksetzen** auf die Werte vom ersten Öffnen.
+- **Sicherheit eingebaut**: Geschrieben wird nur über eine Positivliste von sysfs-Pfaden mit geprüften Werten (plus `nvidia-smi -pl`), begrenzt auf die Bereiche, die die Hardware meldet; alles gilt **bis zum Neustart**, außer du setzt „Beim Start anwenden“ (Dienst `tuxdex-tuning`, standardmäßig aus, wendet dieselbe Positivliste an).
+- Neue Dateien `tuxdex_tuning.py` und `tuxdex-tuning.service`.
+
 ## 1.32.0
 
 - **Dashboard-Widgets mit frei wählbarem Raster** (wie bei OBS): Knopf **⚙ Anpassen** neben der Suche. Du bestimmst die **Zahl der Spalten** (2–12), die **Höhe eines Feldes** und die **Größe der Modul-Kacheln** (klein / mittel / groß). Widgets: **Uhr und Datum, CPU und RAM, Speicherplatz, Updates** (Klick öffnet sie), **Notiz** (wird gespeichert) und **Schnellbefehl** (läuft nach Rückfrage in der angepinnten Konsole) – jeweils 1×1 bis 4×2 Felder, im Dialog hinzufügen, entfernen und ordnen. Die Widgets füllen das Raster von links oben und folgen der Fenstergröße.
