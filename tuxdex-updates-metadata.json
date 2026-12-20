@@ -7,7 +7,7 @@
         "Authors": [{"Name": "Tuxdex"}],
         "License": "GPL-3.0-or-later",
         "Category": "System Information",
-        "Version": "1.31.0",
+        "Version": "1.32.0",
         "Website": "https://github.com/VoxellabDE/Tuxdex"
     },
     "KPackageStructure": "Plasma/Applet",

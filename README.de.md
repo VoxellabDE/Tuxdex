@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.31.0--beta-2fb3a3">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.32.0--beta-2fb3a3">
   <img alt="Lizenz" src="https://img.shields.io/badge/lizenz-GPL--3.0-2fb3a3">
   <img alt="Für Arch Linux" src="https://img.shields.io/badge/f%C3%BCr-Arch%20Linux-1793d1">
   <img alt="Python" src="https://img.shields.io/badge/python-3.11%2B-3776ab">
@@ -77,6 +77,7 @@ Tuxdex ist ein **Baukasten**: Unter **Einstellungen → Module** wählst du selb
 | **Antivirus** *(anfangs ausgeblendet)* | ClamAV ist vor allem für Server gedacht und auf Linux-Desktops wenig nützlich – ein eigenes Werkzeug für Desktop-Nutzer steht auf der [Roadmap](#roadmap). Bedienung für ein bereits installiertes ClamAV (optional): Signaturen aktualisieren, Ordner oder ganzes System scannen – mit **Live-Fortschritt** (Dateien, Datenmenge, Tempo, Restzeit) und Status, ob der Scan läuft oder hängt · Quarantäne mit Wiederherstellen |
 | **Gaming** | Bereitschafts-Check (Vulkan 64/32 Bit, multilib, Steam, GameMode, MangoHud, Wine, Controller-Regeln, `vm.max_map_count`) mit Ein-Klick-Korrektur · **Steam-Startoptionen-Baukasten** (auch Hybrid-Grafik/PRIME) · Leistungsprofil · Shader- und Browser-Cache leeren |
 | **ISO-Builder** | Eigene Arch-Live-ISO (archiso) zusammenklicken: Desktop, Programme (**Suche mit Logos**), vorkonfigurierter Benutzer, SSH und **WLAN**, laufende Hinweise · Modus **Normal / Experte** (Kernel-Parameter, Dienste, eigene Dateien, Startskript …) |
+| **Dashboard** | Modul-Kacheln in Bereichen plus **Widgets mit frei wählbarem Raster** (Spalten, Feldhöhe, Kachelgröße): Uhr, CPU/RAM, Speicherplatz, Updates, Notiz, Schnellbefehl |
 | **Konsole** | Eingebautes Terminal: echte Shell, Tabs, **8 Themes oder eigene Farben**, Schrift, **Hintergrundbild**, speicherbare **Sitzungen** (Tabs und Ordner) |
 | **Netzwerk** | **Speedtest** (Antwortzeit, Download, Upload) · offene Ports (per Knopf sperren/freigeben) · lokale/öffentliche IP · **DNS-Leak-Test & VPN/Proxy-Erkennung** · Bedienung für Mullvad VPN · Firewall (ufw) |
 | **Sicherheit** | Sicherheits-Check (VPN, DNS, Proxy, Firewall, LUKS, Secure Boot, CPU-Microcode, Swap-Verschlüsselung, Kernel-Schutz, Updates, Antivirus, offene Ports, SSH, bekannte Sicherheitslücken) · **Checkliste für Wartung, Datenschutz & Performance** (Paketsignaturen, Mirrors, sudo, Protokoll-Größe, Core Dumps, Shell-Verlauf, TRIM, I/O-Scheduler, NTP, alte Kernel-Module, Paketliste …) · **DNS-Leak-Test & VPN/Proxy-Erkennung** · **offene Ports per Knopf sperren/freigeben** · Bedienung für ein bereits installiertes **Mullvad VPN** (optional: Konto, Standort, Kill-Switch, DNS-Filter) · ufw-Firewall mit Regeln |

@@ -774,7 +774,7 @@ def module_enabled(key, settings=None):
 FONTS = {"sans": "Sans Serif", "mono": "Monospace"}
 
 APP_ID = "tuxdex"
-APP_VERSION = "1.31.0"
+APP_VERSION = "1.32.0"
 APP_STAGE = ""             # früher „alpha“ – das Namensschild kommt jetzt vom Kanal (Stabil ohne Zusatz, Beta mit „-beta“)
 
 
@@ -22313,6 +22313,352 @@ class DashTile(QFrame):
             super().keyPressEvent(e)
 
 
+# --------------------------------------------------------------------------
+# Dashboard-Widgets und frei wählbares Raster (wie bei OBS: Unterteilungen und Kachelgröße bestimmst du selbst)
+# --------------------------------------------------------------------------
+
+DASH_TYPES = {                                  # Typ -> (Name, Standardgröße in Rasterfeldern)
+    "clock": ("Uhr und Datum", (2, 1)), "system": ("CPU und RAM", (2, 1)), "disk": ("Speicherplatz", (2, 1)),
+    "updates": ("Updates", (1, 1)), "note": ("Notiz", (2, 2)), "command": ("Schnellbefehl", (1, 1)),
+}
+DASH_SIZES = ((1, 1), (2, 1), (3, 1), (4, 1), (2, 2), (3, 2), (4, 2))
+DASH_TILE_SIZES = {"small": ("Klein", (140, 104)), "medium": ("Mittel", (176, 132)), "large": ("Groß", (224, 168))}
+DASH_DEFAULT = {"cols": 6, "cell": 96, "gap": 14, "tile": "medium", "widgets": []}
+
+
+def dash_config(settings=None):
+    """Dashboard-Einstellungen, gegen Unsinn geprüft: {cols, cell, gap, tile, widgets[{type,w,h,label,command}]}."""
+    st = settings if settings is not None else load_settings()
+    raw = st.get("dash") if isinstance(st.get("dash"), dict) else {}
+    cfg = json.loads(json.dumps(DASH_DEFAULT))
+    for k, lo, hi in (("cols", 2, 12), ("cell", 60, 220), ("gap", 4, 30)):
+        v = raw.get(k)
+        if isinstance(v, int) and not isinstance(v, bool):
+            cfg[k] = max(lo, min(hi, v))
+    if raw.get("tile") in DASH_TILE_SIZES:
+        cfg["tile"] = raw["tile"]
+    for w in (raw.get("widgets") if isinstance(raw.get("widgets"), list) else [])[:40]:
+        if not isinstance(w, dict) or w.get("type") not in DASH_TYPES:
+            continue
+        dw, dh = DASH_TYPES[w["type"]][1]
+        item = {"type": w["type"],
+                "w": max(1, min(cfg["cols"], w["w"] if isinstance(w.get("w"), int) else dw)),
+                "h": max(1, min(4, w["h"] if isinstance(w.get("h"), int) else dh))}
+        if w["type"] == "command":
+            item["label"] = str(w.get("label") or "Befehl")[:24]
+            item["command"] = str(w.get("command") or "").replace("\n", " ").replace("\r", " ")[:200]
+        cfg["widgets"].append(item)
+    return cfg
+
+
+def dash_pack(sizes, cols):
+    """Erstbeste-Lücke-Packen: [(w, h)] -> [(x, y)] im Raster mit `cols` Spalten (Breiten werden auf cols begrenzt)."""
+    grid, out = [], []
+    for w, h in sizes:
+        w = max(1, min(w, cols))
+        y = 0
+        while True:
+            while len(grid) < y + h:
+                grid.append([False] * cols)
+            hit = next((x for x in range(cols - w + 1) if not any(grid[yy][xx] for yy in range(y, y + h)
+                                                                 for xx in range(x, x + w))), None)
+            if hit is not None:
+                for yy in range(y, y + h):
+                    for xx in range(hit, hit + w):
+                        grid[yy][xx] = True
+                out.append((hit, y))
+                break
+            y += 1
+    return out
+
+
+class MiniBar(QWidget):
+    """Schmaler Balken (0–100) für die Dashboard-Widgets."""
+
+    def __init__(self):
+        super().__init__()
+        self.value = 0
+        self.setFixedHeight(8)
+
+    def set(self, v):
+        self.value = max(0, min(100, v))
+        self.update()
+
+    def paintEvent(self, e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(COLORS["bg3"]))
+        p.drawRoundedRect(QRectF(self.rect()), 4, 4)
+        col = COLORS["danger"] if self.value >= 90 else COLORS["warn"] if self.value >= 75 else COLORS["accent"]
+        p.setBrush(QColor(col))
+        p.drawRoundedRect(QRectF(0, 0, max(8, self.width() * self.value / 100), self.height()), 4, 4)
+        p.end()
+
+
+class DashWidget(QFrame):
+    """Infokachel im Dashboard: Uhr, CPU/RAM, Speicherplatz, Updates, Notiz oder Schnellbefehl."""
+
+    def __init__(self, app, spec):
+        super().__init__()
+        self.app, self.spec, self.kind = app, spec, spec["type"]
+        self.setObjectName("Panel")
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(14, 10, 14, 10)
+        lay.setSpacing(4)
+        title = Label(spec.get("label") if self.kind == "command" else DASH_TYPES[self.kind][0], "Hint")
+        lay.addWidget(title)
+        self._cpu_prev = None
+        if self.kind == "clock":
+            self.big = Label("", "Value")
+            self.big.setStyleSheet("font-size: 30px; font-weight: 700;")
+            self.small = Label("", "Muted")
+            lay.addWidget(self.big)
+            lay.addWidget(self.small)
+        elif self.kind in ("system", "disk"):
+            self.l1, self.b1 = Label("", "Muted"), MiniBar()
+            lay.addWidget(self.l1)
+            lay.addWidget(self.b1)
+            if self.kind == "system":
+                self.l2, self.b2 = Label("", "Muted"), MiniBar()
+                lay.addWidget(self.l2)
+                lay.addWidget(self.b2)
+            lay.addStretch(1)
+        elif self.kind == "updates":
+            self.big = Label("…", "Value")
+            self.big.setStyleSheet("font-size: 28px; font-weight: 700;")
+            self.small = Label("", "Muted")
+            lay.addWidget(self.big)
+            lay.addWidget(self.small)
+            self.setCursor(Qt.PointingHandCursor)
+            lay.addStretch(1)
+        elif self.kind == "note":
+            self.edit = QPlainTextEdit()
+            self.edit.setPlaceholderText(tr("Notiz …"))
+            self.edit.setPlainText(str(load_settings().get("dash_note", "")))
+            self.edit.textChanged.connect(self._note_changed)
+            self._note_timer = QTimer(self)
+            self._note_timer.setSingleShot(True)
+            self._note_timer.timeout.connect(lambda: save_settings({"dash_note": self.edit.toPlainText()[:5000]}))
+            lay.addWidget(self.edit, 1)
+        elif self.kind == "command":
+            lay.addStretch(1)
+            lay.addWidget(Button("▶  " + tr("Ausführen"), "primary", self._run_command, spec.get("command", "")))
+            lay.addStretch(1)
+        self.tick()
+
+    def _note_changed(self):
+        self._note_timer.start(800)
+
+    def _run_command(self):
+        cmd = self.spec.get("command", "").strip()
+        if not cmd:
+            return
+        if not ask_confirm(self, self.spec.get("label", "Befehl"), tr("In der Konsole ausführen?") + "\n\n" + cmd, "Ausführen"):
+            return
+        self.app.toggle_console(True)
+        view = getattr(self.app.console_dock, "view", None)
+        if isinstance(view, TerminalView):
+            view.session.write((cmd + "\n").encode("utf-8", "replace"))
+
+    def mousePressEvent(self, e):
+        if self.kind == "updates" and e.button() == Qt.LeftButton:
+            self.app.open_module("update")
+        super().mousePressEvent(e)
+
+    def tick(self):
+        k = self.kind
+        if k == "clock":
+            now = datetime.now()
+            self.big.setText(now.strftime("%H:%M"))
+            self.small.setText(now.strftime("%A, %d. %B %Y") if LANG == "de" else now.strftime("%A, %B %d, %Y"))
+        elif k == "system":
+            try:
+                with open("/proc/stat") as f:
+                    parts = [int(x) for x in f.readline().split()[1:]]
+                idle, total = parts[3] + parts[4], sum(parts)
+                if self._cpu_prev:
+                    di, dt = idle - self._cpu_prev[0], total - self._cpu_prev[1]
+                    cpu = 100 * (1 - di / dt) if dt > 0 else 0
+                    self.l1.setText(f"CPU {cpu:.0f} %")
+                    self.b1.set(cpu)
+                self._cpu_prev = (idle, total)
+                mem = {l.split(":")[0]: int(l.split()[1]) for l in open("/proc/meminfo") if ":" in l}
+                used = 100 * (1 - mem["MemAvailable"] / mem["MemTotal"])
+                self.l2.setText(f"RAM {used:.0f} %  ({fmt_bytes((mem['MemTotal'] - mem['MemAvailable']) * 1024)})")
+                self.b2.set(used)
+            except (OSError, KeyError, ValueError, ZeroDivisionError):
+                pass
+        elif k == "disk":
+            try:
+                du = shutil.disk_usage("/")
+                self.l1.setText(tr("{} frei von {}").format(fmt_bytes(du.free), fmt_bytes(du.total)))
+                self.b1.set(100 * du.used / du.total)
+            except OSError:
+                pass
+        elif k == "updates":
+            n, imp = getattr(self.app, "_sys_updates", (0, 0))
+            self.big.setText(str(n))
+            self.small.setText(tr("wichtig: {}").format(imp) if imp else tr("System-Updates") if n else tr("alles aktuell"))
+
+
+class DashEditDialog(QDialog):
+    """Dashboard anpassen: Raster (Spalten, Zeilenhöhe), Kachelgröße und Widgets hinzufügen, entfernen, ordnen."""
+
+    def __init__(self, parent, cfg, on_apply):
+        super().__init__(parent)
+        self.setWindowTitle("Dashboard anpassen")
+        self.cfg = json.loads(json.dumps(cfg))
+        self.on_apply = on_apply
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(24, 20, 24, 18)
+        lay.setSpacing(10)
+        lay.addWidget(Label("Dashboard anpassen", "DialogTitle"))
+        lay.addWidget(Label("Das Raster bestimmt, wie fein die Widgets unterteilt sind. Widgets füllen es der Reihe nach "
+                            "von links oben.", "Muted", wrap=True))
+        self.cols = QSpinBox()
+        self.cols.setRange(2, 12)
+        self.cols.setValue(self.cfg["cols"])
+        self.cell = QSpinBox()
+        self.cell.setRange(60, 220)
+        self.cell.setSingleStep(10)
+        self.cell.setSuffix(" px")
+        self.cell.setValue(self.cfg["cell"])
+        self.tile = QComboBox()
+        for key, (name, _sz) in DASH_TILE_SIZES.items():
+            self.tile.addItem(tr(name), key)
+        self.tile.setCurrentIndex(self.tile.findData(self.cfg["tile"]))
+        row = QHBoxLayout()
+        row.setSpacing(12)
+        row.addLayout(Field("Spalten (Unterteilungen)", self.cols), 1)
+        row.addLayout(Field("Höhe eines Feldes", self.cell), 1)
+        row.addLayout(Field("Größe der Modul-Kacheln", self.tile), 1)
+        lay.addLayout(row)
+        lay.addWidget(Label("Widgets".upper(), "FieldLabel"))
+        self.lst = QListWidget()
+        self.lst.setMinimumHeight(170)
+        self.lst.currentRowChanged.connect(self._select)
+        lay.addWidget(self.lst)
+        ctl = QHBoxLayout()
+        ctl.setSpacing(8)
+        self.b_add = Button("Hinzufügen ▾", "primary", self._add_menu)
+        ctl.addWidget(self.b_add)
+        ctl.addWidget(Button("Entfernen", "ghost", self._remove))
+        ctl.addWidget(Button("↑", "ghost", lambda: self._move(-1)))
+        ctl.addWidget(Button("↓", "ghost", lambda: self._move(1)))
+        ctl.addStretch(1)
+        self.size = QComboBox()
+        for w, h in DASH_SIZES:
+            self.size.addItem(f"{w} × {h}", (w, h))
+        self.size.currentIndexChanged.connect(self._size_changed)
+        ctl.addWidget(Label("Größe", "FieldLabel"))
+        ctl.addWidget(self.size)
+        lay.addLayout(ctl)
+        self.e_label = LineEdit("", "Name des Knopfs")
+        self.e_cmd = LineEdit("", "Befehl, z. B. systemctl --user restart plasma-plasmashell", mono=True)
+        self.e_label.textChanged.connect(self._cmd_changed)
+        self.e_cmd.textChanged.connect(self._cmd_changed)
+        self.cmd_box = QWidget()
+        cl = QVBoxLayout(self.cmd_box)
+        cl.setContentsMargins(0, 0, 0, 0)
+        cl.addLayout(Field("Schnellbefehl: Name", self.e_label))
+        cl.addLayout(Field("Schnellbefehl: Befehl (läuft nach Rückfrage in der Konsole)", self.e_cmd))
+        lay.addWidget(self.cmd_box)
+        btns = QHBoxLayout()
+        btns.addWidget(Button("Zurücksetzen", "ghost", self._reset))
+        btns.addStretch(1)
+        btns.addWidget(Button("Abbrechen", "ghost", self.reject))
+        btns.addWidget(Button("Übernehmen", "primary", self._ok))
+        lay.addLayout(btns)
+        self.setMinimumWidth(560)
+        self._fill()
+
+    def _label(self, w):
+        name = DASH_TYPES[w["type"]][0] if w["type"] != "command" else w.get("label", "Befehl")
+        return f"{tr(name)}   ·   {w['w']} × {w['h']}"
+
+    def _fill(self, row=0):
+        self.lst.blockSignals(True)
+        self.lst.clear()
+        for w in self.cfg["widgets"]:
+            self.lst.addItem(self._label(w))
+        self.lst.blockSignals(False)
+        self.lst.setCurrentRow(min(row, self.lst.count() - 1))
+        self._select(self.lst.currentRow())
+
+    def _cur(self):
+        r = self.lst.currentRow()
+        return self.cfg["widgets"][r] if 0 <= r < len(self.cfg["widgets"]) else None
+
+    def _select(self, _r):
+        w = self._cur()
+        self.size.setEnabled(w is not None)
+        self.cmd_box.setVisible(bool(w and w["type"] == "command"))
+        if w:
+            self.size.blockSignals(True)
+            self.size.setCurrentIndex(max(0, self.size.findData((w["w"], w["h"]))))
+            self.size.blockSignals(False)
+            self.e_label.blockSignals(True)
+            self.e_cmd.blockSignals(True)
+            self.e_label.setText(w.get("label", ""))
+            self.e_cmd.setText(w.get("command", ""))
+            self.e_label.blockSignals(False)
+            self.e_cmd.blockSignals(False)
+
+    def _add_menu(self):
+        from PySide6.QtWidgets import QMenu
+        m = QMenu(self)
+        for key, (name, (w, h)) in DASH_TYPES.items():
+            m.addAction(tr(name), lambda k=key, w=w, h=h: self._add(k, w, h))
+        m.exec(QCursor.pos())
+
+    def _add(self, key, w, h):
+        item = {"type": key, "w": w, "h": h}
+        if key == "command":
+            item.update({"label": tr("Befehl"), "command": ""})
+        self.cfg["widgets"].append(item)
+        self._fill(len(self.cfg["widgets"]) - 1)
+
+    def _remove(self):
+        r = self.lst.currentRow()
+        if 0 <= r < len(self.cfg["widgets"]):
+            del self.cfg["widgets"][r]
+            self._fill(r)
+
+    def _move(self, d):
+        r, ws = self.lst.currentRow(), self.cfg["widgets"]
+        if 0 <= r < len(ws) and 0 <= r + d < len(ws):
+            ws[r], ws[r + d] = ws[r + d], ws[r]
+            self._fill(r + d)
+
+    def _size_changed(self, _i):
+        w = self._cur()
+        if w and self.size.currentData():
+            w["w"], w["h"] = self.size.currentData()
+            self.lst.currentItem().setText(self._label(w))
+
+    def _cmd_changed(self, *_):
+        w = self._cur()
+        if w and w["type"] == "command":
+            w["label"], w["command"] = self.e_label.text()[:24], self.e_cmd.text()
+            self.lst.currentItem().setText(self._label(w))
+
+    def _reset(self):
+        self.cfg = json.loads(json.dumps(DASH_DEFAULT))
+        self.cols.setValue(self.cfg["cols"])
+        self.cell.setValue(self.cfg["cell"])
+        self.tile.setCurrentIndex(self.tile.findData(self.cfg["tile"]))
+        self._fill()
+
+    def collect(self):
+        self.cfg.update({"cols": self.cols.value(), "cell": self.cell.value(), "tile": self.tile.currentData()})
+        return dash_config({"dash": self.cfg})
+
+    def _ok(self):
+        self.on_apply(self.collect())
+        self.accept()
+
+
 class DashboardPage(Page):
     """Übersicht aller Module als Kacheln – die Alternative zur Tab-Leiste (Einstellungen → Navigation)."""
     GAP = 14
@@ -22332,7 +22678,18 @@ class DashboardPage(Page):
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self._search)
         self.search.returnPressed.connect(self._open_first)
-        self.lay.addWidget(self.search, 0, Qt.AlignHCenter)
+        srow = QHBoxLayout()
+        srow.addStretch(1)
+        srow.addWidget(self.search)
+        srow.addWidget(Button("⚙  " + tr("Anpassen"), "ghost", self.edit_dash, "Raster, Kachelgröße und Widgets des Dashboards"))
+        srow.addStretch(1)
+        self.lay.addLayout(srow)
+        self.widget_area = QWidget()
+        self.widget_items = []
+        self.lay.addWidget(self.widget_area, 0, Qt.AlignHCenter)
+        self.widget_timer = QTimer(self)
+        self.widget_timer.timeout.connect(self._tick_widgets)
+        self.widget_timer.start(2000)
         self.rows_widget = QWidget()
         self.rows_box = QVBoxLayout(self.rows_widget)   # Zeile für Zeile, jede für sich mittig (auch die letzte)
         self.rows_box.setContentsMargins(0, 0, 0, 0)
@@ -22397,8 +22754,50 @@ class DashboardPage(Page):
         else:
             self.app.open_module(key)
 
+    def edit_dash(self):
+        def apply(cfg):
+            save_settings({"dash": cfg})
+            self.rebuild()
+        DashEditDialog(self, dash_config(), apply).exec()
+
+    def _tick_widgets(self):
+        if self.isVisible():
+            for w in self.widget_items:
+                w.tick()
+
+    def _build_widgets(self):
+        """Widgets neu anlegen (nach einer Änderung der Einstellungen) und platzieren."""
+        for w in self.widget_items:
+            w.hide()
+            w.deleteLater()
+        self.widget_items = []
+        for spec in dash_config()["widgets"]:
+            wd = DashWidget(self.app, spec)
+            wd.setParent(self.widget_area)
+            wd.show()
+            self.widget_items.append(wd)
+        self._place_widgets()
+
+    def _place_widgets(self):
+        """Position und Größe nach dem Raster (Erstbeste-Lücke-Packen); läuft auch bei jeder Größenänderung."""
+        cfg = dash_config()
+        total = max(300, min(1180, self.viewport().width() - 48))
+        gap, cols, cell = cfg["gap"], cfg["cols"], cfg["cell"]
+        unit = (total - gap * (cols - 1)) / cols
+        specs = cfg["widgets"][:len(self.widget_items)]
+        pos = dash_pack([(w["w"], w["h"]) for w in specs], cols)
+        rows = max((y + w["h"] for (x, y), w in zip(pos, specs)), default=0)
+        self.widget_area.setVisible(bool(specs))
+        self.widget_area.setFixedSize(int(total), int(rows * cell + max(0, rows - 1) * gap) + 4)
+        for (x, y), spec, wd in zip(pos, specs, self.widget_items):
+            ww = min(spec["w"], cols)
+            wd.setGeometry(int(x * (unit + gap)), int(y * (cell + gap)), int(ww * unit + (ww - 1) * gap),
+                           int(spec["h"] * cell + (spec["h"] - 1) * gap))
+
     def rebuild(self):
         """Kacheln für alle aktiven Module in der gewählten Reihenfolge neu aufbauen."""
+        DashTile.SIZE = DASH_TILE_SIZES[dash_config()["tile"]][1]
+        self._build_widgets()
         self._clear_rows()
         for t in self.tiles.values():
             t.hide()
@@ -22470,6 +22869,8 @@ class DashboardPage(Page):
         super().resizeEvent(e)
         if self.tiles:
             self._relayout()
+            if self.widget_items:
+                self._place_widgets()
 
 
 MODULE_MIME = "application/x-tuxdex-module"

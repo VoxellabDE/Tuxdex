@@ -998,3 +998,16 @@ def test_module_groups_cover_every_module_once(tx):
     got = tx.grouped_order(["backup", "update", "network"])
     assert [g for g, _n, _k in got] == ["system", "net"] and got[0][2] == ["backup", "update"]   # Reihenfolge bleibt im Bereich
     assert tx.grouped_order(["update", "neues_modul"])[-1] == ("other", "Weitere", ["neues_modul"])
+
+
+def test_dash_pack_and_config(tx):
+    assert tx.dash_pack([(2, 1), (2, 1), (2, 2), (1, 1)], 4) == [(0, 0), (2, 0), (0, 1), (2, 1)]      # füllt Lücken der Reihe nach
+    assert tx.dash_pack([(9, 1)], 3) == [(0, 0)]                                                      # zu breit → auf Spalten begrenzt
+    assert tx.dash_pack([], 4) == []
+    cfg = tx.dash_config({"dash": {"cols": 99, "cell": 5, "tile": "riesig", "widgets": [
+        {"type": "clock", "w": 40, "h": 2}, {"type": "nope"}, {"type": "command", "label": "x" * 50, "command": "ls\nrm -rf x"},
+        "kaputt"]}})
+    assert cfg["cols"] == 12 and cfg["cell"] == 60 and cfg["tile"] == "medium"                      # Unsinn wird begrenzt
+    assert [w["type"] for w in cfg["widgets"]] == ["clock", "command"] and cfg["widgets"][0]["w"] == 12
+    assert len(cfg["widgets"][1]["label"]) == 24 and "\n" not in cfg["widgets"][1]["command"]
+    assert tx.dash_config({})["widgets"] == [] and tx.dash_config({"dash": "x"})["cols"] == 6

@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.31.0--beta-2fb3a3">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.32.0--beta-2fb3a3">
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-2fb3a3">
   <img alt="For Arch Linux" src="https://img.shields.io/badge/for-Arch%20Linux-1793d1">
   <img alt="Python" src="https://img.shields.io/badge/python-3.11%2B-3776ab">
@@ -77,6 +77,7 @@ Tuxdex is a **toolkit**: under **Settings → Modules** you choose which tools a
 | **Antivirus** *(hidden at first)* | ClamAV is mainly meant for servers and of little use on Linux desktops – an own tool for desktop users is on the [roadmap](#roadmap). Front end for an already installed ClamAV (optional): update signatures, scan folders or the whole system – with **live progress** (files, data, speed, time left) and whether the scan is running or stuck · quarantine with restore |
 | **Gaming** | Readiness check (Vulkan 64/32-bit, multilib, Steam, GameMode, MangoHud, Wine, controller rules, `vm.max_map_count`) with one-click fixes · **Steam launch-option builder** (incl. hybrid GPU/PRIME) · power profile · clean shader/browser caches |
 | **ISO builder** | Click together your own Arch live ISO (archiso): desktop, programs (**search with logos**), preset user, SSH and **Wi-Fi**, live hints · **Normal / Expert** mode (kernel parameters, services, own files, startup script …) |
+| **Dashboard** | Module tiles in groups plus **widgets with a freely chosen grid** (columns, cell height, tile size): clock, CPU/RAM, disk space, updates, note, quick command |
 | **Console** | Built-in terminal: real shell, tabs, **8 themes or your own colours**, font, **background image**, saved **sessions** (tabs and folders) |
 | **Network** | **Speed test** (ping, download, upload) · open ports (block/allow with a button) · local/public IP · **DNS leak test & VPN/proxy detection** · Mullvad VPN front end · firewall (ufw) |
 | **Security** | Security check (VPN, DNS, proxy, firewall, LUKS, Secure Boot, CPU microcode, swap encryption, kernel protection, updates, antivirus, open ports, SSH, known vulnerabilities) · **checklist for maintenance, privacy & performance** (package signatures, mirrors, sudo, log size, core dumps, shell history, TRIM, I/O scheduler, NTP, old kernel modules, package list …) · **DNS leak test & VPN/proxy detection** · **block/allow open ports with a button** · front end for an already installed **Mullvad VPN** (optional: account, location, kill switch, DNS filters) · ufw firewall with rules |

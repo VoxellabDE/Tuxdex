@@ -2,6 +2,10 @@
 
 Englische Fassung (Standard): [CHANGELOG.md](CHANGELOG.md).
 
+## 1.32.0
+
+- **Dashboard-Widgets mit frei wählbarem Raster** (wie bei OBS): Knopf **⚙ Anpassen** neben der Suche. Du bestimmst die **Zahl der Spalten** (2–12), die **Höhe eines Feldes** und die **Größe der Modul-Kacheln** (klein / mittel / groß). Widgets: **Uhr und Datum, CPU und RAM, Speicherplatz, Updates** (Klick öffnet sie), **Notiz** (wird gespeichert) und **Schnellbefehl** (läuft nach Rückfrage in der angepinnten Konsole) – jeweils 1×1 bis 4×2 Felder, im Dialog hinzufügen, entfernen und ordnen. Die Widgets füllen das Raster von links oben und folgen der Fenstergröße.
+
 ## 1.31.0
 
 - Neu: Modul **Gaming** (unter Werkzeuge, standardmäßig aus – in den Einstellungen unter Module aktivieren): **Bereitschafts-Check** mit Ein-Klick-Korrektur (Vulkan-Treiber 64/32 Bit für AMD/Intel/NVIDIA, multilib, Steam, GameMode + MangoHud, Wine + Winetricks, Controller-Regeln, `vm.max_map_count`), Installer für Lutris und ProtonUp-Qt, **Steam-Startoptionen-Baukasten** (GameMode, MangoHud, NVIDIA-/AMD-Offload für Hybrid-Laptops, DLSS/NVAPI, FSR, Wayland), Umschalter für das **Leistungsprofil** und Leeren von **Shader-, Browser- und Protokoll-Cache**.

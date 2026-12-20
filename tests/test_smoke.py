@@ -1600,3 +1600,39 @@ def test_gaming_tab_checks_and_builds_launch_options(tx, qapp, tmp_path, monkeyp
     assert tab.opt_out.text() == "gamemoderun mangohud %command%"
     tab.apply_fix(("pacman", ["lib32-mangohud"]))                       # ohne multilib: erst aktivieren, dann installieren
     assert len(ran[-1]) == 2 and ran[-1][0]["needs_sudo"] and ran[-1][1]["cmd"][-1] == "lib32-mangohud"
+
+
+def test_dashboard_widgets_follow_the_grid(tx, qapp, tmp_path, monkeypatch):
+    monkeypatch.setattr(tx, "SETTINGS_FILE", str(tmp_path / "s.json"))
+    tx.save_settings({"dash": {"cols": 4, "cell": 80, "tile": "small",
+                               "widgets": [{"type": "clock", "w": 2, "h": 1}, {"type": "system", "w": 2, "h": 1},
+                                           {"type": "disk", "w": 4, "h": 1}, {"type": "updates", "w": 1, "h": 1},
+                                           {"type": "note", "w": 2, "h": 2}, {"type": "command", "w": 1, "h": 1,
+                                                                             "label": "Test", "command": "echo hi"}]}})
+    win = tx.MainWindow()
+    try:
+        win.resize(1100, 800)
+        win.show()
+        win.open_dashboard()
+        _pump(qapp, 0.4)
+        d = win.dash
+        assert len(d.widget_items) == 6 and tx.DashTile.SIZE == (140, 104)                  # Kachelgröße aus den Einstellungen
+        g = [(w.x(), w.y(), w.width(), w.height()) for w in d.widget_items]
+        assert g[0][0] == 0 and g[0][1] == 0 and g[1][0] == g[0][2] + 14                    # zweites Widget rechts daneben
+        assert g[2][1] > g[0][1] and g[2][2] > g[0][2] * 1.9                                # 4 Spalten breit darunter
+        d._tick_widgets()
+        assert d.widget_items[0].big.text().count(":") == 1                                 # Uhr zeigt HH:MM
+        d.widget_items[4].edit.setPlainText("Merkzettel")
+        _pump(qapp, 1.2)
+        assert tx.load_settings()["dash_note"] == "Merkzettel"                              # Notiz wird gespeichert
+        dlg = tx.DashEditDialog(win, tx.dash_config(), lambda c: tx.save_settings({"dash": c}))
+        dlg.cols.setValue(6)
+        dlg._remove()
+        dlg._ok()
+        st = tx.dash_config()
+        assert st["cols"] == 6 and len(st["widgets"]) == 5
+    finally:
+        tx.DashTile.SIZE = (176, 132)
+        win.close()
+        win.deleteLater()
+        _pump(qapp, 0.1)
